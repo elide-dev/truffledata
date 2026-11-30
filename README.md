@@ -75,7 +75,7 @@ See [representation and compilation guarantees](docs/TRUFFLE.md),
 The repository also includes experimental rkyv and Cap’n Proto readers. rkyv
 exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
 Cap’n Proto uses generated schema readers over bounded segments. Build-time plan holders
-are available for both formats and protobuf. [Static plans and usage](docs/STATIC_PLANS.md)
+are available for both formats, protobuf, and closed JSON Schema records. [Static plans and usage](docs/STATIC_PLANS.md)
 
 > [!WARNING]
 > **Bebop support is experimental.** `truffledata-bebop` encodes and decodes
