@@ -2,7 +2,7 @@
 
 Every main push and pull request runs the reusable
 [CodSpeed workflow](../.github/workflows/benchmarks.yml). The suite has
-28 stable identities in [cases.json](../benchmarks/cases.json); executable
+42 stable identities in [cases.json](../benchmarks/cases.json); executable
 workloads live in [SimulationBenchmark.java](../benchmarks/src/main/java/dev/elide/truffledata/bench/SimulationBenchmark.java).
 Bazel builds a Linux amd64 Native Image with the library's pinned GraalVM and LLVM
 toolchains through BuildBuddy RBE/RBC. The CI client executes it under CodSpeed
@@ -32,6 +32,7 @@ JMH remains available for JVM diagnostics.
 | Protobuf wire/static | Decode the same bytes as DynamicMessage, snapshot and consume names |
 | MySQL/Postgres fixture batch/static | Bind, execute fixture, normalize Java Integer/null, validate signed/unsigned int32 contracts, ingest four fields, sum IDs and close cursor resources |
 | JSON generic Gson tree/Java export/interop/snapshot | Parse 256 mixed documents with Gson's tree parser, or decode them with simdjson and export through `JavaSink`, read through adopted cached interop, or snapshot then read; consume ten members and release native storage. Image-only: the JVM smoke runs the other 20 |
+| Static-plan decode/read and retained-read | Seven formats, two checksum-matched stages per format. See the build-time plan matrix below. |
 | YAML generic Java export/interop/typed/snapshot | Parse 256 prepared YAML documents through the native parser, materialize or read the result, validate its checksum and release native storage. Image-only |
 
 Each region performs **eight iterations of 256 rows/messages**. Schemas, layouts,
@@ -176,3 +177,20 @@ cursor monitor. No other elapsed cases were remeasured in this follow-up.
 
 For interpreter, final-tier JIT and allocation comparisons with protobuf Java and
 MySQL/Postgres decoder functions, see [the small comparison suite](COMPARISON_BENCHMARKS.md).
+
+## Build-time plan matrix
+
+JSON, Protobuf, rkyv, Bebop, YAML, CSV and Cap’n Proto use generated static plan holders. Each fixed-work CPU region runs 8 × 256 operations. Decode-and-read consumes single-ID documents with IDs 0 through 255 and closes scoped results. Retained-read alternates between two live results containing 0 and 255. Both sums must equal 32,640. Schema generation, runtime binding, fixture creation and warmup take place outside the CPU region.
+
+The wall suite uses the same workload on Native Image. It measures each format with guest compilation disabled and enabled. The read root records execution in compiled code, and the harness checks the requested state after warmup. Each round includes call-target entry, the numeric result returned to the host and checksum validation. The calibrated thread allocation counter reports Java heap bytes per operation. For these small records, call overhead and boxing can account for a substantial part of a retained read.
+
+CodSpeed simulation records in-region instruction counts. The walltime integration reports nanoseconds per row and retains the underlying elapsed time, operation count and Java heap deltas. The pinned CodSpeed runner uses its official exec harness for process memory. Its process-level allocator measurements include Native Image startup, fixture and binding setup, warmup, the selected stage and shutdown. SVM manages Java objects inside heap regions, so process allocator events and Java heap bytes answer different questions.
+
+To capture wall time and allocation locally:
+
+```sh
+bazelisk build --config=local //benchmarks:plans_native
+python3 tools/bench/plan_metrics.py capture --output plan-rounds.csv
+```
+
+The default capture alternates AOT and JIT order over five forks per mode. Each fork discards 16 batches per stage and reports seven rounds. Keep the original counters with a README update so the medians can be checked independently.

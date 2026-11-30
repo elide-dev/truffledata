@@ -24,7 +24,7 @@ def digest(path):
 def inputs():
     names = run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
                  "MODULE.bazel", "MODULE.bazel.lock", "maven_install.json", ".bazelversion", ".bazelrc",
-                 "bazel", "core", "jdbc", "json", "protobuf", "protobuf-runtime", "benchmarks", "tools/bench"],
+                 "bazel", "core", "jdbc", "json", "yaml", "csv", "bebop", "capnp", "rkyv", "tape", "Cargo.toml", "Cargo.lock", "Cargo.Bazel.lock", "protobuf", "protobuf-runtime", "benchmarks", "tools/bench"],
                 capture_output=True).stdout.split(b"\0")
     result = hashlib.sha256()
     for name in sorted(set(names) - {b""}):
@@ -61,7 +61,7 @@ def prepare():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "prepared.json").unlink(missing_ok=True)
     source_digest = inputs()
-    labels = ["//benchmarks:simulation", "//benchmarks:native_debug"]
+    labels = ["//benchmarks:simulation", "//benchmarks:native_debug", "//benchmarks:plans_native"]
     run(["bazel", "build", *labels])
     result = run(["bazel", "cquery", "set(" + " ".join(labels) + ")", "--output=files"],
                  capture_output=True, text=True)
@@ -72,13 +72,23 @@ def prepare():
     if not binary.is_file():
         raise ValueError("Bazel did not produce simulation binary")
     binary.chmod(0o755)
+    (OUTPUT / "plan_measurement").chmod(0o755)
     if inputs() != source_digest:
         raise ValueError("Inputs changed during native build; prepare again")
     manifest = {"sources_sha256": source_digest, "binary_sha256": digest(binary),
+                "plan_binary_sha256": digest(OUTPUT / "plan_measurement"),
                 "cases_sha256": digest(ROOT / "benchmarks/cases.json"),
                 "commit": run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
                 "platform": "linux-amd64", "mode": "native-aot", "build_system": "bazel"}
     (OUTPUT / "prepared.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+    # CodSpeed 5.2 accepts its exec harness for process-level memory tracking.
+    cases = json.loads((ROOT / "benchmarks/cases.json").read_text())
+    config = {"benchmarks": [
+        {"name": "process-" + case["name"], "exec": f"{binary} --process {case['name']}"}
+        for case in cases if case["name"].startswith("plan-")
+    ]}
+    (OUTPUT / "plan-memory.yml").write_text(json.dumps(config, indent=2) + "\n")
 
 
 def execute(smoke):
@@ -91,6 +101,7 @@ def execute(smoke):
     env = dict(os.environ)
     if smoke:
         run([str(binary), "--smoke"], env=env, timeout=300)
+        run([str(binary), "--process", "plan-json-decode-read"], env=env, timeout=300)
         run([str(binary), "batch-required-sum"], env=env, timeout=300)
         rejected = subprocess.run([str(binary), "batch-required-sum"], cwd=ROOT,
                                   env={**env, "TRUFFLEDATA_REQUIRE_CODSPEED": "1"},
@@ -99,7 +110,7 @@ def execute(smoke):
             raise ValueError("Native hooks did not reject uninstrumented measurement")
         return
     if env.get("CODSPEED_RUNNER_MODE") not in ("simulation", "instrumentation") or not env.get("CODSPEED_PROFILE_FOLDER"):
-        raise ValueError("Simulation requires the CodSpeed runner and profile folder")
+        raise ValueError("Expected matching CodSpeed runner mode and profile folder")
     env["TRUFFLEDATA_REQUIRE_CODSPEED"] = "1"
     cases = json.loads((ROOT / "benchmarks/cases.json").read_text())
     summaries = {}

@@ -8,6 +8,7 @@ import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.nodes.RootNode;
 import com.oracle.truffle.api.object.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.bench.plans.PlanWorkload;
 import dev.elide.truffledata.comparison.JsonFixture;
 import dev.elide.truffledata.comparison.YamlFixture;
 import dev.elide.truffledata.jdbc.*;
@@ -58,6 +59,8 @@ public final class SimulationBenchmark {
       JitMatrix.run(true);
       return;
     }
+    boolean process = args.length == 2 && args[0].equals("--process") && args[1].startsWith("plan-");
+    if (process) args = new String[] {args[1]};
     boolean smoke = args.length == 1 && args[0].equals("--smoke");
     if (!smoke && args.length != 1)
       throw new IllegalArgumentException("Expected case name or --smoke");
@@ -69,45 +72,63 @@ public final class SimulationBenchmark {
       context.initialize("td-bench");
       context.enter();
       try {
-        List<Case> cases = cases();
+        List<Case> cases = args[0].startsWith("plan-") ? List.of() : cases();
         int count = 0;
         for (Case test : cases) {
           if (!smoke && !test.name().equals(args[0])) continue;
-          for (int warmup = 0; warmup < 4; warmup++) test.check();
-          Runnable measured =
-              () -> {
-                for (int iteration = 0; iteration < ITERATIONS; iteration++) test.check();
-              };
-          if (smoke) measured.run();
-          else
-            NativeHooks.measure(
-                "benchmarks/cases.json::native-aot/"
-                    + test.name()
-                    + "[rows="
-                    + ROWS
-                    + ",iterations="
-                    + ITERATIONS
-                    + "]",
-                measured);
-          System.out.println(
-              "{\"case\":\""
-                  + test.name()
-                  + "\",\"rows\":"
-                  + ROWS
-                  + ",\"iterations\":"
-                  + ITERATIONS
-                  + ",\"checksum\":"
-                  + checksum
-                  + "}");
+          measure(test, smoke);
           count++;
         }
-        // JSON and YAML cases link static native backends; the JVM smoke runs the other 20.
-        int all = ImageInfo.inImageRuntimeCode() ? 28 : 20;
+        if (ImageInfo.inImageRuntimeCode()) {
+          for (String format : PlanWorkload.FORMATS) {
+            String prefix = "plan-" + format + "-";
+            if (!smoke && !args[0].startsWith(prefix)) continue;
+            try (var workload = new PlanWorkload(format, BenchmarkLanguage.current().language())) {
+              if (smoke) workload.checkInputs();
+              for (boolean ingest : new boolean[]{true, false}) {
+                String name = prefix + (ingest ? "decode-read" : "retained-read");
+                if (!smoke && !args[0].equals(name)) continue;
+                measure(new Case(name, PlanWorkload.SUM, () -> workload.run(ingest)), smoke || process);
+                count++;
+              }
+            }
+          }
+        }
+        int all = ImageInfo.inImageRuntimeCode() ? 28 + PlanWorkload.FORMATS.size() * 2 : 20;
         if (count != (smoke ? all : 1)) throw new AssertionError("Unexpected case count " + count);
       } finally {
         context.leave();
       }
     }
+  }
+
+  private static void measure(Case test, boolean smoke) {
+    for (int warmup = 0; warmup < 4; warmup++) test.check();
+    Runnable measured =
+        () -> {
+          for (int iteration = 0; iteration < ITERATIONS; iteration++) test.check();
+        };
+    if (smoke) measured.run();
+    else
+      NativeHooks.measure(
+          "benchmarks/cases.json::native-aot/"
+              + test.name()
+              + "[rows="
+              + ROWS
+              + ",iterations="
+              + ITERATIONS
+              + "]",
+          measured);
+    System.out.println(
+        "{\"case\":\""
+            + test.name()
+            + "\",\"rows\":"
+            + ROWS
+            + ",\"iterations\":"
+            + ITERATIONS
+            + ",\"checksum\":"
+            + checksum
+            + "}");
   }
 
   private static List<Case> cases() {

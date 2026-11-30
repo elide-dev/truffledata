@@ -131,7 +131,9 @@
       "@maven//:com_google_code_gson_gson",
       "//benchmarks/comparison:yaml_fixture",
       "//yaml:yaml",
-      "//yaml:svm"
+      "//yaml:svm",
+      ":language",
+      "//benchmarks/plans:workload"
     ],
     "testonly": false,
     "plugins": [
@@ -143,7 +145,7 @@
     "root": "src/main/java",
     "name": "jdbc_benchmarks",
     "deps": [
-      "//benchmarks:benchmarks",
+      "//benchmarks:language",
       "//core:core",
       "//jdbc:jdbc",
       "//jdbc-mysql:jdbc-mysql",

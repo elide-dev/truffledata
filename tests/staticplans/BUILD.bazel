@@ -7,10 +7,9 @@ load("//bazel:static_plan.bzl", "static_plan_library")
 
 package(default_testonly = True)
 
-java_library(
+alias(
     name = "schema",
-    srcs = ["SampleSchema.java"],
-    deps = ["@capnp_runtime//jar"],
+    actual = "//benchmarks/fixtures:capnp_schema",
 )
 
 rust_library(

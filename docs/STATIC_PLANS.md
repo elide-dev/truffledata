@@ -99,6 +99,14 @@ The three schema examples and the JVM and SVM consumer checks are in [tests/stat
 
 [Paired Native Image timings and allocation measurements](../benchmarks/results/static-plans-20261130/README.md) cover sparse and dense rkyv reads and single-segment Cap’n Proto reads.
 
+## YAML, CSV and Bebop
+
+For YAML, use `format = "yaml"` with the same closed record schema file accepted by the JSON generator. The generated holder stores a YAML typed layout. Bind it with `MyYaml.PLAN.bind(session)`. The session supplies its backend, limits and YAML options. The returned plan outlives that session and must be closed. A native image using the static parser links `//yaml/native:svm` and includes `//yaml:svm`.
+
+For CSV, use `format = "csv"` and set `schema` to the fully qualified name of a Java class with public static fields `Schema SCHEMA` and `CsvFormat FORMAT`. Put its library in `deps`. The holder compiles the reusable `CsvPlan` at image build time, including fixed header bindings where applicable. Use `MyCsv.PLAN.parse(bytes)` and close the batch.
+
+For experimental Bebop, use `format = "bebop"`, set `message_name` to the named root definition and provide a Java class with public static fields `BebopSchema SCHEMA`, `BebopProfile PROFILE` and `BebopLimits LIMITS`. The holder compiles a `BebopCodec` from those descriptors. Use `MyBebop.PLAN.open(bytes).row()` for a struct root. This consumes the existing descriptor API. The benchmark uses the published Java validator.
+
 ## Correctness and fuzzing
 
 The static-plan acceptance tests run the same 512 deterministic cases on the JVM and in Native Image. Each case checks rkyv element reads, guest interop, snapshots and reductions against source values, then checks rejection of an oversized vector. Cap’n Proto tests use the upstream writer, vary segmentation, byte order and buffer position, compare the complete payload and ID, and require rejection after truncation or extension. Separate cases cover the 512-segment boundary, wrong-thread and closed mapped-file access, and the Myna leaf threshold.

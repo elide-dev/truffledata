@@ -1,3 +1,4 @@
+load("@rules_java//java:defs.bzl", "java_library")
 load("//bazel:protobuf.bzl", "proto_contract_library")
 
 proto_contract_library(
@@ -7,4 +8,11 @@ proto_contract_library(
     java_package = "dev.elide.truffledata.bench.generated",
     proto_path = "benchmarks/fixtures",
     visibility = ["//visibility:public"],
+)
+
+java_library(
+    name = "capnp_schema",
+    srcs = ["SampleSchema.java"],
+    visibility = ["//visibility:public"],
+    deps = ["@capnp_runtime//jar"],
 )

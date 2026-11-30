@@ -1,0 +1,106 @@
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("//bazel:java.bzl", "data_java_library")
+load("//bazel:static_plan.bzl", "static_plan_library")
+
+package(default_visibility = ["//benchmarks:__subpackages__"])
+
+_PKG = "dev.elide.truffledata.bench.plans"
+
+java_library(
+    name = "contracts",
+    srcs = [
+        "BebopContract.java",
+        "CsvContract.java",
+    ],
+    deps = [
+        "//bebop",
+        "//core",
+        "//csv",
+    ],
+)
+
+[static_plan_library(
+    name = fmt,
+    class_name = fmt.capitalize() + "Record",
+    format = fmt,
+    java_package = _PKG,
+    message_name = root,
+    schema = schema,
+    deps = deps,
+) for fmt, schema, root, deps in [
+    ("json", "record.schema.json", "", []),
+    ("yaml", "record.schema.json", "", []),
+    (
+        "csv",
+        _PKG + ".CsvContract",
+        "",
+        [":contracts"],
+    ),
+    (
+        "bebop",
+        _PKG + ".BebopContract",
+        "Record",
+        [":contracts"],
+    ),
+    (
+        "protobuf",
+        "dev.elide.truffledata.bench.generated.NativeContracts",
+        "truffledata.benchdata.Native",
+        ["//benchmarks/fixtures:contracts"],
+    ),
+    ("rkyv", "U32", "", []),
+    (
+        "capnp",
+        "example.staticplans.SampleSchema.Sample",
+        "",
+        ["//benchmarks/fixtures:capnp_schema"],
+    ),
+]]
+
+data_java_library(
+    name = "workload",
+    srcs = ["PlanWorkload.java"],
+    deps = [
+        ":bebop",
+        ":capnp",
+        ":contracts",
+        ":csv",
+        ":json",
+        ":protobuf",
+        ":rkyv",
+        ":yaml",
+        "//bebop",
+        "//benchmarks/fixtures:capnp_schema",
+        "//capnp",
+        "//core",
+        "//csv",
+        "//json",
+        "//protobuf-runtime",
+        "//rkyv",
+        "//tape",
+        "//yaml",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "contracts_test",
+    srcs = ["StaticContractsTest.java"],
+    main_class = "dev.elide.truffledata.bench.plans.StaticContractsTest",
+    use_testrunner = False,
+    runtime_deps = [
+        "//yaml:snakeyaml",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+    deps = [
+        ":bebop",
+        ":contracts",
+        ":csv",
+        ":yaml",
+        "//bebop",
+        "//core",
+        "//csv",
+        "//tape",
+        "//yaml",
+    ],
+)

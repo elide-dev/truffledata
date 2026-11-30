@@ -49,7 +49,7 @@ def _json_schema_impl(ctx):
         executable = ctx.executable._generator,
         inputs = [ctx.file.schema],
         outputs = [ctx.outputs.out],
-        arguments = [ctx.file.schema.path, ctx.attr.package, ctx.attr.class_name, ctx.outputs.out.path],
+        arguments = [ctx.file.schema.path, ctx.attr.package, ctx.attr.class_name, ctx.outputs.out.path, "--plan-type", ctx.attr.plan_type],
         mnemonic = "CompileJsonSchema",
     )
 
@@ -58,6 +58,7 @@ _json_schema = rule(
     attrs = {
         "schema": attr.label(allow_single_file = True, mandatory = True),
         "package": attr.string(mandatory = True),
+        "plan_type": attr.string(mandatory = True),
         "class_name": attr.string(mandatory = True),
         "out": attr.output(mandatory = True),
         "_generator": attr.label(default = Label("//bazel:json_schema.py"), executable = True, cfg = "exec", allow_single_file = True),
@@ -65,7 +66,7 @@ _json_schema = rule(
 )
 
 def static_plan_library(name, java_package, class_name, format, schema, deps = [], message_name = "", rust_root = "", rust_field = "", rust_deps = [], max_depth = 64, max_wire_bytes = 64 * 1024 * 1024, **kwargs):
-    """schema is a JSON Schema file label, an rkyv root kind, a capnpc-java struct class, or a generated protobuf contracts class."""
+    """Generate a typed build-time plan from the format-specific schema described in docs/STATIC_PLANS.md."""
     if (rust_root or rust_field or rust_deps) and (format != "rkyv" or not rust_root or not rust_field):
         fail("rkyv struct fields require rust_root and rust_field")
     sources = [":" + name + "_source"]
@@ -86,21 +87,37 @@ def static_plan_library(name, java_package, class_name, format, schema, deps = [
             value += ".field(%s.SIZE, %s.ALIGN, %s.OFFSET)" % (layout, layout, layout)
         image_classes.append(typ + ".class")
         libraries = [Label("//rkyv")]
-    elif format == "json":
+    elif format in ["json", "yaml"]:
+        typ = "dev.elide.truffledata.%s.%sStaticPlan" % (format, format.capitalize())
         layout = class_name + "Layout"
         _json_schema(
             name = name + "_layout",
             schema = schema,
             package = java_package,
             class_name = layout,
+            plan_type = typ,
             out = name + "/" + layout + ".java",
             testonly = testonly,
         )
         sources.append(":" + name + "_layout")
-        typ = "dev.elide.truffledata.json.JsonStaticPlan"
         value = layout + ".create()"
         image_classes += [layout + ".class", typ + ".class"]
-        libraries = [Label("//core"), Label("//json")]
+        libraries = [Label("//core"), Label("//" + format)]
+    elif format == "csv":
+        typ = "dev.elide.truffledata.csv.CsvPlan"
+        value = typ + ".compile(" + schema + ".SCHEMA, " + schema + ".FORMAT)"
+        image_classes += [schema + ".class", typ + ".class"]
+        libraries = [Label("//csv"), Label("//core")]
+    elif format == "bebop":
+        if not message_name:
+            fail("Expected the name of a Bebop root definition")
+        pkg = "dev.elide.truffledata.bebop."
+        typ = pkg + "BebopCodec"
+        value = "%s.compile(%s.SCHEMA, new %sBebopType.Ref(%s), %s.PROFILE, %s.LIMITS)" % (
+            typ, schema, pkg, json.encode(message_name), schema, schema,
+        )
+        image_classes += [schema + ".class", typ + ".class"]
+        libraries = [Label("//bebop")]
     elif format == "capnp":
         typ = "dev.elide.truffledata.capnp.CapnpPlan<%s.Reader>" % schema
         value = "new dev.elide.truffledata.capnp.CapnpPlan<>(%s.factory)" % schema
