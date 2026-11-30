@@ -1,0 +1,25 @@
+module truffledata_rkyv abi=1 target=x86_64-unknown-linux-gnu java_package=dev.elide.truffledata.rkyv.generated java_class=RkyvNative c_library=truffledata_rkyv c_library_static=true truffle_cells=true truffle_backend=native truffle_transitions=direct
+borrow project input length=length lifetime=call
+borrow project_small input length=length lifetime=call
+const MAX_LEAF_BYTES type=u32 value=65536
+const BYTES type=i32 value=1
+const U32 type=i32 value=2
+const I64 type=i32 value=3
+import fingerprint symbol=td_rkyv_fingerprint return=ptr<u8> error=no_failure native_leaf=true@explicit_contract
+end
+import project symbol=td_rkyv_project return=i64 error=no_failure native_leaf=false@explicit_contract nounwind=true@explicit_contract
+  param input type=ptr<u8> nullable=false ownership=borrowed access=read nocapture=true@explicit_contract readonly=true@explicit_contract
+  param length type=u64
+  param kind type=i32
+  param size type=u32
+  param align type=u32
+  param field type=u32
+end
+import project_small symbol=td_rkyv_project_small return=i64 error=no_failure native_leaf=true@explicit_contract nounwind=true@explicit_contract
+  param input type=ptr<u8> nullable=false ownership=borrowed access=read nocapture=true@explicit_contract readonly=true@explicit_contract
+  param length type=u64
+  param kind type=i32
+  param size type=u32
+  param align type=u32
+  param field type=u32
+end

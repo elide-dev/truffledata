@@ -1,0 +1,136 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:protobuf.bzl", "proto_contract_library")
+load("//bazel:static_plan.bzl", "static_plan_library")
+
+package(default_testonly = True)
+
+java_library(
+    name = "schema",
+    srcs = ["SampleSchema.java"],
+    deps = ["@capnp_runtime//jar"],
+)
+
+rust_library(
+    name = "archive_schema",
+    srcs = ["sample.rs"],
+    crate_name = "archive_schema",
+    crate_root = "sample.rs",
+    edition = "2024",
+    deps = ["@crates//:rkyv"],
+)
+
+rust_test(
+    name = "archive_fixture_test",
+    crate = ":archive_schema",
+)
+
+static_plan_library(
+    name = "record_values",
+    testonly = True,
+    class_name = "RecordValues",
+    format = "rkyv",
+    java_package = "example.staticplans",
+    rust_deps = [":archive_schema"],
+    rust_field = "values",
+    rust_root = "archive_schema::Record",
+    schema = "U32",
+)
+
+static_plan_library(
+    name = "sample",
+    class_name = "Sample",
+    format = "capnp",
+    java_package = "example.staticplans",
+    schema = "example.staticplans.SampleSchema.Sample",
+    deps = [":schema"],
+)
+
+static_plan_library(
+    name = "numbers",
+    class_name = "Numbers",
+    format = "rkyv",
+    java_package = "example.staticplans",
+    schema = "U32",
+)
+
+proto_contract_library(
+    name = "flat_contracts",
+    testonly = True,
+    srcs = ["sample.proto"],
+    proto_path = "tests/staticplans",
+)
+
+static_plan_library(
+    name = "flat",
+    class_name = "Flat",
+    format = "protobuf",
+    java_package = "example.staticplans",
+    message_name = "staticplans.Flat",
+    schema = "dev.elide.truffledata.generated.TruffleDataContracts",
+    deps = [":flat_contracts"],
+)
+
+java_library(
+    name = "acceptance",
+    srcs = [
+        "Acceptance.java",
+        "BorrowProbe.java",
+        "FormatProperties.java",
+    ],
+    deps = [
+        ":flat",
+        ":numbers",
+        ":record_values",
+        ":sample",
+        "//capnp",
+        "//core",
+        "//rkyv",
+        "@capnp_runtime//jar",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "test",
+    args = ["$(rootpath //rkyv/native:shared)"],
+    data = ["//rkyv/native:shared"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "example.staticplans.Acceptance",
+    use_testrunner = False,
+    runtime_deps = [":acceptance"],
+)
+
+native_image(
+    name = "native",
+    cc_deps = ["//rkyv/native:truffledata_rkyv"],
+    executable_name = "static_plans",
+    extra_args = [
+        "--gc=serial",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "-march=compatibility",
+        "--parallelism=8",
+    ],
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = "example.staticplans.Acceptance",
+    tags = ["manual"],
+    deps = [
+        ":acceptance",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "native_test",
+    srcs = ["native_test.sh"],
+    args = ["$(rootpath :native)"],
+    data = [":native"],
+    tags = ["manual"],
+)

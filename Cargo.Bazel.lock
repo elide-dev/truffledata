@@ -1,5 +1,5 @@
 {
-  "checksum": "bb9cf8f1b3e8ef7b76b2c9ce8c973fceb1399e7d63c1c51a4912b440177ade0a",
+  "checksum": "5de887f1c8891a622e796ab2dbc17edb0426d439593d70fd24f0ff05c66b28a6",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"
@@ -101,6 +101,99 @@
         }
       ],
       "version": "0.9.2"
+    },
+    "bytecheck 0.8.3": {
+      "common_attrs": {
+        "crate_features": [
+          "simdutf8"
+        ],
+        "deps": [
+          {
+            "id": "ptr_meta 0.3.2",
+            "target": "ptr_meta"
+          },
+          {
+            "id": "rancor 0.1.3",
+            "target": "rancor"
+          },
+          {
+            "id": "simdutf8 0.1.5",
+            "target": "simdutf8"
+          }
+        ],
+        "edition": "2021",
+        "proc_macro_deps": [
+          {
+            "id": "bytecheck_derive 0.8.3",
+            "target": "bytecheck_derive"
+          }
+        ]
+      },
+      "library_target_name": "bytecheck",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "bytecheck",
+      "package_url": "https://github.com/rkyv/bytecheck",
+      "repository": {
+        "Http": {
+          "sha256": "26333eeac754f0ad8a6bcd0eb0ac012156302e4e16b852b72ee399aea4f12c29",
+          "url": "https://static.crates.io/crates/bytecheck/0.8.3/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "bytecheck",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.8.3"
+    },
+    "bytecheck_derive 0.8.3": {
+      "common_attrs": {
+        "deps": [
+          {
+            "id": "proc-macro2 1.0.107",
+            "target": "proc_macro2"
+          },
+          {
+            "id": "quote 1.0.47",
+            "target": "quote"
+          },
+          {
+            "id": "syn 3.0.9",
+            "target": "syn"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "bytecheck_derive",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "bytecheck_derive",
+      "package_url": "https://github.com/rkyv/bytecheck",
+      "repository": {
+        "Http": {
+          "sha256": "46d07918caa9eeaaf06b7873925c53a61daac173539b4f7715090745e44e4e69",
+          "url": "https://static.crates.io/crates/bytecheck_derive/0.8.3/download"
+        }
+      },
+      "targets": [
+        {
+          "ProcMacro": {
+            "crate_name": "bytecheck_derive",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.8.3"
     },
     "bytes 1.11.1": {
       "common_attrs": {
@@ -356,6 +449,35 @@
       ],
       "version": "0.15.5"
     },
+    "hashbrown 0.17.1": {
+      "common_attrs": {
+        "edition": "2024"
+      },
+      "library_target_name": "hashbrown",
+      "license": "MIT OR Apache-2.0",
+      "license_file": "LICENSE-APACHE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "hashbrown",
+      "package_url": "https://github.com/rust-lang/hashbrown",
+      "repository": {
+        "Http": {
+          "sha256": "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a",
+          "url": "https://static.crates.io/crates/hashbrown/0.17.1/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "hashbrown",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.17.1"
+    },
     "itoa 1.0.18": {
       "common_attrs": {
         "edition": "2021"
@@ -417,6 +539,82 @@
         }
       ],
       "version": "2.8.3"
+    },
+    "munge 0.4.7": {
+      "common_attrs": {
+        "edition": "2021",
+        "proc_macro_deps": [
+          {
+            "id": "munge_macro 0.4.7",
+            "target": "munge_macro"
+          }
+        ]
+      },
+      "library_target_name": "munge",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "munge",
+      "package_url": "https://github.com/djkoloski/munge",
+      "repository": {
+        "Http": {
+          "sha256": "5e17401f259eba956ca16491461b6e8f72913a0a114e39736ce404410f915a0c",
+          "url": "https://static.crates.io/crates/munge/0.4.7/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "munge",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.4.7"
+    },
+    "munge_macro 0.4.7": {
+      "common_attrs": {
+        "deps": [
+          {
+            "id": "proc-macro2 1.0.107",
+            "target": "proc_macro2"
+          },
+          {
+            "id": "quote 1.0.47",
+            "target": "quote"
+          },
+          {
+            "id": "syn 2.0.119",
+            "target": "syn"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "munge_macro",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "munge_macro",
+      "package_url": "https://github.com/djkoloski/munge",
+      "repository": {
+        "Http": {
+          "sha256": "4568f25ccbd45ab5d5603dc34318c1ec56b117531781260002151b8530a9f931",
+          "url": "https://static.crates.io/crates/munge_macro/0.4.7/download"
+        }
+      },
+      "targets": [
+        {
+          "ProcMacro": {
+            "crate_name": "munge_macro",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.4.7"
     },
     "once_cell 1.21.4": {
       "common_attrs": {
@@ -500,6 +698,86 @@
       ],
       "version": "1.0.107"
     },
+    "ptr_meta 0.3.2": {
+      "common_attrs": {
+        "crate_features": [
+          "derive",
+          "ptr_meta_derive"
+        ],
+        "edition": "2021",
+        "proc_macro_deps": [
+          {
+            "id": "ptr_meta_derive 0.3.2",
+            "target": "ptr_meta_derive"
+          }
+        ]
+      },
+      "library_target_name": "ptr_meta",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "ptr_meta",
+      "package_url": "https://github.com/rkyv/ptr_meta",
+      "repository": {
+        "Http": {
+          "sha256": "743da816b98c921cdbe8628ef7381b76f25ecf4da599fc80aca90eae7ef70cc0",
+          "url": "https://static.crates.io/crates/ptr_meta/0.3.2/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "ptr_meta",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.3.2"
+    },
+    "ptr_meta_derive 0.3.2": {
+      "common_attrs": {
+        "deps": [
+          {
+            "id": "proc-macro2 1.0.107",
+            "target": "proc_macro2"
+          },
+          {
+            "id": "quote 1.0.47",
+            "target": "quote"
+          },
+          {
+            "id": "syn 3.0.9",
+            "target": "syn"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "ptr_meta_derive",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "ptr_meta_derive",
+      "package_url": "https://github.com/rkyv/ptr_meta",
+      "repository": {
+        "Http": {
+          "sha256": "1c8d9ca532f185d5d4db7a7c9d51420b452168ea1c2b913953281bd6fe1fcbd0",
+          "url": "https://static.crates.io/crates/ptr_meta_derive/0.3.2/download"
+        }
+      },
+      "targets": [
+        {
+          "ProcMacro": {
+            "crate_name": "ptr_meta_derive",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.3.2"
+    },
     "quote 1.0.47": {
       "build_script_attrs": {},
       "common_attrs": {
@@ -548,6 +826,192 @@
         }
       ],
       "version": "1.0.47"
+    },
+    "rancor 0.1.3": {
+      "common_attrs": {
+        "crate_features": [
+          "alloc"
+        ],
+        "deps": [
+          {
+            "id": "ptr_meta 0.3.2",
+            "target": "ptr_meta"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "rancor",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "rancor",
+      "package_url": "https://github.com/rkyv/rancor",
+      "repository": {
+        "Http": {
+          "sha256": "9b534442d0fcdb55d66f373d9cac6d33b6293a2335bc2136dbd06ce0e87d2572",
+          "url": "https://static.crates.io/crates/rancor/0.1.3/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "rancor",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.1.3"
+    },
+    "rend 0.5.4": {
+      "common_attrs": {
+        "crate_features": [
+          "bytecheck"
+        ],
+        "deps": [
+          {
+            "id": "bytecheck 0.8.3",
+            "target": "bytecheck"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "rend",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "rend",
+      "package_url": "https://github.com/djkoloski/rend",
+      "repository": {
+        "Http": {
+          "sha256": "663ba70707f96e871406fe10d68128412e619b06d1d47cb91c3a4c6501176240",
+          "url": "https://static.crates.io/crates/rend/0.5.4/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "rend",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.5.4"
+    },
+    "rkyv 0.8.18": {
+      "common_attrs": {
+        "crate_features": [
+          "aligned",
+          "alloc",
+          "bytecheck",
+          "little_endian",
+          "pointer_width_32"
+        ],
+        "deps": [
+          {
+            "id": "bytecheck 0.8.3",
+            "target": "bytecheck"
+          },
+          {
+            "id": "hashbrown 0.17.1",
+            "target": "hashbrown"
+          },
+          {
+            "id": "munge 0.4.7",
+            "target": "munge"
+          },
+          {
+            "id": "ptr_meta 0.3.2",
+            "target": "ptr_meta"
+          },
+          {
+            "id": "rancor 0.1.3",
+            "target": "rancor"
+          },
+          {
+            "id": "rend 0.5.4",
+            "target": "rend"
+          }
+        ],
+        "edition": "2021",
+        "proc_macro_deps": [
+          {
+            "id": "rkyv_derive 0.8.18",
+            "target": "rkyv_derive"
+          }
+        ]
+      },
+      "library_target_name": "rkyv",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "rkyv",
+      "package_url": "https://github.com/rkyv/rkyv",
+      "repository": {
+        "Http": {
+          "sha256": "d9776093b7ca170454ab1406954f7b7d97a57c51dc6c0642957fb2ef25c2d399",
+          "url": "https://static.crates.io/crates/rkyv/0.8.18/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "rkyv",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.8.18"
+    },
+    "rkyv_derive 0.8.18": {
+      "common_attrs": {
+        "crate_features": [
+          "bytecheck"
+        ],
+        "deps": [
+          {
+            "id": "proc-macro2 1.0.107",
+            "target": "proc_macro2"
+          },
+          {
+            "id": "quote 1.0.47",
+            "target": "quote"
+          },
+          {
+            "id": "syn 3.0.9",
+            "target": "syn"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "rkyv_derive",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "MIT"
+      ],
+      "name": "rkyv_derive",
+      "package_url": "https://github.com/rkyv/rkyv",
+      "repository": {
+        "Http": {
+          "sha256": "1c25ef604ac7dd839d44d64648952ea23c97866f124ff671b0ed2cf3ad9bb06e",
+          "url": "https://static.crates.io/crates/rkyv_derive/0.8.18/download"
+        }
+      },
+      "targets": [
+        {
+          "ProcMacro": {
+            "crate_name": "rkyv_derive",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.8.18"
     },
     "rustversion 1.0.23": {
       "build_script_attrs": {},
@@ -962,12 +1426,63 @@
       ],
       "version": "0.2.3"
     },
+    "syn 2.0.119": {
+      "common_attrs": {
+        "crate_features": [
+          "clone-impls",
+          "full",
+          "parsing",
+          "printing",
+          "proc-macro"
+        ],
+        "deps": [
+          {
+            "id": "proc-macro2 1.0.107",
+            "target": "proc_macro2"
+          },
+          {
+            "id": "quote 1.0.47",
+            "target": "quote"
+          },
+          {
+            "id": "unicode-ident 1.0.27",
+            "target": "unicode_ident"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "syn",
+      "license": "MIT OR Apache-2.0",
+      "license_file": "LICENSE-APACHE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "syn",
+      "package_url": "https://github.com/dtolnay/syn",
+      "repository": {
+        "Http": {
+          "sha256": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+          "url": "https://static.crates.io/crates/syn/2.0.119/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "syn",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "2.0.119"
+    },
     "syn 3.0.9": {
       "common_attrs": {
         "crate_features": [
           "clone-impls",
           "default",
           "derive",
+          "full",
           "parsing",
           "printing",
           "proc-macro"
@@ -1104,6 +1619,36 @@
       ],
       "version": "2.0.21"
     },
+    "tinyvec 1.13.3": {
+      "common_attrs": {
+        "edition": "2018"
+      },
+      "library_target_name": "tinyvec",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "license_file": "LICENSE-APACHE.md",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT",
+        "Zlib"
+      ],
+      "name": "tinyvec",
+      "package_url": "https://github.com/Lokathor/tinyvec",
+      "repository": {
+        "Http": {
+          "sha256": "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee",
+          "url": "https://static.crates.io/crates/tinyvec/1.13.3/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "tinyvec",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "1.13.3"
+    },
     "truffledata-buffa 0.2.0": {
       "common_attrs": {
         "deps": [
@@ -1156,6 +1701,29 @@
       "name": "truffledata-csv-probe",
       "repository": null,
       "targets": [],
+      "version": "0.1.0"
+    },
+    "truffledata-rkyv 0.1.0": {
+      "common_attrs": {
+        "deps": [
+          {
+            "id": "rkyv 0.8.18",
+            "target": "rkyv"
+          }
+        ],
+        "edition": "2024"
+      },
+      "library_target_name": "truffledata_rkyv",
+      "name": "truffledata-rkyv",
+      "repository": null,
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "truffledata_rkyv",
+            "crate_root": "lib.rs"
+          }
+        }
+      ],
       "version": "0.1.0"
     },
     "unicode-ident 1.0.27": {
@@ -1232,12 +1800,14 @@
     "bytes 1.11.1",
     "csv 1.4.0",
     "csv-core 0.1.13",
+    "rkyv 0.8.18",
     "serde_json 1.0.154",
     "simdutf 0.7.0"
   ],
   "direct_dev_deps": [],
   "workspace_members": {
     "truffledata-buffa 0.2.0": "protobuf-buffa/native",
-    "truffledata-csv-probe 0.1.0": "benchmarks/comparison/csv-probe"
+    "truffledata-csv-probe 0.1.0": "benchmarks/comparison/csv-probe",
+    "truffledata-rkyv 0.1.0": "rkyv/native"
   }
 }

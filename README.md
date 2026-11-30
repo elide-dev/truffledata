@@ -13,7 +13,8 @@ and length constraints inform validation and specialized access.
 
 [Get started](#choose-an-artifact) · [Architecture](#architecture) ·
 [Contracts and samples](docs/CONTRACTS.md) · [Performance](#performance) ·
-[Native Buffa integration](docs/BUFFA.md) · [Bebop (experimental)](docs/BEBOP.md)
+[Native Buffa integration](docs/BUFFA.md) · [Bebop (experimental)](docs/BEBOP.md) ·
+[rkyv, Cap’n Proto and build-time plans](docs/STATIC_PLANS.md)
 
 ```java
 Schema result = Schema.of(Field.requiredLong("a"));
@@ -70,6 +71,11 @@ kernel. Native attachments ship prebuilt for three platforms:
 See [representation and compilation guarantees](docs/TRUFFLE.md),
 [ownership and native setup](docs/BUFFA.md), the [JSON backend](docs/JSON.md),
 [YAML backend](docs/YAML.md), and [CSV backend](docs/CSV.md).
+
+The repository also includes experimental rkyv and Cap’n Proto readers. rkyv
+exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
+Cap’n Proto uses generated schema readers over bounded segments. Build-time plan holders
+are available for both formats and protobuf. [Static plans and usage](docs/STATIC_PLANS.md)
 
 > [!WARNING]
 > **Bebop support is experimental.** `truffledata-bebop` encodes and decodes
