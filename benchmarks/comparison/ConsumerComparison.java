@@ -70,6 +70,7 @@ public final class ConsumerComparison {
     "stock",
     "stock-interop",
     "generated-owned",
+    "generated-static",
     "slab",
     "slab-native",
     "slab-projected",
@@ -322,9 +323,10 @@ public final class ConsumerComparison {
     Fixture(String engine, String mode, String stage) throws Exception {
       this.engine = engine;
       this.stage = stage;
-      var model =
-          ComparisonContracts.create(ComparisonLanguage.current(), Limits.DEFAULT, 16, 1 << 20);
-      plan = model.type("google.protobuf.Type");
+      plan = engine.equals("generated-static")
+          ? MessagePlan.PLAN
+          : ComparisonContracts.create(ComparisonLanguage.current(), Limits.DEFAULT, 16, 1 << 20)
+              .type("google.protobuf.Type");
       generated = new ComparisonContracts.Access_google$protobuf$Type(plan);
       // Native setup is excluded for every engine; keeping it identical also controls image
       // reachability.

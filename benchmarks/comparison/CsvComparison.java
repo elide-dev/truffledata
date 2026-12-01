@@ -154,7 +154,7 @@ public final class CsvComparison {
     ENGINES.put(
         "typed",
         List.of(
-            "truffledata-plan", "truffledata-plan-native", "truffledata-plan-bytes", "kernel-swar",
+            "truffledata-plan", "truffledata-plan-native", "truffledata-plan-static-native", "truffledata-plan-bytes", "kernel-swar",
             "kernel-native", "fastcsv", "univocity", "commons-csv", "jackson"));
     ENGINES.put("typed-build", List.of("truffledata-plan", "truffledata-plan-native"));
     ENGINES.put("typed-reads", List.of("truffledata-plan", "batch-fastcsv"));
@@ -336,7 +336,7 @@ public final class CsvComparison {
                       : engine.contains("text-string")
                           ? "truffledata-text-string"
                           : engine.contains("text") ? "truffledata-text" : "truffledata-batch";
-          case "typed" -> "truffledata-plan";
+          case "typed" -> engine.equals("truffledata-plan-static-native") ? engine : "truffledata-plan";
           case "typed-build" -> "truffledata-plan-build";
           default -> throw new IllegalArgumentException("engine " + workload + "/" + engine);
         };
@@ -507,8 +507,10 @@ public final class CsvComparison {
         char[] kinds = CsvFixture.kinds(dataset);
         Schema schema = java.util.Objects.requireNonNull(CsvFixture.typedSchema(dataset));
         return switch (engine) {
-          case "truffledata-plan" -> {
-            CsvPlan plan = CsvPlan.compile(schema, FORMAT);
+          case "truffledata-plan", "truffledata-plan-static-native" -> {
+            CsvPlan plan = engine.equals("truffledata-plan-static-native")
+                ? (dataset.equals("mixed") ? MixedCsvPlan.PLAN : NumericCsvPlan.PLAN)
+                : CsvPlan.compile(schema, FORMAT);
             yield input -> {
               CsvBatch batch = plan.parse(input, BIG);
               retained = batch;

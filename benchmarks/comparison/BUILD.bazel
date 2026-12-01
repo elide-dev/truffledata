@@ -263,6 +263,37 @@ data_java_library(
 )
 
 static_plan_library(
+    name = "mixed_json_plan",
+    testonly = True,
+    class_name = "MixedJsonPlan",
+    format = "json",
+    java_package = "dev.elide.truffledata.comparison",
+    schema = "mixed.schema.json",
+)
+
+static_plan_library(
+    name = "yaml_rows_plan",
+    testonly = True,
+    class_name = "YamlRowsPlan",
+    format = "yaml",
+    java_package = "dev.elide.truffledata.comparison",
+    schema = "yaml-rows.schema.json",
+)
+
+static_plan_library(
+    name = "message_plan",
+    testonly = True,
+    class_name = "MessagePlan",
+    format = "protobuf",
+    java_package = "dev.elide.truffledata.comparison",
+    schema = "dev.elide.truffledata.generated.ComparisonContracts",
+    message_name = "google.protobuf.Type",
+    max_depth = 16,
+    max_wire_bytes = 1048576,
+    deps = [":contracts"],
+)
+
+static_plan_library(
     name = "scalar_plan",
     testonly = True,
     class_name = "ScalarPlan",
@@ -281,6 +312,7 @@ data_java_library(
     ],
     deps = [
         ":json_fixture",
+        ":mixed_json_plan",
         ":scalar_plan",
         "//core",
         "//json",
@@ -551,6 +583,7 @@ data_java_library(
     deps = [
         ":comparison",
         ":contracts",
+        ":message_plan",
         "//core",
         "//protobuf-buffa",
         "//protobuf-buffa:bindings",
@@ -937,15 +970,44 @@ data_java_library(
 )
 
 data_java_library(
+    name = "csv_plan_contracts",
+    testonly = True,
+    srcs = ["CsvPlanContracts.java"],
+    deps = [":csv_fixtures", "//core", "//csv"],
+)
+
+static_plan_library(
+    name = "mixed_csv_plan",
+    testonly = True,
+    class_name = "MixedCsvPlan",
+    format = "csv",
+    java_package = "dev.elide.truffledata.comparison",
+    schema = "dev.elide.truffledata.comparison.CsvPlanContracts.Mixed",
+    deps = [":csv_plan_contracts"],
+)
+
+static_plan_library(
+    name = "numeric_csv_plan",
+    testonly = True,
+    class_name = "NumericCsvPlan",
+    format = "csv",
+    java_package = "dev.elide.truffledata.comparison",
+    schema = "dev.elide.truffledata.comparison.CsvPlanContracts.Numeric",
+    deps = [":csv_plan_contracts"],
+)
+
+data_java_library(
     name = "csv_comparison",
     testonly = True,
     srcs = [
         "ComparisonLanguage.java",
         "CsvComparison.java",
-        "CsvFixture.java",
     ],
     deps = CSV_COMPETITORS + [
         ":csv_bench",
+        ":csv_fixtures",
+        ":mixed_csv_plan",
+        ":numeric_csv_plan",
         "//core",
         "//csv",
         "//csv/kernel",
@@ -1341,6 +1403,7 @@ data_java_library(
     deps = [
         ":json_fixture",
         ":yaml_fixture",
+        ":yaml_rows_plan",
         "//core",
         "//json",
         "//tape",
@@ -1800,4 +1863,34 @@ sh_test(
         "@platforms//os:linux",
         "@platforms//cpu:x86_64",
     ],
+)
+
+# README panels are comparable only when all four suites run in sequence on one CPU.
+sh_test(
+    name = "readme_cards",
+    size = "enormous",
+    timeout = "eternal",
+    srcs = ["readme_cards.sh"],
+    args = [
+        "$(rootpath :json_svm)",
+        "$(rootpath :consumer_svm)",
+        "$(rootpath :csv_svm)",
+        "$(rootpath :yaml_svm)",
+    ],
+    data = [
+        "CsvFixture.java",
+        "JsonComparison.java",
+        "JsonFixture.java",
+        "csv_pair.py",
+        "json_typed_pair.py",
+        "yaml_pair.py",
+        ":consumer_svm",
+        ":csv_svm",
+        ":json_svm",
+        ":yaml_svm",
+        "//tools/bench:consumer.py",
+    ],
+    exec_properties = {"EstimatedCPU": "4", "EstimatedMemory": "16GB"},
+    tags = ["benchmark", "manual"],
+    target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
 )

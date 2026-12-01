@@ -26,6 +26,7 @@ public final class YamlComparison {
           "truffledata-yaml-truffle",
           "truffledata-yaml-interop",
           "truffledata-yaml-typed",
+          "truffledata-yaml-typed-static",
           "truffledata-yaml-snapshot");
   static final List<String> FOREIGN =
       List.of(
@@ -60,7 +61,7 @@ public final class YamlComparison {
     if (args.length == 1 && args[0].equals("--smoke")) {
       for (String workload : List.of("yaml-config", "yaml-records", "yaml-flow", "yaml-stream"))
         for (String engine : OURS)
-          if (!(workload.equals("yaml-stream") && engine.equals("truffledata-yaml-typed")))
+          if (!(workload.equals("yaml-stream") && engine.startsWith("truffledata-yaml-typed")))
             measure(workload, engine, true);
       if (foreign != null)
         for (String workload : List.of("yaml-config", "yaml-records", "yaml-flow", "yaml-stream"))
@@ -69,6 +70,8 @@ public final class YamlComparison {
       if (ImageInfo.inImageCode()) compiled();
     } else if (args.length == 1 && args[0].equals("--compiled")) {
       compiled();
+    } else if (args.length == 1 && args[0].equals("--static-plan-version")) {
+      System.out.println("yaml-plan-v1");
     } else if (args.length == 2) measure(args[0], args[1], false);
     else throw new IllegalArgumentException("--smoke | workload engine");
   }
@@ -161,14 +164,15 @@ public final class YamlComparison {
 
     NativeEngine(String name, YamlFixture.Input input) {
       this.name = name;
-      if (name.equals("truffledata-yaml-typed") && input.name().equals("yaml-stream")) {
+      if (name.startsWith("truffledata-yaml-typed") && input.name().equals("yaml-stream")) {
         session.close();
         throw new IllegalArgumentException("Typed streaming is not exposed by YamlPlan");
       }
-      plan =
-          name.equals("truffledata-yaml-typed")
-              ? session.compile(YamlFixture.ROOT, YamlFixture.TYPES)
-              : null;
+      plan = switch (name) {
+        case "truffledata-yaml-typed" -> session.compile(YamlFixture.ROOT, YamlFixture.TYPES);
+        case "truffledata-yaml-typed-static" -> YamlRowsPlan.PLAN.bind(session);
+        default -> null;
+      };
     }
 
     public long ingest(YamlFixture.Input input) {

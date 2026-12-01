@@ -95,17 +95,20 @@ if selected and str(shard) not in selected.split(','):
 # they run on the candidate alone and are reported unpaired, never as a ratio.
 candidate_only = set(filter(None, os.environ.get('JSON_PAIR_CANDIDATE_ONLY', '').split(',')))
 # Older preserved images have no generated-plan engine. Probe once, outside measurements.
-if shard == 4:
+if shard in (4, 5):
     def has_static_plan(path):
-        probe = subprocess.run([str(path), '--static-plan-version'], capture_output=True, text=True)
-        return probe.returncode == 0 and probe.stdout.strip() == 'scalar-plan-v1'
+        option, marker = ('--static-plan-version', 'scalar-plan-v1') if shard == 4 else ('--mixed-plan-version', 'mixed-plan-v1')
+        probe = subprocess.run([str(path), option], capture_output=True, text=True)
+        return probe.returncode == 0 and probe.stdout.strip() == marker
 
     if has_static_plan(binary['candidate']):
         additions = {'simdjson-static': ('ingest', 'peak'), 'simdjson-typed-open': ('ingest',),
                      'simdjson-static-open': ('ingest',)}
+        if shard == 5:
+            additions = {'simdjson-generic-static': ('ingest', 'peak')}
         groups[shard].update(additions)
         for engine in additions:
-            workloads[engine], checksums[engine] = 'json-scalar', 35984
+            workloads[engine], checksums[engine] = ('json-scalar', 35984) if shard == 4 else ('json-generic', 38219)
         if not has_static_plan(binary['baseline']):
             candidate_only.update(additions)
 group = groups[shard]

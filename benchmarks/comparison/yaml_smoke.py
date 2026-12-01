@@ -47,7 +47,7 @@ for engine in ('truffledata-yaml-interop', 'truffledata-yaml-export'):
 sinks = [r for r in rows if r['workload'] == 'yaml-sink']
 if len(sinks) != 1 or max(sinks[0]['allocated_bytes_per_record']) > 2400:
     raise AssertionError('YAML TruffleSink allocation budget: ' + str(sinks))
-expected_cells = 4 * 5  # typed streams have no API; every other cell must execute
+expected_cells = 4 * 6 - 2 + 1  # Six YAML engines, except both typed streams, plus the JSON control.
 if sum(r['stage'] == 'ingest' and r['workload'] != 'yaml-sink' for r in rows) != expected_cells:
     raise AssertionError('Missing YAML ingestion cells')
 print('YAML checksums, compiled graph and allocation gates passed')
