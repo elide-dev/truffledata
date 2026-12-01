@@ -95,7 +95,7 @@ public final class JsonComparison {
   }
 
   static final List<String> SCALAR =
-      List.of("gson-stream", "simdjson-typed", "simdjson-specialized");
+      List.of("gson-stream", "simdjson-typed", "simdjson-specialized", "simdjson-static");
   // Separate nested/repeated typed fixtures; the old producer can run this identical harness.
   static final List<String> STRUCTURAL =
       List.of("simdjson-typed-nested", "simdjson-typed-repeated", "simdjson-typed-mixed",
@@ -176,6 +176,10 @@ public final class JsonComparison {
         for (String stage : STAGES)
           if (!COMPETITORS_INGEST_ONLY.contains(engine) || stage.equals("ingest")) run(engine, stage, true, true);
       }
+      run("simdjson-typed-open", "ingest", true, true);
+      run("simdjson-static-open", "ingest", true, true);
+    } else if (args.length == 1 && args[0].equals("--static-plan-version")) {
+      System.out.println("scalar-plan-v1");
     } else if (args.length == 1 && args[0].equals("--typed-smoke")) {
       for (String engine : STRUCTURAL) for (String stage : STAGES) run(engine, stage, true, true);
     } else if (args.length == 2 && args[0].equals("--available")) {
@@ -208,20 +212,20 @@ public final class JsonComparison {
       return;
     }
     boolean specialized = engine.equals("simdjson-specialized");
-    boolean nativeEngine = engine.equals("simdjson-typed") || specialized;
+    boolean prepared = engine.equals("simdjson-static") || engine.equals("simdjson-static-open");
+    boolean perDocument = engine.equals("simdjson-static-open") || engine.equals("simdjson-typed-open");
+    if (perDocument && !stage.equals("ingest")) throw new IllegalArgumentException(stage);
+    boolean nativeEngine = engine.equals("simdjson-typed") || specialized || prepared || perDocument;
     if (!nativeEngine && !engine.equals("gson-stream"))
       throw new IllegalArgumentException("engine");
     if (!Arrays.asList("ingest", "read-aot", "interpret", "peak").contains(stage))
       throw new IllegalArgumentException("stage");
     boolean peak = stage.equals("peak"), ingest = stage.equals("ingest");
     boolean guest = peak || stage.equals("interpret");
-    var schema =
-        Schema.of(
-            Field.requiredLong("n"),
-            new Field("d", Field.Kind.FLOAT64, false, false),
-            new Field("b", Field.Kind.BOOLEAN, false, false));
+    // Both plan lifetimes use the same generated field definitions, inputs and read loop.
+    var schema = ScalarPlanLayout.r0();
     try (var context = context(peak);
-        var plan = JsonPlan.compile(schema)) {
+        var plan = prepared ? ScalarPlan.PLAN.bind() : JsonPlan.compile(schema)) {
       context.initialize("td-compare");
       context.enter();
       Object[] rows = new Object[ROWS];
@@ -251,7 +255,13 @@ public final class JsonComparison {
               long sum = 0;
               for (int i = 0; i < ROWS; i++) {
                 byte[] input = inputs[(i + rotation) & (ROWS - 1)];
-                if (nativeEngine) {
+                if (perDocument) {
+                  try (var fresh = prepared ? ScalarPlan.PLAN.bind() : JsonPlan.compile(schema);
+                      var record = fresh.decode(input)) {
+                    retained = record;
+                    sum += root.nativeValue(record);
+                  }
+                } else if (nativeEngine) {
                   try (var record = plan.decode(input)) {
                     retained = record;
                     sum += root.nativeValue(record);

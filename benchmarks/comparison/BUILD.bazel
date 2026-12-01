@@ -7,6 +7,7 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:java.bzl", "data_java_library")
 load("//bazel:jit.bzl", "TRUFFLE_JIT_CHECKS")
 load("//bazel:protobuf.bzl", "proto_contract_library")
+load("//bazel:static_plan.bzl", "static_plan_library")
 
 proto_library(
     name = "fixtures",
@@ -261,6 +262,15 @@ data_java_library(
     ],
 )
 
+static_plan_library(
+    name = "scalar_plan",
+    testonly = True,
+    class_name = "ScalarPlan",
+    format = "json",
+    java_package = "dev.elide.truffledata.comparison",
+    schema = "scalar.schema.json",
+)
+
 data_java_library(
     name = "json_comparison",
     testonly = True,
@@ -271,6 +281,7 @@ data_java_library(
     ],
     deps = [
         ":json_fixture",
+        ":scalar_plan",
         "//core",
         "//json",
         # Benchmark-only JSON competitors (the JSON scoreboard; MODULE.bazel).

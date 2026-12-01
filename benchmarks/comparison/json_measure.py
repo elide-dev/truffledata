@@ -37,7 +37,8 @@ NUMERIC = ('gson-numeric', 'simdjson-numeric-interop', 'simdjson-numeric-decode'
 NUMERIC_CHECKSUM = sum(numeric_checksum(i) for i in range(32))
 # Workload per engine and its 32-document checksum (JsonComparison and JsonFixture).
 WORKLOADS = {
-    'json-scalar': (('gson-stream', 'simdjson-typed', 'simdjson-specialized'), 35984),
+    'json-scalar': (('gson-stream', 'simdjson-typed', 'simdjson-specialized', 'simdjson-static',
+                     'simdjson-typed-open', 'simdjson-static-open'), 35984),
     'json-generic': (('gson-tree', 'simdjson-generic-java', 'simdjson-generic-interop', 'simdjson-snapshot',
                       'simdjson-session-java', 'simdjson-session-truffle', 'simdjson-generic-decode',
                       'gson-stream-lines', 'simdjson-stream-java', 'simdjson-stream-interop',
@@ -48,7 +49,8 @@ WORKLOADS = {
 }
 STAGES = ('ingest', 'read-aot', 'interpret', 'peak')
 # Borrowed session parses and streams (Task F2) retain nothing to read later: ingest cells only.
-INGEST_ONLY = {'simdjson-session-java', 'simdjson-session-truffle', 'simdjson-generic-decode',
+INGEST_ONLY = {'simdjson-typed-open', 'simdjson-static-open',
+               'simdjson-session-java', 'simdjson-session-truffle', 'simdjson-generic-decode',
                'gson-stream-lines', 'simdjson-stream-java', 'simdjson-stream-interop',
                'jackson-stream', 'simdjson-java', *NUMERIC}
 # Engines this image cannot run (simdjson-java needs 256-bit vector species: the x86-64-v3 image).

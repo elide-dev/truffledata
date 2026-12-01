@@ -295,3 +295,9 @@ admission identity Sam ruled for number-parsing changes: ≥3% here with no loss
 mixed. The first candidate, a runtime-dispatched SSE4.2/AVX2 instantiation of simdjson's
 number parser, was 4–11% slower and was reverted; see
 [json-number-kernel-d34e525](../results/json-number-kernel-d34e525/).
+
+## Build-time versus runtime planning
+
+The scalar comparison reads all three required fields from each of the 32 existing documents. Both simdjson engines use the field definitions generated from `scalar.schema.json`. The runtime engine compiles a layout from those definitions and the build-time engine binds the layout embedded in the image. Both use the same native decoder and close every decoded record.
+
+On shard 4 of `json_typed_pair`, `simdjson-typed` and `simdjson-static` bind once before timing. Their ingest and compiled retained-read stages run alongside Gson streaming. The `simdjson-typed-open` and `simdjson-static-open` ingest cells open and close a plan per document inside the timed operation. These cells still receive an available schema and exclude schema-file I/O. Each engine must return the same checksum of 35,984.

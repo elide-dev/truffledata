@@ -85,9 +85,6 @@ groups = [{engine: ALL_STAGES} for engine in structural] + [
      'simdjson-generic-interop': ('ingest',), 'simdjson-generic-decode': ('ingest',)}]
 if shards != len(groups) or not 0 <= shard < len(groups):
     raise ValueError('expected nine complete paired workload groups')
-group = groups[shard]
-engines = tuple(group)
-stages = tuple(dict.fromkeys(stage for stages in group.values() for stage in stages))
 # JSON_PAIR_GROUPS=6,7 runs only those shards (the others exit without a report), so a
 # workstream can pair the cells it changes without re-measuring every group.
 selected = os.environ.get('JSON_PAIR_GROUPS')
@@ -97,6 +94,23 @@ if selected and str(shard) not in selected.split(','):
 # JSON_PAIR_CANDIDATE_ONLY names engines the baseline image does not have (a new harness cell):
 # they run on the candidate alone and are reported unpaired, never as a ratio.
 candidate_only = set(filter(None, os.environ.get('JSON_PAIR_CANDIDATE_ONLY', '').split(',')))
+# Older preserved images have no generated-plan engine. Probe once, outside measurements.
+if shard == 4:
+    def has_static_plan(path):
+        probe = subprocess.run([str(path), '--static-plan-version'], capture_output=True, text=True)
+        return probe.returncode == 0 and probe.stdout.strip() == 'scalar-plan-v1'
+
+    if has_static_plan(binary['candidate']):
+        additions = {'simdjson-static': ('ingest', 'peak'), 'simdjson-typed-open': ('ingest',),
+                     'simdjson-static-open': ('ingest',)}
+        groups[shard].update(additions)
+        for engine in additions:
+            workloads[engine], checksums[engine] = 'json-scalar', 35984
+        if not has_static_plan(binary['baseline']):
+            candidate_only.update(additions)
+group = groups[shard]
+engines = tuple(group)
+stages = tuple(dict.fromkeys(stage for stages in group.values() for stage in stages))
 jobs = [(engine, stage, mode, fork) for engine in engines for stage in group[engine]
         for mode in ('time', 'memory') for fork in range(3)]
 rng = random.Random(2026110801 + shard)
