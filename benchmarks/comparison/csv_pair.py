@@ -27,7 +27,7 @@ ENGINES = {
                 'truffledata-text', 'truffledata-text-native',
                 'truffledata-text-string', 'truffledata-text-string-native',
                 'kernel-native', 'fastcsv', 'jackson'),
-    'typed': ('truffledata-plan', 'truffledata-plan-native', 'kernel-native', 'fastcsv'),
+    'typed': ('truffledata-plan', 'truffledata-plan-native', 'truffledata-plan-static-native', 'kernel-native', 'fastcsv'),
     # Batch construction alone; typed minus typed-build is the readback of every typed cell.
     'typed-build': ('truffledata-plan', 'truffledata-plan-native'),
 }

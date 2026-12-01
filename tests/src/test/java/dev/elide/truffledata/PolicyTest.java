@@ -119,7 +119,7 @@ class PolicyTest {
             // bounded alias export. Alias provenance stays behind existing read boundaries.
             Map.entry("AliasExport.java", 1),
             Map.entry("TapeReader.java", 1), // Explicit compatibility copy to Myna.
-            Map.entry("YamlSession.java", 5), // open ×2, stream, complete documents, compile.
+            Map.entry("YamlSession.java", 6), // open ×2, stream, complete documents, compile, static bind.
             Map.entry("YamlPlan.java", 4), // compile ×2, decode, close.
             Map.entry("YamlJvm.java", 2), // Library open ×2.
             Map.entry("YamlJava.java", 2), // Java kernel open ×2.

@@ -53,6 +53,13 @@ def collect(testlogs, results):
         host = sorted((testlogs / test).glob('shard-*'), key=lambda p: int(p.name.split('-')[1]))
         shards = [(int(p.name.split('_')[1]) - 1, p / 'test.outputs') for p in bazel] + \
                  [(int(p.name.split('-')[1]), p) for p in host if (p / '.done').exists()]
+        # //benchmarks/comparison:readme_cards captures the plotted shards together on one CPU.
+        if (testlogs / 'protobuf/results.json').is_file():
+            slots = {'json': (4, 5, 8), 'protobuf': (0,), 'yaml': (1, 2), 'csv': (1, 5)}
+            shards = [(i, testlogs / (name if name == 'protobuf' else f'{name}-{i}'))
+                      for i in slots[name]]
+            if name == 'protobuf':
+                report = 'results.json'
         if len(host) != len([p for p in host if (p / '.done').exists()]):
             raise SystemExit(f'{test}: unfinished shards under {testlogs / test}')
         if not shards:
@@ -91,6 +98,7 @@ class Data:
         self.results = results
         self.sources, self.images, self.hosts, self.cells = {}, {}, {}, {}
         self.models = set()
+        self.affinities = set()
 
     def host(self, suite, shard, hostname, model=None):
         self.hosts[(suite, shard)] = hostname
@@ -137,6 +145,7 @@ def load_json(data):
         if not report['complete']:
             raise ValueError(f'{path}: incomplete')
         data.image('json', report['binary_sha256'])
+        data.affinities.add(tuple(report.get('affinity', ())))
         shard = report['shard']
         data.host('json', shard, report['hostname'], cpu_model(report['cpu']))
         groups = {}
@@ -160,6 +169,7 @@ def load_protobuf(data):
     for path in sorted((data.results / 'protobuf').glob('shard-*.json*')):
         report = data.load(str(path.relative_to(data.results)))
         data.image('protobuf', report['binary_sha256'])
+        data.affinities.add(tuple(report.get('affinity', ())))
         shard = report['shard']['index']
         data.host('protobuf', shard, report['host']['node'], report['cpu_model'])
         checks, groups = {}, {}
@@ -180,6 +190,7 @@ def load_yaml(data):
         if not report['complete'] or report['runtime'] != 'svm':
             raise ValueError(f'{path}: incomplete')
         data.image('yaml', report['binary_sha256'])
+        data.affinities.add((report.get('measured_cpu'),))
         data.host('yaml', report['workload'], report['hostname'])
         groups = {}
         for row in report['measurements']:
@@ -199,6 +210,7 @@ def load_csv(data):
     for path in sorted((data.results / 'csv').glob('shard-*.json*')):
         report = data.load(str(path.relative_to(data.results)))
         data.image('csv', report['binary_sha256'])
+        data.affinities.add((report.get('measured_cpu'),))
         data.host('csv', path.name, report['hostname'], cpu_model(report['cpu']))
         checks, groups = {}, {}
         for row in report['measurements']:
@@ -245,13 +257,18 @@ def panel(data, title, unit, prefix, engines, metric, ours, better='lower', kind
     return Panel(title, unit, rows, better, chip(rows, better, kind, exclude))
 
 
-def build_cards(data, label, only=None):
+def build_cards(data, label, only=None, shared_worker=False):
     want = lambda slug: only is None or slug in only  # noqa: E731
     hosts = set(data.hosts.values())
     if len(hosts) != 1 or len(data.models) != 1:
         raise ValueError(f'cards compare across panels, so every suite must share one host: {hosts} {data.models}')
     common = (f'One quiet host ({next(iter(data.models))}), every shard in sequence on one pinned CPU · Linux x86-64 · '
               'GraalVM Native Image · O2 · serial GC · no PGO.')
+    if shared_worker:
+        if len(data.affinities) != 1 or not all(len(a) == 1 and isinstance(a[0], int) for a in data.affinities):
+            raise ValueError(f'expected one common pinned CPU: {data.affinities}')
+        common = (f'One shared worker ({next(iter(data.models))}), all suites in sequence on one pinned CPU · '
+                  'Linux x86-64 · GraalVM Native Image · O2 · serial GC · no PGO.')
     pooled = ('Bars: median of six fresh processes (two interleaved groups of three on one host and CPU); '
               'whiskers: min–max of all six, not confidence intervals.')
     cards = []
@@ -276,6 +293,14 @@ def json_card(data, label, pooled, common):
                ('Gson', 'gson-numeric'), ('Jackson', 'jackson-numeric')]
     typed = [('TruffleData', 'simdjson-typed'), ('Gson streaming', 'gson-stream')]
     ours = {'simdjson-generic-interop', 'simdjson-numeric-interop', 'simdjson-typed'}
+    # Historical releases predate the generated plan. New captures include both on shard 4.
+    if ('json', 4, 'json-scalar', 'simdjson-static', 'ingest', 'ns_per_row') in data.cells:
+        typed = [('Runtime plan', 'simdjson-typed'), ('Build-time plan', 'simdjson-static'), typed[-1]]
+        ours.add('simdjson-static')
+    if ('json', 5, 'json-generic', 'simdjson-generic-static', 'peak', 'ns_per_row') in data.cells:
+        generic[0] = ('TruffleData tape', 'simdjson-generic-interop')
+        generic[1:1] = [('Runtime plan', 'simdjson-generic-runtime-plan'), ('Build-time plan', 'simdjson-generic-static')]
+        ours.update(('simdjson-generic-runtime-plan', 'simdjson-generic-static'))
     g, n, t = (('json', 5, 'json-generic'), ('json', 8, 'json-numeric'), ('json', 4, 'json-scalar'))
     return Card(
         'json', f'TruffleData {label} · JSON', 'JSON on Native Image',
@@ -296,6 +321,8 @@ def json_card(data, label, pooled, common):
                'Generic: ten member reads per document; TruffleData heap includes 240 B of read views and excludes '
                'native input and index memory. Number-heavy: canada-style coordinates. Typed: three-field records '
                'through a compiled JsonPlan versus a hand-written Gson streaming decoder.',
+               *(['Build-time layouts bind once before measurement. The coordinate rings use nested arrays, outside the typed plan schema.']
+                 if 'simdjson-generic-static' in ours else []),
                common],
         columns=3)
 
@@ -306,6 +333,12 @@ def protobuf_card(data, label, common):
     reads = [('protobuf-java*', 'stock'), ('protobuf-java via interop', 'stock-interop'),
              ('TruffleData generated', 'generated-owned'), ('TruffleData slab', 'slab')]
     mine = {'generated-owned', 'slab', 'slab-session'}
+
+    if any(k[0] == 'protobuf' and k[3] == 'generated-static' for k in data.cells):
+        for engines in (pb, reads):
+            engines.insert(engines.index(('TruffleData generated', 'generated-owned')) + 1,
+                           ('Build-time plan', 'generated-static'))
+        mine.add('generated-static')
 
     def shard_of(mode, stage):
         found = {k[1] for k in data.cells if k[0] == 'protobuf' and k[2] == mode and k[4] == stage}
@@ -346,6 +379,9 @@ def csv_card(data, label, pooled, common):
                       ('TruffleData owned batch', 'truffledata-batch-owned-native'),
                       ('TruffleData index scan†', 'kernel-native'), ('FastCSV', 'fastcsv'), ('Jackson CSV', 'jackson')]
     mine_csv = {'truffledata-plan-native', 'truffledata-batch-native', 'truffledata-batch-owned-native', 'kernel-native'}
+    if any(k[0] == 'csv' and k[3] == 'truffledata-plan-static-native' for k in data.cells):
+        typed_engines.insert(1, ('Build-time plan', 'truffledata-plan-static-native'))
+        mine_csv.add('truffledata-plan-static-native')
     return Card(
         'csv', f'TruffleData {label} · CSV', 'CSV on Native Image',
         'Mixed-type CSV through a SIMD structural index. Typed columns and every field as a String.',
@@ -364,6 +400,9 @@ def yaml_card(data, label, pooled, common):
     yaml_engines = [('Tape + interop reads', 'truffledata-yaml-interop'), ('Typed plan', 'truffledata-yaml-typed'),
                     ('Java Map/List tree', 'truffledata-yaml-java'), ('Truffle object tree', 'truffledata-yaml-truffle'),
                     ('Heap snapshot', 'truffledata-yaml-snapshot')]
+    if any(k[0] == 'yaml' and k[3] == 'truffledata-yaml-typed-static' for k in data.cells):
+        yaml_engines[1] = ('Runtime plan', 'truffledata-yaml-typed')
+        yaml_engines.insert(2, ('Build-time plan', 'truffledata-yaml-typed-static'))
     every = {e for _, e in yaml_engines}
 
     def yp(title, workload, metric, unit, better):
@@ -372,8 +411,8 @@ def yaml_card(data, label, pooled, common):
         return Panel(title, unit, rows, better)
     return Card(
         'yaml', f'TruffleData {label} · YAML', 'YAML on Native Image',
-        'One parser, five ways to consume it. No other YAML library is in the native image, so this card '
-        'compares TruffleData APIs only.',
+        ('One parser, six ways to consume it. Typed plans use the same record layout and reads.'
+         if len(yaml_engines) == 6 else 'One parser, five ways to consume it. No other YAML library is in the native image, so this card compares TruffleData APIs only.'),
         [yp('1,000 block-style records', 'yaml-records', 'mb_per_s', 'MB / second', 'higher'),
          yp('1,000 flow-style records', 'yaml-flow', 'mb_per_s', 'MB / second', 'higher'),
          yp('Java heap · block records', 'yaml-records', 'java_bytes_per_record', 'bytes allocated / record',
@@ -383,13 +422,13 @@ def yaml_card(data, label, pooled, common):
         columns=3)
 
 
-def render(results, output, label, revision, invocation, measured):
+def render(results, output, label, revision, invocation, measured, shared_worker=False):
     data = Data(results)
     load_json(data)
     load_protobuf(data)
     load_yaml(data)
     load_csv(data)
-    cards = build_cards(data, label)
+    cards = build_cards(data, label, shared_worker=shared_worker)
     output.mkdir(parents=True, exist_ok=True)
     artifacts = {}
     for card in cards:
@@ -439,11 +478,12 @@ def main():
     r.add_argument('--revision', required=True)
     r.add_argument('--invocation', required=True, help='BuildBuddy invocation that built the images')
     r.add_argument('--measured', required=True)
+    r.add_argument('--shared-worker', action='store_true', help='Label a pinned shared-worker capture')
     args = parser.parse_args()
     if args.command == 'collect':
         collect(args.testlogs, args.results)
     else:
-        render(args.results, args.output, args.label, args.revision, args.invocation, args.measured)
+        render(args.results, args.output, args.label, args.revision, args.invocation, args.measured, args.shared_worker)
 
 
 if __name__ == '__main__':

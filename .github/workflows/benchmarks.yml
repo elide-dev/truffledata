@@ -14,7 +14,7 @@ permissions:
 jobs:
   simulation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
@@ -54,7 +54,7 @@ jobs:
           # Codecov is a reporting dashboard; its availability (or the repository being deactivated
           # there) must not fail correctness CI; the tests and coverage_contract.py are the gates.
           fail_ci_if_error: false
-      - name: Measure all 24 cases
+      - name: Measure fixed-work CPU simulation cases
         uses: CodSpeedHQ/action@373d6868929f444bc08d901fd0eb0ad52a8875ea # v5.2.1; shared with Komodo
         with:
           mode: simulation
@@ -63,6 +63,20 @@ jobs:
             set -e
             trap 'mkdir -p build/simulation/profiles; cp -R "$CODSPEED_PROFILE_FOLDER"/. build/simulation/profiles/' EXIT
             python3 tools/bench/bench.py run
+      - name: Measure static-plan process memory
+        uses: CodSpeedHQ/action@373d6868929f444bc08d901fd0eb0ad52a8875ea # v5.2.1
+        with:
+          mode: memory
+          runner-version: '5.2.1'
+          config: build/simulation/plan-memory.yml
+      - name: Measure static-plan wall time and Java heap allocation
+        env:
+          CODSPEED_PROFILER_ENABLED: "false"  # PlanMeasurement supplies per-row walltime samples.
+        uses: CodSpeedHQ/action@373d6868929f444bc08d901fd0eb0ad52a8875ea # v5.2.1
+        with:
+          mode: walltime
+          runner-version: '5.2.1'
+          run: python3 tools/bench/plan_metrics.py codspeed
       - name: Remove BuildBuddy credentials
         if: always()
         run: rm -f user.bazelrc

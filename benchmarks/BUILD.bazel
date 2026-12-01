@@ -8,21 +8,33 @@ load("//bazel:simulation.bzl", "simulation_image")
 package(default_visibility = ["//visibility:public"])
 
 data_java_library(
+    name = "language",
+    srcs = [
+        "language/BenchmarkLanguage.java",
+        "language/package-info.java",
+    ],
+    deps = [
+        "//core",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+data_java_library(
     name = "benchmarks",
     srcs = [
-        "src/main/java/dev/elide/truffledata/bench/BenchmarkLanguage.java",
         "src/main/java/dev/elide/truffledata/bench/JdbcFixture.java",
         "src/main/java/dev/elide/truffledata/bench/JitMatrix.java",
         "src/main/java/dev/elide/truffledata/bench/NativeHooks.java",
         "src/main/java/dev/elide/truffledata/bench/ReadBenchmark.java",
         "src/main/java/dev/elide/truffledata/bench/SimulationBenchmark.java",
-        "src/main/java/dev/elide/truffledata/bench/package-info.java",
     ],
     plugins = ["//bazel:jmh_processor"],
     deps = [
+        ":language",
         "//benchmarks/comparison:json_fixture",
         "//benchmarks/comparison:yaml_fixture",
         "//benchmarks/fixtures:contracts",
+        "//benchmarks/plans:workload",
         "//core",
         "//jdbc",
         "//json",
@@ -114,6 +126,7 @@ native_image(
     cc_deps = [
         "//benchmarks/native:hooks",
         "//json/native:svm",
+        "//rkyv/native:truffledata_rkyv",
         "//yaml/native:svm",
     ],
     data = [
@@ -188,5 +201,59 @@ sh_test(
     target_compatible_with = [
         "@platforms//os:linux",
         "@platforms//cpu:x86_64",
+    ],
+)
+
+data_java_library(
+    name = "plan_measurement",
+    srcs = ["plan_measurement/PlanMeasurement.java"],
+    deps = [
+        ":language",
+        "//benchmarks/plans:workload",
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "plans_jvm",
+    args = ["--smoke"],
+    main_class = "dev.elide.truffledata.bench.PlanMeasurement",
+    use_testrunner = False,
+    runtime_deps = [
+        ":plan_measurement",
+        "//yaml:snakeyaml",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+native_image(
+    name = "plans_native",
+    cc_deps = [
+        "//json/native:svm",
+        "//rkyv/native:truffledata_rkyv",
+        "//yaml/native:svm",
+    ],
+    executable_name = "plan_measurement",
+    extra_args = [
+        "--gc=serial",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "--parallelism=8",
+        "-march=compatibility",
+        "-H:+UnlockExperimentalVMOptions",
+    ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = "dev.elide.truffledata.bench.PlanMeasurement",
+    optimization_mode = "2",
+    tags = ["manual"],
+    deps = [
+        ":plan_measurement",
+        "//yaml:svm",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
     ],
 )

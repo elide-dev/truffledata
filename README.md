@@ -75,7 +75,7 @@ See [representation and compilation guarantees](docs/TRUFFLE.md),
 The repository also includes experimental rkyv and Cap’n Proto readers. rkyv
 exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
 Cap’n Proto uses generated schema readers over bounded segments. Build-time plan holders
-are available for both formats, protobuf, and closed JSON Schema records. [Static plans and usage](docs/STATIC_PLANS.md)
+are available for both formats, Protobuf, JSON, YAML, CSV and Bebop. [Static plans and usage](docs/STATIC_PLANS.md)
 
 > [!WARNING]
 > **Bebop support is experimental.** `truffledata-bebop` encodes and decodes
@@ -218,56 +218,38 @@ these results do not establish an overall performance win.
 
 ## Performance
 
-Measured on the released **0.12.0** code (`c378d6d`) on one quiet host (AMD Ryzen Threadripper PRO
-9965WX), with every benchmark run in sequence on one pinned CPU. Native Image on Linux
-x86-64, O2, serial GC, no PGO, every cells flag off. Each bar is the median of fresh
-processes, and the whiskers show the full range across those processes.
+The four cards compare engines on the same original fixtures. **Build-time plan** marks a plan prepared in the Native Image and reused during measurement. All suites ran in sequence on one pinned Linux amd64 CPU. Each bar is the median of fresh process medians. Whiskers show the range across those processes.
 
-- **JSON:** compiled guest reads take **26.8 ns per document**, against 64.8 for Jackson and 90.7 for
-  fastjson2. Parse plus ten reads takes 757 ns: level with DSL-JSON, ahead of jsoniter, Jackson
-  and Gson, and **1.16× slower than fastjson2**. Number-heavy documents parse **2.15× faster than
-  fastjson2** while allocating about a tenth of its Java heap.
-- **Protobuf:** slab decode + release takes **311 ns per message against protobuf-java's 623**, and
-  2.38× less time on a large message; reading every field as well takes 532 ns against 669. Compiled guest reads of
-  generated messages take 20.8 ns, less than half the 44.6 ns of direct protobuf-java getters. Interpreted
-  reads remain **3.71× slower** than those getters, though 8× faster than protobuf-java
-  objects exposed through interop.
-- **CSV:** the retained typed batch reads mixed CSV at **0.73 GB/s, 3.2× FastCSV** (0.66 GB/s, 3.0×,
-  at 128 MiB), and the index scan without retention reaches 1.14 GB/s. With every field as a String, the
-  owned batch leads FastCSV at 1 MiB (0.49 against 0.41 GB/s) and is about level at 128 MiB (0.40
-  against 0.39), where the copied batch is **0.92× FastCSV**.
-- **YAML** has no other library in the native image; its card compares TruffleData's APIs.
+- **JSON.** On the mixed documents, compiled reads took **33.2 ns** through the tape reader, **266.3 ns** with the runtime typed plan and **264.8 ns** with the build-time plan. On the three-field records, decode and read took **205.7 ns** with the reused runtime plan and **204.8 ns** with the reused build-time plan.
+- **Protobuf.** Decode and release of the full message took **1,307 ns** through the generated runtime plan and **1,021 ns** through the build-time plan. Both allocated **1,608 Java bytes/message**. Retained compiled reads had overlapping process ranges.
+- **CSV and YAML.** The runtime and build-time plans had overlapping throughput ranges on both CSV sizes and both YAML shapes. The two YAML plans each allocated **144 Java bytes/record** on block input.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-0.12.0/json-dark.svg">
-  <img alt="JSON on Native Image: TruffleData against fastjson2, DSL-JSON, jsoniter, Jackson and Gson" src="docs/images/bench-0.12.0/json-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-plans-20261130/json-dark.svg">
+  <img alt="JSON on Native Image: runtime and build-time plans alongside the generic reader, fastjson2, DSL-JSON, jsoniter, Jackson and Gson" src="docs/images/bench-plans-20261130/json-light.svg">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-0.12.0/protobuf-dark.svg">
-  <img alt="Protobuf on Native Image: TruffleData generated messages, slab and session against protobuf-java" src="docs/images/bench-0.12.0/protobuf-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-plans-20261130/protobuf-dark.svg">
+  <img alt="Protobuf on Native Image: generated messages with runtime or build-time plans, slab, session and protobuf-java" src="docs/images/bench-plans-20261130/protobuf-light.svg">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-0.12.0/csv-dark.svg">
-  <img alt="CSV on Native Image: TruffleData batches and index scan against FastCSV and Jackson CSV" src="docs/images/bench-0.12.0/csv-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-plans-20261130/csv-dark.svg">
+  <img alt="CSV on Native Image: runtime and build-time typed plans, native index scan, FastCSV and Jackson CSV" src="docs/images/bench-plans-20261130/csv-light.svg">
 </picture>
 
 <details>
 <summary>YAML: TruffleData APIs compared</summary>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-0.12.0/yaml-dark.svg">
-  <img alt="YAML on Native Image: five TruffleData ways to consume the same parse" src="docs/images/bench-0.12.0/yaml-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-plans-20261130/yaml-dark.svg">
+  <img alt="YAML on Native Image: runtime and build-time plans, tape, trees and snapshots on identical records" src="docs/images/bench-plans-20261130/yaml-light.svg">
 </picture>
 
 </details>
 
-These are workload-specific results on one machine, not guarantees. Java heap figures
-exclude native memory. Comparisons are within one suite's fixture; the card notes state each
-fixture's terms. See the [methodology and regeneration](docs/COMPARISON_BENCHMARKS.md#release-0120-benchmark-cards),
-[every plotted value](docs/images/bench-0.12.0/cards.md), [raw reports](benchmarks/results/bench-0.12.0/README.md)
-and [image and source hashes](docs/images/bench-0.12.0/manifest.json).
+Java heap figures exclude native storage. The JSON number-heavy case uses nested coordinate arrays, outside the current typed plan schema. CSV’s string panels measure all-string materialization. [Every plotted value](docs/images/bench-plans-20261130/cards.md) · [Raw measurements and reproduction](benchmarks/results/bench-plans-20261130/README.md) · [Image and source hashes](docs/images/bench-plans-20261130/manifest.json) · [Historical 0.12.0 capture](docs/COMPARISON_BENCHMARKS.md#release-0120-benchmark-cards)
 
 <details>
 <summary>0.10.0 paired SVM charts</summary>

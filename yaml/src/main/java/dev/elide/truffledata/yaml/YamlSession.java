@@ -78,6 +78,11 @@ public final class YamlSession extends TapeSession<YamlMessage> {
     return open.compile(new TypedLayout(root, recordTypes, YamlPlan.FORMAT), options);
   }
 
+  @TruffleBoundary
+  YamlPlan bind(TypedLayout layout) {
+    return ((Backend) check()).compile(layout, options);
+  }
+
   public YamlOptions options() {
     return options;
   }

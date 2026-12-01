@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from reports import coverage, junit
+from reports import MODULES, coverage, junit
 
 
 class ReportsTest(unittest.TestCase):
@@ -33,7 +33,7 @@ class ReportsTest(unittest.TestCase):
 
     def report(self):
         records = []
-        for module in ('core', 'jdbc', 'jdbc-sqlite', 'jdbc-mysql', 'jdbc-postgresql', 'protobuf', 'protobuf-runtime', 'protobuf-buffa', 'json', 'tape', 'yaml', 'csv'):
+        for module in MODULES:
             path = f'{module}/src/main/java/Example.java'
             self.write(path, '// source')
             records.append(f'SF:{path}\nDA:1,1\nend_of_record\n')

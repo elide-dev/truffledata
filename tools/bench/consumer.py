@@ -17,7 +17,7 @@ import statistics
 import subprocess
 
 LEGACY_ENGINES = ('stock', 'generated-owned', 'native-view', 'native-eager')
-ENGINES = ('stock', 'stock-interop', 'generated-owned', 'slab', 'slab-native', 'slab-projected',
+ENGINES = ('stock', 'stock-interop', 'generated-owned', 'generated-static', 'slab', 'slab-native', 'slab-projected',
            'slab-lazy', 'slab-session', 'slab-session-projected')
 # Benchmark-only decode pipeline probes (plan 2026-11-08-beat-stock-svm P0.1, SVM only). Never in
 # the default matrix: they run only when a binary's engines name them, on the PROBE_GROUPS.

@@ -24,6 +24,9 @@ process.check_returncode()
 SCALAR = (1000, 1, 0)
 RULES = {
     'GenericReads[simdjson-generic-interop]': (2000, 1, 0),
+    # The typed-record interop facade materializes scoped views and a String on this same ten-read loop.
+    'GenericReads[simdjson-generic-static]': (6500, 1, 70),
+    'GenericReads[simdjson-generic-runtime-plan]': (6500, 1, 70),
     'GenericReads[simdjson-snapshot]': (2000, 1, 0),
     # Document loop plus the tape walk, with no allocation: the owner's reusable text cursor holds
     # the container stack, and a first, nested or unconfined export allocates its cursor behind a
@@ -47,6 +50,8 @@ RULES = {
 # 1,169 peak and 1,168 read-aot (2,357 before D1; the plan's target was 1,900).
 ALLOCATION = {
     ('simdjson-generic-interop', 'peak'): 1.0,
+    ('simdjson-generic-static', 'peak'): 389.0,
+    ('simdjson-generic-runtime-plan', 'peak'): 389.0,
     ('simdjson-export-walk', 'peak'): 1.0,
     ('simdjson-generic-java', 'peak'): 1200.0,
     ('simdjson-generic-java', 'read-aot'): 1200.0,

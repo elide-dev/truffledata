@@ -44,7 +44,7 @@ ENGINES = {
     'strings': ('truffledata-batch', 'truffledata-batch-native', 'truffledata-batch-bytes',
                 'truffledata-mapped', 'truffledata-mapped-native', 'kernel-swar', 'kernel-native',
                 'fastcsv', 'univocity', 'commons-csv', 'jackson'),
-    'typed': ('truffledata-plan', 'truffledata-plan-native', 'truffledata-plan-bytes', 'kernel-swar',
+    'typed': ('truffledata-plan', 'truffledata-plan-native', 'truffledata-plan-static-native', 'truffledata-plan-bytes', 'kernel-swar',
               'kernel-native', 'fastcsv', 'univocity', 'commons-csv', 'jackson'),
 }
 # Down to 256 B: the index-path threshold (sweep-* force the index path at every size).

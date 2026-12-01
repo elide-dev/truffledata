@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Emit typed JSON plan descriptors from closed draft 2020-12 record schemas."""
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -172,7 +173,8 @@ class Generator:
             parent = self.parents[-1]
             self.heights[parent] = max(self.heights[parent], child_height + 1)
 
-    def generate(self, package, cls):
+    def generate(self, package, cls, plan_type="dev.elide.truffledata.json.JsonStaticPlan"):
+        simple = plan_type.rsplit(".", 1)[1]
         root = self.document
         require(
             isinstance(root, dict) and root.get("type") == "object", "#", "expected an object root"
@@ -193,23 +195,31 @@ class Generator:
                 entries.append(f'Map.entry("R{index}", r{index}())')
         return (
             f"package {package};\nimport dev.elide.truffledata.*;\n"
-            "import dev.elide.truffledata.json.JsonStaticPlan;\nimport java.util.*;\n"
+            f"import {plan_type};\nimport java.util.*;\n"
             f"final class {cls} {{\n"
             + "\n".join(methods)
-            + "\n  static JsonStaticPlan create() { return new JsonStaticPlan(r0(), Map.ofEntries("
+            + f"\n  static {simple} create() {{ return new {simple}(r0(), Map.ofEntries("
             + ", ".join(entries)
             + ")); }\n}\n"
         )
 
 
 if __name__ == "__main__":
-    source, package, cls, output = sys.argv[1:]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("package")
+    parser.add_argument("cls")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--plan-type", default="dev.elide.truffledata.json.JsonStaticPlan")
+    args = parser.parse_args()
     try:
         document = json.loads(
-            Path(source).read_text(encoding="utf-8"),
+            args.source.read_text(encoding="utf-8"),
             object_pairs_hook=unique_pairs,
             parse_constant=invalid_constant,
         )
-        Path(output).write_text(Generator(document).generate(package, cls), encoding="utf-8")
+        args.output.write_text(
+            Generator(document).generate(args.package, args.cls, args.plan_type), encoding="utf-8"
+        )
     except (ValueError, RecursionError) as error:
-        sys.exit(f"{source}: {error}")
+        sys.exit(f"{args.source}: {error}")

@@ -19,7 +19,7 @@ import time
 
 WORKLOADS = ('yaml-config', 'yaml-records', 'yaml-flow', 'yaml-stream')
 ENGINES = ('truffledata-yaml-java', 'truffledata-yaml-truffle', 'truffledata-yaml-interop',
-           'truffledata-yaml-typed', 'truffledata-yaml-snapshot')
+           'truffledata-yaml-typed', 'truffledata-yaml-typed-static', 'truffledata-yaml-snapshot')
 METRICS = ('ns_per_operation', 'allocated_bytes_per_operation')
 FORKS = 3
 
@@ -52,6 +52,7 @@ def summary(records, count):
             entry['candidate_over_baseline'] = (
                 entry['candidate']['ns_per_operation']['median']
                 / entry['baseline']['ns_per_operation']['median'])
+        if 'candidate' in entry:
             result.append(entry)
     return result
 
@@ -66,7 +67,16 @@ def main(argv):
         Path(os.environ['TEST_SHARD_STATUS_FILE']).touch()
     workload = WORKLOADS[shard]
     count, checksum = expected_checksum(workload)
-    engines = [e for e in ENGINES if not (workload == 'yaml-stream' and e == 'truffledata-yaml-typed')]
+    engines = [e for e in ENGINES if not (workload == 'yaml-stream' and e.startswith('truffledata-yaml-typed'))]
+    candidate_only = set()
+    if binaries['candidate'] != binaries['baseline']:
+        for role, path in binaries.items():
+            probe = subprocess.run([str(path), '--static-plan-version'], capture_output=True, text=True)
+            if 'truffledata-yaml-typed-static' in engines and probe.stdout.strip() != 'yaml-plan-v1':
+                if role == 'candidate':
+                    engines.remove('truffledata-yaml-typed-static')
+                else:
+                    candidate_only.add('truffledata-yaml-typed-static')
     jobs = [(engine, fork) for engine in engines for fork in range(FORKS)]
     rng = random.Random(20261109 + shard)
     rng.shuffle(jobs)
@@ -91,7 +101,7 @@ def main(argv):
 
     save()
     for engine, fork in jobs:
-        order = list(binaries)
+        order = ['candidate'] if engine in candidate_only else list(binaries)
         rng.shuffle(order)
         for role in order:
             command = [str(binaries[role]), '-Xms512m', '-Xmx512m', workload, engine]

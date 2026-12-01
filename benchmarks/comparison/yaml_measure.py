@@ -15,7 +15,7 @@ svm, jvm, library = map(lambda p: Path(p).resolve(), sys.argv[1:4])
 output = Path(os.environ['TEST_UNDECLARED_OUTPUTS_DIR'])
 output.mkdir(parents=True, exist_ok=True)
 workloads = ('yaml-config', 'yaml-records', 'yaml-flow', 'yaml-stream')
-ours = ('truffledata-yaml-java', 'truffledata-yaml-truffle', 'truffledata-yaml-interop', 'truffledata-yaml-typed', 'truffledata-yaml-snapshot')
+ours = ('truffledata-yaml-java', 'truffledata-yaml-truffle', 'truffledata-yaml-interop', 'truffledata-yaml-typed', 'truffledata-yaml-typed-static', 'truffledata-yaml-snapshot')
 foreign = ('snakeyaml-engine-load', 'snakeyaml-engine-events', 'snakeyaml-1.1-load', 'jackson-yaml-tree')
 forks = int(os.environ.get('YAML_FORKS', '3'))
 if forks < 1:
@@ -23,7 +23,7 @@ if forks < 1:
 jobs = [(runtime, workload, engine, fork)
         for runtime in ('svm', 'jvm') for workload in workloads
         for engine in (ours if runtime == 'svm' else ours + foreign) for fork in range(forks)
-        if not (workload == 'yaml-stream' and engine == 'truffledata-yaml-typed')]
+        if not (workload == 'yaml-stream' and engine.startswith('truffledata-yaml-typed'))]
 jobs += [("svm", "yaml-flow", "truffledata-json-interop", fork) for fork in range(forks)]
 random.Random(20261107).shuffle(jobs)
 results = []
