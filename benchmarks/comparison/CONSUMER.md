@@ -7,6 +7,7 @@
 | stock | protobuf-java and independent reference computation behind a boundary |
 | stock-interop | protobuf-java accessed through cached host messages and the shared guest nodes; interpreter/peak only |
 | generated-owned | generated Java decoder returning owned object records |
+| generated-static | same decoder and owned records, with a plan initialized at image build time |
 | slab | generated Java owning slab on JVM; native owning slab on SVM |
 | slab-native | explicitly selected native producer: JVM FFM or SVM static library; owning slab |
 | slab-projected | selected fields, preserving omitted repeated counts; sparse modes only |

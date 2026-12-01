@@ -1,0 +1,3566 @@
+{
+ "label": "development",
+ "revision": "d4587eb6",
+ "measured": "2026-11-30",
+ "image_build_invocation": "414b32fe-5186-459d-8621-ba928f13001b",
+ "images": {
+  "json": "ff38c3b0f61b9a4eaa7f11f9bb676ea1ed6f1a9af59638678c366996b0462455",
+  "protobuf": "46d8ae607ef67dbb91f498add6c00caa43a820264673f13b29bb6cfbd582dff6",
+  "yaml": "b0aac6e0f916ab414b677a766b5d5345a23e2c3d520b64e63f55138b913fd526",
+  "csv": "fdee5996c4332377b85b47b955fb15fabf8318f903c6f7c997761a0666ed6817"
+ },
+ "hosts": [
+  "481ca0eda6d7"
+ ],
+ "cpu_models": [
+  "AMD EPYC 9B45"
+ ],
+ "cells": [
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.21085180595245717,
+   "min": 0.1868465617367621,
+   "max": 0.2552034652550777,
+   "forks": [
+    0.1868465617367621,
+    0.18882155479351082,
+    0.21022216325371187,
+    0.21148144865120244,
+    0.22111854447799636,
+    0.2552034652550777
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 986.4788143631203,
+   "min": 986.4788143631203,
+   "max": 986.4788143631203,
+   "forks": [
+    986.4788143631203,
+    986.4788143631203,
+    986.4788143631203,
+    986.4788143631203,
+    986.4788143631203,
+    986.4788143631203
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "jackson",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.17348366001991883,
+   "min": 0.1582238130732318,
+   "max": 0.21331185647095618,
+   "forks": [
+    0.1582238130732318,
+    0.16683248475683152,
+    0.17036702524014388,
+    0.17660029479969377,
+    0.18091216314644698,
+    0.21331185647095618
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "jackson",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 855.8481463214423,
+   "min": 855.8481463214423,
+   "max": 855.8481463214423,
+   "forks": [
+    855.8481463214423,
+    855.8481463214423,
+    855.8481463214423,
+    855.8481463214423,
+    855.8481463214423,
+    855.8481463214423
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.3802554379217684,
+   "min": 0.3583197816038337,
+   "max": 0.4210732017704423,
+   "forks": [
+    0.3583197816038337,
+    0.3688688293667713,
+    0.3712646116650177,
+    0.38924626417851915,
+    0.4093967938939526,
+    0.4210732017704423
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 898.0841769073971,
+   "min": 898.0841769073971,
+   "max": 898.0841769073971,
+   "forks": [
+    898.0841769073971,
+    898.0841769073971,
+    898.0841769073971,
+    898.0841769073971,
+    898.0841769073971,
+    898.0841769073971
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "truffledata-batch-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.21776529488355995,
+   "min": 0.206368042307537,
+   "max": 0.22658148986183896,
+   "forks": [
+    0.206368042307537,
+    0.2080698165877083,
+    0.21540839818036497,
+    0.22012219158675492,
+    0.22290256016723126,
+    0.22658148986183896
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "truffledata-batch-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 1362.3979140295996,
+   "min": 1362.3979140295996,
+   "max": 1362.3979140295996,
+   "forks": [
+    1362.3979140295996,
+    1362.3979140295996,
+    1362.3979140295996,
+    1362.3979140295996,
+    1362.3979140295996,
+    1362.3979140295996
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "truffledata-batch-owned-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.2524766223324557,
+   "min": 0.239264556957589,
+   "max": 0.272946952560367,
+   "forks": [
+    0.239264556957589,
+    0.24569829298000073,
+    0.24971369087437711,
+    0.25523955379053437,
+    0.26904476294062063,
+    0.272946952560367
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-strings",
+   "engine": "truffledata-batch-owned-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 1130.93739674481,
+   "min": 1130.93739674481,
+   "max": 1130.93739674481,
+   "forks": [
+    1130.93739674481,
+    1130.93739674481,
+    1130.93739674481,
+    1130.93739674481,
+    1130.93739674481,
+    1130.93739674481
+   ],
+   "n": 6,
+   "checksum": 117927443
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.13684315823330545,
+   "min": 0.11933102100100601,
+   "max": 0.16141811986004925,
+   "forks": [
+    0.11933102100100601,
+    0.13085625520917749,
+    0.13406076371167303,
+    0.13962555275493785,
+    0.1410193714477615,
+    0.16141811986004925
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 1229.6746396630992,
+   "min": 1229.6746396630992,
+   "max": 1229.6746396630992,
+   "forks": [
+    1229.6746396630992,
+    1229.6746396630992,
+    1229.6746396630992,
+    1229.6746396630992,
+    1229.6746396630992,
+    1229.6746396630992
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.6773240201835877,
+   "min": 0.653255974920773,
+   "max": 0.7653300733789108,
+   "forks": [
+    0.653255974920773,
+    0.6721122759165084,
+    0.6764483800240428,
+    0.6781996603431325,
+    0.7133658689086467,
+    0.7653300733789108
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 0.010719570113507416,
+   "min": 0.010719570113507416,
+   "max": 0.010719570113507416,
+   "forks": [
+    0.010719570113507416,
+    0.010719570113507416,
+    0.010719570113507416,
+    0.010719570113507416,
+    0.010719570113507416,
+    0.010719570113507416
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "truffledata-plan-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.41169575183525164,
+   "min": 0.38912960370362953,
+   "max": 0.5107152833012132,
+   "forks": [
+    0.38912960370362953,
+    0.39941966595892725,
+    0.40603459093781796,
+    0.4173569127326854,
+    0.476947016351617,
+    0.5107152833012132
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "truffledata-plan-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 449.1087650075706,
+   "min": 449.1087650075706,
+   "max": 449.1087650075706,
+   "forks": [
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "truffledata-plan-static-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.4244150398141144,
+   "min": 0.3999806646196808,
+   "max": 0.4969763048195211,
+   "forks": [
+    0.3999806646196808,
+    0.4030218718931748,
+    0.41029201266829685,
+    0.4385380669599319,
+    0.4745771824222099,
+    0.4969763048195211
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-128MiB-typed",
+   "engine": "truffledata-plan-static-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 449.1087650075706,
+   "min": 449.1087650075706,
+   "max": 449.1087650075706,
+   "forks": [
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706,
+    449.1087650075706
+   ],
+   "n": 6,
+   "checksum": 4775039058485905859
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.2685879459671672,
+   "min": 0.16654509118191133,
+   "max": 0.2981043076232169,
+   "forks": [
+    0.16654509118191133,
+    0.1734447475286417,
+    0.2647784591559394,
+    0.2723974327783949,
+    0.29045158701712215,
+    0.2981043076232169
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 995.9018834866404,
+   "min": 995.9018834866404,
+   "max": 995.9018834866404,
+   "forks": [
+    995.9018834866404,
+    995.9018834866404,
+    995.9018834866404,
+    995.9018834866404,
+    995.9018834866404,
+    995.9018834866404
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "jackson",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.16468758133126557,
+   "min": 0.12750992761783847,
+   "max": 0.21491452298460917,
+   "forks": [
+    0.12750992761783847,
+    0.1310740496188305,
+    0.14509372114886698,
+    0.18428144151366416,
+    0.21182953188088077,
+    0.21491452298460917
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "jackson",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 856.3451598773544,
+   "min": 856.3451598773544,
+   "max": 856.3451598773544,
+   "forks": [
+    856.3451598773544,
+    856.3451598773544,
+    856.3451598773544,
+    856.3451598773544,
+    856.3451598773544,
+    856.3451598773544
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.3746194877851863,
+   "min": 0.2876386720920018,
+   "max": 0.4514048533374573,
+   "forks": [
+    0.2876386720920018,
+    0.2916839162135596,
+    0.3665597507189657,
+    0.3826792248514069,
+    0.4049305330525019,
+    0.4514048533374573
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 898.5738063950942,
+   "min": 898.5738063950942,
+   "max": 898.5738063950942,
+   "forks": [
+    898.5738063950942,
+    898.5738063950942,
+    898.5738063950942,
+    898.5738063950942,
+    898.5738063950942,
+    898.5738063950942
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "truffledata-batch-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.319258253161522,
+   "min": 0.30032749842937784,
+   "max": 0.343816275976522,
+   "forks": [
+    0.30032749842937784,
+    0.30390805374585134,
+    0.30999656332618586,
+    0.3285199429968581,
+    0.33401304547284033,
+    0.343816275976522
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "truffledata-batch-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 1362.868155935173,
+   "min": 1362.868155935173,
+   "max": 1362.868155935173,
+   "forks": [
+    1362.868155935173,
+    1362.868155935173,
+    1362.868155935173,
+    1362.868155935173,
+    1362.868155935173,
+    1362.868155935173
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "truffledata-batch-owned-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.3661159004092577,
+   "min": 0.330615569341427,
+   "max": 0.4030728865282405,
+   "forks": [
+    0.330615569341427,
+    0.3425180475387562,
+    0.34742781454043664,
+    0.3848039862780787,
+    0.40208601184536896,
+    0.4030728865282405
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-strings",
+   "engine": "truffledata-batch-owned-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 1133.179150240911,
+   "min": 1133.179150240911,
+   "max": 1133.179150240911,
+   "forks": [
+    1133.179150240911,
+    1133.179150240911,
+    1133.179150240911,
+    1133.179150240911,
+    1133.179150240911,
+    1133.179150240911
+   ],
+   "n": 6,
+   "checksum": 920358
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.1376957281095987,
+   "min": 0.10084535641824346,
+   "max": 0.17759454925730395,
+   "forks": [
+    0.10084535641824346,
+    0.1051353911490891,
+    0.10791716154964849,
+    0.16747429466954894,
+    0.1737738614191702,
+    0.17759454925730395
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "fastcsv",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 1239.0871660096363,
+   "min": 1239.0871660096363,
+   "max": 1239.0871660096363,
+   "forks": [
+    1239.0871660096363,
+    1239.0871660096363,
+    1239.0871660096363,
+    1239.0871660096363,
+    1239.0871660096363,
+    1239.0871660096363
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.6006505526122438,
+   "min": 0.5732825316511102,
+   "max": 0.9055903491111814,
+   "forks": [
+    0.5732825316511102,
+    0.5972097380617584,
+    0.5989418821929839,
+    0.6023592230315036,
+    0.905022943557735,
+    0.9055903491111814
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "kernel-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 0.026281208935611037,
+   "min": 0.026281208935611037,
+   "max": 0.026281208935611037,
+   "forks": [
+    0.026281208935611037,
+    0.026281208935611037,
+    0.026281208935611037,
+    0.026281208935611037,
+    0.026281208935611037,
+    0.026281208935611037
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "truffledata-plan-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.48157988496700554,
+   "min": 0.37513363533066385,
+   "max": 0.5662507722480324,
+   "forks": [
+    0.37513363533066385,
+    0.42989215725386715,
+    0.4563858560600088,
+    0.5067739138740023,
+    0.5636041678819791,
+    0.5662507722480324
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "truffledata-plan-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 448.401226456417,
+   "min": 448.401226456417,
+   "max": 448.401226456417,
+   "forks": [
+    448.401226456417,
+    448.401226456417,
+    448.401226456417,
+    448.401226456417,
+    448.401226456417,
+    448.401226456417
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "truffledata-plan-static-native",
+   "stage": "ingest",
+   "metric": "gb_per_s",
+   "median": 0.5562097191258452,
+   "min": 0.3760604910676978,
+   "max": 0.5915552766474649,
+   "forks": [
+    0.3760604910676978,
+    0.5517469925867671,
+    0.5559755537848367,
+    0.5564438844668537,
+    0.5675412249331793,
+    0.5915552766474649
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "csv",
+   "shard": 0,
+   "workload": "mixed-1MiB-typed",
+   "engine": "truffledata-plan-static-native",
+   "stage": "ingest",
+   "metric": "java_bytes_per_row",
+   "median": 448.401226456417,
+   "min": 448.401226456417,
+   "max": 448.401226456417,
+   "forks": [
+    448.401226456417,
+    448.401226456417,
+    448.401226456417,
+    448.401226456417,
+    448.401226456417,
+    448.401226456417
+   ],
+   "n": 6,
+   "checksum": 4743466914975982931
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "gson-stream",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 11288.0,
+   "min": 11288.0,
+   "max": 11288.0,
+   "forks": [
+    11288.0,
+    11288.0,
+    11288.0,
+    11288.0,
+    11288.0,
+    11288.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "gson-stream",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 1018.682717140578,
+   "min": 997.1450494260204,
+   "max": 1037.2716393849207,
+   "forks": [
+    997.1450494260204,
+    1000.011061065051,
+    1014.7631355246114,
+    1022.6022987565445,
+    1026.483086551047,
+    1037.2716393849207
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "gson-stream",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "gson-stream",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 1.2727685086964557,
+   "min": 1.2704997329164065,
+   "max": 1.2749064488821802,
+   "forks": [
+    1.2704997329164065,
+    1.2711632095838974,
+    1.2719428191013102,
+    1.2735941982916015,
+    1.2740950565001696,
+    1.2749064488821802
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-specialized",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 112.0,
+   "min": 112.0,
+   "max": 112.0,
+   "forks": [
+    112.0,
+    112.0,
+    112.0,
+    112.0,
+    112.0,
+    112.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-specialized",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 209.07481099845404,
+   "min": 205.0008648675236,
+   "max": 216.46703263427463,
+   "forks": [
+    205.0008648675236,
+    206.28153049102428,
+    208.87848056891025,
+    209.27114142799786,
+    209.68457869501074,
+    216.46703263427463
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-specialized",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-specialized",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 2.71230915699289,
+   "min": 2.7103290998279306,
+   "max": 2.7168851545984922,
+   "forks": [
+    2.7103290998279306,
+    2.7119811984604065,
+    2.712177404587175,
+    2.7124409093986057,
+    2.7155182862196954,
+    2.7168851545984922
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-static",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 112.0,
+   "min": 112.0,
+   "max": 112.0,
+   "forks": [
+    112.0,
+    112.0,
+    112.0,
+    112.0,
+    112.0,
+    112.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-static",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 204.83227290258304,
+   "min": 203.85648299009384,
+   "max": 207.99346742021277,
+   "forks": [
+    203.85648299009384,
+    204.53143815445026,
+    204.63884571335078,
+    205.0257000918153,
+    207.1239644088017,
+    207.99346742021277
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-static",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-static",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 4.188083251877815,
+   "min": 4.17050332505018,
+   "max": 4.215002605739774,
+   "forks": [
+    4.17050332505018,
+    4.177524479211213,
+    4.178463037009112,
+    4.197703466746519,
+    4.203800169889592,
+    4.215002605739774
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-static-open",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 248.0,
+   "min": 248.0,
+   "max": 248.0,
+   "forks": [
+    248.0,
+    248.0,
+    248.0,
+    248.0,
+    248.0,
+    248.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-static-open",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 675.4142510775862,
+   "min": 673.015933741409,
+   "max": 677.0012570285467,
+   "forks": [
+    673.015933741409,
+    674.5259294181035,
+    675.1904498922414,
+    675.6380522629311,
+    676.3361943122837,
+    677.0012570285467
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-typed",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 112.0,
+   "min": 112.0,
+   "max": 112.0,
+   "forks": [
+    112.0,
+    112.0,
+    112.0,
+    112.0,
+    112.0,
+    112.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-typed",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 205.67682594194895,
+   "min": 203.16581259745323,
+   "max": 208.21426134850904,
+   "forks": [
+    203.16581259745323,
+    204.27446202324973,
+    204.4391507583682,
+    206.91450112552965,
+    207.6534479609458,
+    208.21426134850904
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-typed",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-typed",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 4.178498443631856,
+   "min": 4.166948275517278,
+   "max": 4.2022242429539585,
+   "forks": [
+    4.166948275517278,
+    4.176053194601787,
+    4.176602791973144,
+    4.180394095290568,
+    4.181412035798373,
+    4.2022242429539585
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-typed-open",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 968.0,
+   "min": 968.0,
+   "max": 968.0,
+   "forks": [
+    968.0,
+    968.0,
+    968.0,
+    968.0,
+    968.0,
+    968.0
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 4,
+   "workload": "json-scalar",
+   "engine": "simdjson-typed-open",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 1076.7864547561812,
+   "min": 1054.6382938508063,
+   "max": 1105.67578125,
+   "forks": [
+    1054.6382938508063,
+    1066.1170601222825,
+    1075.5412302541208,
+    1078.0316792582419,
+    1079.1554299033148,
+    1105.67578125
+   ],
+   "n": 6,
+   "checksum": 35984
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "dsljson-map",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 1080.0,
+   "min": 1080.0,
+   "max": 1080.0,
+   "forks": [
+    1080.0,
+    1080.0,
+    1080.0,
+    1080.0,
+    1080.0,
+    1080.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "dsljson-map",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 932.5836612827104,
+   "min": 926.0176614336493,
+   "max": 944.4531816123189,
+   "forks": [
+    926.0176614336493,
+    927.865817535545,
+    929.1241669135071,
+    936.0431556519138,
+    940.4788536658654,
+    944.4531816123189
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "dsljson-map",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "dsljson-map",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 115.97645868806757,
+   "min": 113.41420717592592,
+   "max": 119.18714445540049,
+   "forks": [
+    113.41420717592592,
+    113.6121238425926,
+    113.92953152126736,
+    118.02338585486778,
+    118.11291269155649,
+    119.18714445540049
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "fastjson2-tree",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 1372.0,
+   "min": 1372.0,
+   "max": 1372.0,
+   "forks": [
+    1372.0,
+    1372.0,
+    1372.0,
+    1372.0,
+    1372.0,
+    1372.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "fastjson2-tree",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 797.2490770050398,
+   "min": 792.4467516447369,
+   "max": 809.6894854080579,
+   "forks": [
+    792.4467516447369,
+    795.6507399644308,
+    795.9444550304878,
+    798.5536989795918,
+    798.5776466836735,
+    809.6894854080579
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "fastjson2-tree",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 33.0,
+   "min": 33.0,
+   "max": 33.0,
+   "forks": [
+    33.0,
+    33.0,
+    33.0,
+    33.0,
+    33.0,
+    33.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "fastjson2-tree",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 115.29734011668336,
+   "min": 108.92756369261615,
+   "max": 121.57447255956065,
+   "forks": [
+    108.92756369261615,
+    113.4719396520544,
+    114.24632876387267,
+    116.34835146949405,
+    118.60410108844053,
+    121.57447255956065
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "gson-tree",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 13404.0,
+   "min": 13404.0,
+   "max": 13404.0,
+   "forks": [
+    13404.0,
+    13404.0,
+    13404.0,
+    13404.0,
+    13404.0,
+    13404.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "gson-tree",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 2432.350067515432,
+   "min": 2386.880144817073,
+   "max": 2577.7775493421054,
+   "forks": [
+    2386.880144817073,
+    2395.550304878049,
+    2431.500771604938,
+    2433.199363425926,
+    2537.840351055195,
+    2577.7775493421054
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "gson-tree",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 81.0,
+   "min": 81.0,
+   "max": 81.0,
+   "forks": [
+    81.0,
+    81.0,
+    81.0,
+    81.0,
+    81.0,
+    81.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "gson-tree",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 286.0449317464365,
+   "min": 278.35076904296875,
+   "max": 301.0903379858994,
+   "forks": [
+    278.35076904296875,
+    279.27039129083806,
+    282.24426824396306,
+    289.8455952489099,
+    295.8284388950893,
+    301.0903379858994
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jackson-tree",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 2245.0,
+   "min": 2245.0,
+   "max": 2245.0,
+   "forks": [
+    2245.0,
+    2245.0,
+    2245.0,
+    2245.0,
+    2245.0,
+    2245.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jackson-tree",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 1521.4680989583335,
+   "min": 1512.0255408653845,
+   "max": 1545.4425442913387,
+   "forks": [
+    1512.0255408653845,
+    1514.7203246124031,
+    1518.453488372093,
+    1524.4827095445737,
+    1535.2126770019531,
+    1545.4425442913387
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jackson-tree",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jackson-tree",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 82.19582318280194,
+   "min": 80.3817074424342,
+   "max": 82.96568504539695,
+   "forks": [
+    80.3817074424342,
+    80.7264468544408,
+    81.615703125,
+    82.77594324060388,
+    82.88856630067568,
+    82.96568504539695
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jsoniter-any",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 1508.0,
+   "min": 1508.0,
+   "max": 1508.0,
+   "forks": [
+    1508.0,
+    1508.0,
+    1508.0,
+    1508.0,
+    1508.0,
+    1508.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jsoniter-any",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 1191.646322985957,
+   "min": 1184.8117897727273,
+   "max": 1200.9809480444785,
+   "forks": [
+    1184.8117897727273,
+    1186.1348011363636,
+    1188.9396543560606,
+    1194.3529916158536,
+    1196.4645817454268,
+    1200.9809480444785
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jsoniter-any",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 81.0,
+   "min": 81.0,
+   "max": 81.0,
+   "forks": [
+    81.0,
+    81.0,
+    81.0,
+    81.0,
+    81.0,
+    81.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "jsoniter-any",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 144.67640755316478,
+   "min": 141.9581185274346,
+   "max": 150.14223573266005,
+   "forks": [
+    141.9581185274346,
+    142.31617914244185,
+    143.03283975290697,
+    146.31997535342262,
+    147.240816782756,
+    150.14223573266005
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-interop",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 384.0,
+   "min": 384.0,
+   "max": 384.0,
+   "forks": [
+    384.0,
+    384.0,
+    384.0,
+    384.0,
+    384.0,
+    384.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-interop",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 996.5786792925451,
+   "min": 986.7057686237374,
+   "max": 1006.6421875,
+   "forks": [
+    986.7057686237374,
+    992.0615482233502,
+    993.560061072335,
+    999.5972975127551,
+    1001.8684094551282,
+    1006.6421875
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-interop",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-interop",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 33.220553443899504,
+   "min": 32.9932056323902,
+   "max": 33.3796273320099,
+   "forks": [
+    32.9932056323902,
+    33.02920119826858,
+    33.15844858888042,
+    33.2826582989186,
+    33.36794993916496,
+    33.3796273320099
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-runtime-plan",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 500.0,
+   "min": 500.0,
+   "max": 500.0,
+   "forks": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-runtime-plan",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 1185.8859611742423,
+   "min": 1184.6424952651514,
+   "max": 1204.9432036042945,
+   "forks": [
+    1184.6424952651514,
+    1185.4040482954545,
+    1185.7971827651515,
+    1185.9747395833333,
+    1194.6177829649391,
+    1204.9432036042945
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-runtime-plan",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 389.0,
+   "min": 389.0,
+   "max": 389.0,
+   "forks": [
+    389.0,
+    389.0,
+    389.0,
+    389.0,
+    389.0,
+    389.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-runtime-plan",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 266.2921726392663,
+   "min": 263.43860642453456,
+   "max": 274.08028428819443,
+   "forks": [
+    263.43860642453456,
+    265.142822265625,
+    265.50095002547556,
+    267.08339525305706,
+    273.3512749565972,
+    274.08028428819443
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-static",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 500.0,
+   "min": 500.0,
+   "max": 500.0,
+   "forks": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-static",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 1190.72229709442,
+   "min": 1183.281673569277,
+   "max": 1192.4536966463415,
+   "forks": [
+    1183.281673569277,
+    1186.2597537878787,
+    1190.043584280303,
+    1191.4010099085365,
+    1191.9181592987804,
+    1192.4536966463415
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-static",
+   "stage": "peak",
+   "metric": "allocated_bytes_per_row",
+   "median": 389.0,
+   "min": 389.0,
+   "max": 389.0,
+   "forks": [
+    389.0,
+    389.0,
+    389.0,
+    389.0,
+    389.0,
+    389.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 5,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-static",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 264.82028155895875,
+   "min": 264.00653985206117,
+   "max": 267.5732581097147,
+   "forks": [
+    264.00653985206117,
+    264.1041857130984,
+    264.1642235289229,
+    265.47633958899456,
+    265.5218930451766,
+    267.5732581097147
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-decode",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 120.0,
+   "min": 120.0,
+   "max": 120.0,
+   "forks": [
+    120.0,
+    120.0,
+    120.0,
+    120.0,
+    120.0,
+    120.0
+   ],
+   "n": 6,
+   "checksum": 32
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-decode",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 682.5686483364123,
+   "min": 674.1341864224138,
+   "max": 693.7109513519504,
+   "forks": [
+    674.1341864224138,
+    674.6748653017241,
+    677.371080233564,
+    687.7662164392606,
+    688.0990179357394,
+    693.7109513519504
+   ],
+   "n": 6,
+   "checksum": 32
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-interop",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 384.0,
+   "min": 384.0,
+   "max": 384.0,
+   "forks": [
+    384.0,
+    384.0,
+    384.0,
+    384.0,
+    384.0,
+    384.0
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-generic",
+   "engine": "simdjson-generic-interop",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 997.970364317602,
+   "min": 986.5488675820707,
+   "max": 1020.5161743164062,
+   "forks": [
+    986.5488675820707,
+    993.1551594225888,
+    997.1737683354592,
+    998.7669602997449,
+    1016.7722838406736,
+    1020.5161743164062
+   ],
+   "n": 6,
+   "checksum": 38219
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "fastjson2-numeric",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 23201.0,
+   "min": 23201.0,
+   "max": 23201.0,
+   "forks": [
+    23201.0,
+    23201.0,
+    23201.0,
+    23201.0,
+    23201.0,
+    23201.0
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "fastjson2-numeric",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 19363.53036221591,
+   "min": 19169.418323863636,
+   "max": 20064.127734375,
+   "forks": [
+    19169.418323863636,
+    19320.465198863636,
+    19322.943892045456,
+    19404.116832386364,
+    19873.0984375,
+    20064.127734375
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "gson-numeric",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 59398.5,
+   "min": 59398.5,
+   "max": 59398.5,
+   "forks": [
+    59398.5,
+    59398.5,
+    59398.5,
+    59398.5,
+    59398.5,
+    59398.5
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "gson-numeric",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 30929.636997767855,
+   "min": 29975.459821428572,
+   "max": 32377.422433035714,
+   "forks": [
+    29975.459821428572,
+    30531.561941964286,
+    30763.23214285714,
+    31096.041852678572,
+    31612.893973214286,
+    32377.422433035714
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "jackson-numeric",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 106516.5,
+   "min": 106516.5,
+   "max": 106516.5,
+   "forks": [
+    106516.5,
+    106516.5,
+    106516.5,
+    106516.5,
+    106516.5,
+    106516.5
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "jackson-numeric",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 92374.34375,
+   "min": 91890.54427083333,
+   "max": 93086.71484375,
+   "forks": [
+    91890.54427083333,
+    92016.43619791667,
+    92308.80338541667,
+    92439.88411458333,
+    92662.01432291667,
+    93086.71484375
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "simdjson-numeric-decode",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 120.0,
+   "min": 120.0,
+   "max": 120.0,
+   "forks": [
+    120.0,
+    120.0,
+    120.0,
+    120.0,
+    120.0,
+    120.0
+   ],
+   "n": 6,
+   "checksum": 32
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "simdjson-numeric-decode",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 7938.564921875,
+   "min": 7916.0271875,
+   "max": 7978.109375,
+   "forks": [
+    7916.0271875,
+    7925.921875,
+    7936.50328125,
+    7940.6265625,
+    7948.2990625,
+    7978.109375
+   ],
+   "n": 6,
+   "checksum": 32
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "simdjson-numeric-interop",
+   "stage": "ingest",
+   "metric": "allocated_bytes_per_row",
+   "median": 2144.0,
+   "min": 2144.0,
+   "max": 2144.0,
+   "forks": [
+    2144.0,
+    2144.0,
+    2144.0,
+    2144.0,
+    2144.0,
+    2144.0
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "json",
+   "shard": 8,
+   "workload": "json-numeric",
+   "engine": "simdjson-numeric-interop",
+   "stage": "ingest",
+   "metric": "ns_per_row",
+   "median": 9107.757102272728,
+   "min": 9099.483842329546,
+   "max": 9123.941583806818,
+   "forks": [
+    9099.483842329546,
+    9099.912464488636,
+    9102.375355113636,
+    9113.138849431818,
+    9113.44833096591,
+    9123.941583806818
+   ],
+   "n": 6,
+   "checksum": -2150921114
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 1607.5,
+   "min": 1607.5,
+   "max": 1607.5,
+   "forks": [
+    1607.5,
+    1607.5,
+    1607.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 1306.8893425460637,
+   "min": 1191.3446564885496,
+   "max": 1376.622657627866,
+   "forks": [
+    1191.3446564885496,
+    1306.8893425460637,
+    1376.622657627866
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "interpret",
+   "metric": "java_bytes_per_row",
+   "median": 2.0,
+   "min": 2.0,
+   "max": 2.0,
+   "forks": [
+    2.0,
+    2.0,
+    2.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "interpret",
+   "metric": "ns_per_row",
+   "median": 203.3941022280472,
+   "min": 202.44821020874102,
+   "max": 326.23016726090606,
+   "forks": [
+    202.44821020874102,
+    203.3941022280472,
+    326.23016726090606
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "peak",
+   "metric": "java_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 28.134382569449702,
+   "min": 25.4374849762195,
+   "max": 34.867588653926724,
+   "forks": [
+    25.4374849762195,
+    28.134382569449702,
+    34.867588653926724
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "resident",
+   "metric": "java_bytes_per_row",
+   "median": 1608.5,
+   "min": 1608.5,
+   "max": 1608.5,
+   "forks": [
+    1608.5,
+    1608.5,
+    1608.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-owned",
+   "stage": "resident",
+   "metric": "ns_per_row",
+   "median": 1519.8296312074,
+   "min": 1024.6821481299212,
+   "max": 1721.7801819184124,
+   "forks": [
+    1024.6821481299212,
+    1519.8296312074,
+    1721.7801819184124
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 1607.5,
+   "min": 1607.5,
+   "max": 1607.5,
+   "forks": [
+    1607.5,
+    1607.5,
+    1607.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 1021.2529022236756,
+   "min": 952.2662255948749,
+   "max": 1092.1490771518545,
+   "forks": [
+    952.2662255948749,
+    1021.2529022236756,
+    1092.1490771518545
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "interpret",
+   "metric": "java_bytes_per_row",
+   "median": 2.0,
+   "min": 2.0,
+   "max": 2.0,
+   "forks": [
+    2.0,
+    2.0,
+    2.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "interpret",
+   "metric": "ns_per_row",
+   "median": 269.25767173423424,
+   "min": 258.6908392976032,
+   "max": 349.9833206815115,
+   "forks": [
+    258.6908392976032,
+    269.25767173423424,
+    349.9833206815115
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "peak",
+   "metric": "java_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 34.23193787691886,
+   "min": 25.585077753779697,
+   "max": 42.14429995385002,
+   "forks": [
+    25.585077753779697,
+    34.23193787691886,
+    42.14429995385002
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "resident",
+   "metric": "java_bytes_per_row",
+   "median": 1608.5,
+   "min": 1608.5,
+   "max": 1608.5,
+   "forks": [
+    1608.5,
+    1608.5,
+    1608.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "generated-static",
+   "stage": "resident",
+   "metric": "ns_per_row",
+   "median": 876.4405021067415,
+   "min": 866.7653819444445,
+   "max": 1289.7156275805119,
+   "forks": [
+    866.7653819444445,
+    876.4405021067415,
+    1289.7156275805119
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 808.0,
+   "min": 808.0,
+   "max": 808.0,
+   "forks": [
+    808.0,
+    808.0,
+    808.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 634.0784174125305,
+   "min": 601.4426500385952,
+   "max": 657.7747362869198,
+   "forks": [
+    601.4426500385952,
+    634.0784174125305,
+    657.7747362869198
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "interpret",
+   "metric": "java_bytes_per_row",
+   "median": 2.0,
+   "min": 2.0,
+   "max": 2.0,
+   "forks": [
+    2.0,
+    2.0,
+    2.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "interpret",
+   "metric": "ns_per_row",
+   "median": 352.9629296166062,
+   "min": 339.4322234947644,
+   "max": 361.5248242913569,
+   "forks": [
+    339.4322234947644,
+    352.9629296166062,
+    361.5248242913569
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "peak",
+   "metric": "java_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 88.56152642358506,
+   "min": 86.45145988228005,
+   "max": 88.90183148459222,
+   "forks": [
+    86.45145988228005,
+    88.56152642358506,
+    88.90183148459222
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "resident",
+   "metric": "java_bytes_per_row",
+   "median": 1440.5,
+   "min": 1440.5,
+   "max": 1440.5,
+   "forks": [
+    1440.5,
+    1440.5,
+    1440.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab",
+   "stage": "resident",
+   "metric": "ns_per_row",
+   "median": 1022.5421373608383,
+   "min": 968.347745965239,
+   "max": 1033.5585264900662,
+   "forks": [
+    968.347745965239,
+    1022.5421373608383,
+    1033.5585264900662
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab-session",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 40.0,
+   "min": 40.0,
+   "max": 40.0,
+   "forks": [
+    40.0,
+    40.0,
+    40.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab-session",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 1296.8102419019933,
+   "min": 777.3409473094171,
+   "max": 1305.5090405518395,
+   "forks": [
+    777.3409473094171,
+    1296.8102419019933,
+    1305.5090405518395
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab-session",
+   "stage": "resident",
+   "metric": "java_bytes_per_row",
+   "median": 718.25,
+   "min": 718.25,
+   "max": 718.25,
+   "forks": [
+    718.25,
+    718.25,
+    718.25
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "slab-session",
+   "stage": "resident",
+   "metric": "ns_per_row",
+   "median": 1322.8022068162575,
+   "min": 1070.6796767832648,
+   "max": 1409.2950699458484,
+   "forks": [
+    1070.6796767832648,
+    1322.8022068162575,
+    1409.2950699458484
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 1629.5,
+   "min": 1629.5,
+   "max": 1629.5,
+   "forks": [
+    1629.5,
+    1629.5,
+    1629.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 919.8701908903302,
+   "min": 865.1807750970604,
+   "max": 985.8042680037903,
+   "forks": [
+    865.1807750970604,
+    919.8701908903302,
+    985.8042680037903
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "interpret",
+   "metric": "java_bytes_per_row",
+   "median": 2.0,
+   "min": 2.0,
+   "max": 2.0,
+   "forks": [
+    2.0,
+    2.0,
+    2.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "interpret",
+   "metric": "ns_per_row",
+   "median": 68.89828693488833,
+   "min": 55.288494060573086,
+   "max": 82.6773910436095,
+   "forks": [
+    55.288494060573086,
+    68.89828693488833,
+    82.6773910436095
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "peak",
+   "metric": "java_bytes_per_row",
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0,
+   "forks": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 78.21572035411776,
+   "min": 54.298431763091294,
+   "max": 88.17163362143226,
+   "forks": [
+    54.298431763091294,
+    78.21572035411776,
+    88.17163362143226
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "resident",
+   "metric": "java_bytes_per_row",
+   "median": 1630.5,
+   "min": 1630.5,
+   "max": 1630.5,
+   "forks": [
+    1630.5,
+    1630.5,
+    1630.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock",
+   "stage": "resident",
+   "metric": "ns_per_row",
+   "median": 1138.9314141137856,
+   "min": 800.7553259753594,
+   "max": 1140.8665707236842,
+   "forks": [
+    800.7553259753594,
+    1138.9314141137856,
+    1140.8665707236842
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock-interop",
+   "stage": "interpret",
+   "metric": "java_bytes_per_row",
+   "median": 1875.5,
+   "min": 1875.5,
+   "max": 1875.5,
+   "forks": [
+    1875.5,
+    1875.5,
+    1875.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock-interop",
+   "stage": "interpret",
+   "metric": "ns_per_row",
+   "median": 2045.6738792539268,
+   "min": 1766.7663320135746,
+   "max": 3270.4673770920504,
+   "forks": [
+    1766.7663320135746,
+    2045.6738792539268,
+    3270.4673770920504
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock-interop",
+   "stage": "peak",
+   "metric": "java_bytes_per_row",
+   "median": 1874.5,
+   "min": 1874.5,
+   "max": 1874.5,
+   "forks": [
+    1874.5,
+    1874.5,
+    1874.5
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "full",
+   "engine": "stock-interop",
+   "stage": "peak",
+   "metric": "ns_per_row",
+   "median": 2071.1439406498675,
+   "min": 1958.8355552070263,
+   "max": 2284.12408625731,
+   "forks": [
+    1958.8355552070263,
+    2071.1439406498675,
+    2284.12408625731
+   ],
+   "n": 3,
+   "checksum": 18494
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "generated-owned",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 460179.0,
+   "min": 460179.0,
+   "max": 460179.0,
+   "forks": [
+    460179.0,
+    460179.0,
+    460179.0
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "generated-owned",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 393830.4296875,
+   "min": 254094.16964285713,
+   "max": 435431.9765625,
+   "forks": [
+    254094.16964285713,
+    393830.4296875,
+    435431.9765625
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "generated-static",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 460179.0,
+   "min": 460179.0,
+   "max": 460179.0,
+   "forks": [
+    460179.0,
+    460179.0,
+    460179.0
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "generated-static",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 242728.41517857142,
+   "min": 236857.2544642857,
+   "max": 432222.1796875,
+   "forks": [
+    236857.2544642857,
+    242728.41517857142,
+    432222.1796875
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "slab",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 189880.0,
+   "min": 189880.0,
+   "max": 189880.0,
+   "forks": [
+    189880.0,
+    189880.0,
+    189880.0
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "slab",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 150416.50852272726,
+   "min": 110016.07291666667,
+   "max": 160087.94375,
+   "forks": [
+    110016.07291666667,
+    150416.50852272726,
+    160087.94375
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "slab-session",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 40.0,
+   "min": 40.0,
+   "max": 40.0,
+   "forks": [
+    40.0,
+    40.0,
+    40.0
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "slab-session",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 222397.0,
+   "min": 202383.1484375,
+   "max": 343568.60625,
+   "forks": [
+    202383.1484375,
+    222397.0,
+    343568.60625
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "stock",
+   "stage": "decode",
+   "metric": "java_bytes_per_row",
+   "median": 433008.0,
+   "min": 433008.0,
+   "max": 433008.0,
+   "forks": [
+    433008.0,
+    433008.0,
+    433008.0
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "protobuf",
+   "shard": 0,
+   "workload": "large",
+   "engine": "stock",
+   "stage": "decode",
+   "metric": "ns_per_row",
+   "median": 356572.1125,
+   "min": 326455.84375,
+   "max": 374493.68125,
+   "forks": [
+    326455.84375,
+    356572.1125,
+    374493.68125
+   ],
+   "n": 3,
+   "checksum": 1717025862
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-interop",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 512.768,
+   "min": 512.768,
+   "max": 512.768,
+   "forks": [
+    512.768,
+    512.768,
+    512.768,
+    512.768,
+    512.768,
+    512.768
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-interop",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 124.10903509031725,
+   "min": 74.64546371624634,
+   "max": 136.52559603974953,
+   "forks": [
+    74.64546371624634,
+    80.66433978065515,
+    120.37399369387917,
+    127.84407648675533,
+    134.3059859911238,
+    136.52559603974953
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-java",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 1372.856,
+   "min": 1372.856,
+   "max": 1372.856,
+   "forks": [
+    1372.856,
+    1372.856,
+    1372.856,
+    1372.856,
+    1372.856,
+    1372.856
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-java",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 82.41696170562274,
+   "min": 57.134711006602366,
+   "max": 107.57466551812942,
+   "forks": [
+    57.134711006602366,
+    57.17967033703859,
+    59.971081992597846,
+    104.86284141864763,
+    106.52418578127289,
+    107.57466551812942
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-snapshot",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 2026.072,
+   "min": 2026.072,
+   "max": 2026.072,
+   "forks": [
+    2026.072,
+    2026.072,
+    2026.072,
+    2026.072,
+    2026.072,
+    2026.072
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-snapshot",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 35.265237175534494,
+   "min": 33.64557293988527,
+   "max": 40.64264879316845,
+   "forks": [
+    33.64557293988527,
+    33.71830648671614,
+    34.24773575054188,
+    36.28273860052711,
+    36.4369078572913,
+    40.64264879316845
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-truffle",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 1733.92,
+   "min": 1733.92,
+   "max": 1733.92,
+   "forks": [
+    1733.92,
+    1733.92,
+    1733.92,
+    1733.92,
+    1733.92,
+    1733.92
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-truffle",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 59.84317831908612,
+   "min": 52.34613857310647,
+   "max": 90.69098166977487,
+   "forks": [
+    52.34613857310647,
+    56.23199569103451,
+    56.87994122925515,
+    62.8064154089171,
+    70.53013548494313,
+    90.69098166977487
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-typed",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 144.144,
+   "min": 144.144,
+   "max": 144.144,
+   "forks": [
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-typed",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 86.87523293566701,
+   "min": 59.278460416237614,
+   "max": 103.45902709946857,
+   "forks": [
+    59.278460416237614,
+    62.70280468091585,
+    83.33660708086434,
+    90.4138587904697,
+    102.81191034240035,
+    103.45902709946857
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-typed-static",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 144.144,
+   "min": 144.144,
+   "max": 144.144,
+   "forks": [
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-flow",
+   "engine": "truffledata-yaml-typed-static",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 80.64250101787113,
+   "min": 57.90499259237881,
+   "max": 103.47448049069774,
+   "forks": [
+    57.90499259237881,
+    60.41606104965686,
+    80.48496307578777,
+    80.80003895995449,
+    94.16138176761275,
+    103.47448049069774
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-interop",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 476.768,
+   "min": 476.768,
+   "max": 476.768,
+   "forks": [
+    476.768,
+    476.768,
+    476.768,
+    476.768,
+    476.768,
+    476.768
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-interop",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 138.34299988812134,
+   "min": 96.72726374306056,
+   "max": 166.5032779709139,
+   "forks": [
+    96.72726374306056,
+    108.33799247806483,
+    118.07223895797078,
+    158.6137608182719,
+    160.92360804388974,
+    166.5032779709139
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-java",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 1336.856,
+   "min": 1336.856,
+   "max": 1336.856,
+   "forks": [
+    1336.856,
+    1336.856,
+    1336.856,
+    1336.856,
+    1336.856,
+    1336.856
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-java",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 75.06688749469097,
+   "min": 60.479486780884244,
+   "max": 110.5192136001315,
+   "forks": [
+    60.479486780884244,
+    65.02534817009244,
+    72.55193087257913,
+    77.58184411680283,
+    79.49889776841593,
+    110.5192136001315
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-snapshot",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 1884.064,
+   "min": 1884.064,
+   "max": 1884.064,
+   "forks": [
+    1884.064,
+    1884.064,
+    1884.064,
+    1884.064,
+    1884.064,
+    1884.064
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-snapshot",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 45.13235207947463,
+   "min": 37.10301783554915,
+   "max": 52.49860592501821,
+   "forks": [
+    37.10301783554915,
+    42.17727721934808,
+    44.144214879691724,
+    46.12048927925754,
+    48.48836151730367,
+    52.49860592501821
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-truffle",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 1735.912,
+   "min": 1735.912,
+   "max": 1735.912,
+   "forks": [
+    1735.912,
+    1735.912,
+    1735.912,
+    1735.912,
+    1735.912,
+    1735.912
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-truffle",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 66.10669418569023,
+   "min": 57.651010862667434,
+   "max": 94.80276156989528,
+   "forks": [
+    57.651010862667434,
+    59.022712226363716,
+    59.53807612952295,
+    72.67531224185753,
+    89.64813767032929,
+    94.80276156989528
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-typed",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 144.144,
+   "min": 144.144,
+   "max": 144.144,
+   "forks": [
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-typed",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 81.99940665305948,
+   "min": 74.94350887707789,
+   "max": 120.98996286473208,
+   "forks": [
+    74.94350887707789,
+    75.56792042351343,
+    79.03401403645917,
+    84.96479926965979,
+    104.37634776830754,
+    120.98996286473208
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-typed-static",
+   "stage": "ingest",
+   "metric": "java_bytes_per_record",
+   "median": 144.144,
+   "min": 144.144,
+   "max": 144.144,
+   "forks": [
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144,
+    144.144
+   ],
+   "n": 6,
+   "checksum": 7002334
+  },
+  {
+   "suite": "yaml",
+   "shard": 0,
+   "workload": "yaml-records",
+   "engine": "truffledata-yaml-typed-static",
+   "stage": "ingest",
+   "metric": "mb_per_s",
+   "median": 76.50650620728668,
+   "min": 66.36418076015278,
+   "max": 83.45597096158363,
+   "forks": [
+    66.36418076015278,
+    69.81882309072125,
+    73.71173852511296,
+    79.30127388946039,
+    81.65767406961344,
+    83.45597096158363
+   ],
+   "n": 6,
+   "checksum": 7002334
+  }
+ ]
+}

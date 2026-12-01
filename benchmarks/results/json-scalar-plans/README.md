@@ -1,6 +1,6 @@
 # JSON plans on the README comparison fixture
 
-The JSON comparison at `84f666c2` ran all engines in one Native Image on one pinned Linux amd64 CPU. Shard 4 interleaved six fresh processes per engine, stage and metric. Each process contributed the median of three samples. The ranges below span the six process medians. The original shard report includes the CPU model, affinity, fixture source hash, image hash and all 120 process records. [Raw report](json/shard-4.json.gz) · [Build and tests](https://app.buildbuddy.io/invocation/415ccca4-b473-498e-a82d-52c93ac31e3e)
+The JSON comparison ran all engines in one Native Image on one pinned Linux amd64 CPU. Shard 4 interleaved six fresh processes per engine, stage and metric. Each process contributed the median of three samples. The ranges below span the six process medians. The original shard report includes the CPU model, affinity, fixture source hash, image hash and all 120 process records. [Raw report](json/shard-4.json.gz) · [Build and tests](https://app.buildbuddy.io/invocation/415ccca4-b473-498e-a82d-52c93ac31e3e)
 
 Each engine receives the same 32 UTF-8 documents with required integer `n`, double `d` and boolean `b`. The fixture alternates property order, rotates the documents through the timed loop and checks the sum of all three fields against 35,984 per batch. Both plan engines use the same simdjson backend and the same ordinal reads. The runtime engine compiles a supplied schema and the build-time engine binds the layout carried in the image. Gson streaming parses into a Java record. Its compiled reads use that record’s getters.
 
@@ -16,10 +16,9 @@ Per-record plan creation includes closing both the document and its native plan.
 
 ## Reproduce
 
-Run the existing scalar comparison shard and copy its output before rendering the light and dark cards.
+Run the existing scalar comparison shard.
 
 ```sh
 bazelisk test --test_env=JSON_PAIR_GROUPS=4 //benchmarks/comparison:json_typed_pair
 gzip -nc bazel-testlogs/benchmarks/comparison/json_typed_pair/shard_5_of_9/test.outputs/json-typed-pair.json > benchmarks/results/json-scalar-plans/json/shard-4.json.gz
-build/plot-venv/bin/python benchmarks/results/json-scalar-plans/render.py
 ```

@@ -1,8 +1,12 @@
 # SVM comparison benchmarks
 
+## README comparison cards with build-time plans
+
+The current JSON, Protobuf, CSV and YAML cards include generated plan rows in the original comparison panels. Each suite uses the same fixture, operation and ownership rules for its runtime and build-time plan rows. The November 30 capture runs the plotted shards on one pinned Linux amd64 CPU. [Raw reports and regeneration](../benchmarks/results/bench-plans-20261130/README.md) · [Values and ranges](images/bench-plans-20261130/cards.md)
+
 ## Release 0.12.0 benchmark cards
 
-The README cards are a fresh capture of the **0.12.0** release code (`c378d6d`, the `v0.12.0`
+The 0.12.0 cards capture the **0.12.0** release code (`c378d6d`, the `v0.12.0`
 tag) on **2026-11-12**, with the method of the 0.11.0 cards below: the same host (`unclemax`), the
 same pinned CPU (12), all 31 shards of the four suites in sequence, the four SVM images built by
 Bazel on BuildBuddy at that revision (invocation `87042130`) and hash-checked, every
