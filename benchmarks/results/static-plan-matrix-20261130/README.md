@@ -43,3 +43,11 @@ Linux amd64 Native Image with guest compilation disabled. Each named region exec
 | Cap’n Proto | 1,211.5 | 518.7 |
 
 Each compressed Callgrind profile contains the measured region. The totals report records the Linux executable digest, container image ID and checksums. [Instruction totals](callgrind/counts.json) · [Profiles](callgrind/)
+
+## Regenerate the README cards
+
+From the repository root, use the [release plotting environment](../../../docs/COMPARISON_BENCHMARKS.md#release-0110-benchmark-cards) to render both themes from this capture.
+
+```sh
+build/plot-venv/bin/python benchmarks/results/static-plan-matrix-20261130/render_cards.py
+```

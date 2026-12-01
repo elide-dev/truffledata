@@ -58,6 +58,7 @@ class Panel:
     rows: list
     better: str = 'lower'   # or 'higher'
     chip: tuple = None      # (text, 'good' | 'bad' | 'neutral')
+    axis_max: float = 0     # shared extent when comparing adjacent panels
 
 
 @dataclass
@@ -210,7 +211,7 @@ def _panel(svg, p, x, y, pw):
     texts = [r.text or fmt(r.value) for r in p.rows]
     value_w = max(width(s, 12.5, 'mono', 600) for s in texts) + 14
     x0, x1 = x + label_w, x + pw - value_w
-    top_value = max(r.hi for r in p.rows)
+    top_value = max(p.axis_max, max(r.hi for r in p.rows))
     scale = (x1 - x0) / top_value
     # Recessive ticks: 0 plus about four clean steps, widened until their labels cannot touch.
     step = _nice(top_value / 4)

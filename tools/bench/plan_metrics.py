@@ -113,36 +113,41 @@ def walltime_results(rows):
     )
 
 
-def readme_table(rows):
-    """Median of per-process medians, keeping modes and allocation scopes explicit."""
+FORMAT_NAMES = {
+    "json": "JSON",
+    "protobuf": "Protobuf",
+    "rkyv": "rkyv",
+    "bebop": "Bebop",
+    "yaml": "YAML",
+    "csv": "CSV",
+    "capnp": "Cap’n Proto",
+}
+
+
+def fork_medians(rows):
+    """Group per-row metrics by format, stage and compilation state, one median per fork."""
     groups = defaultdict(lambda: defaultdict(list))
     for row in rows:
-        key = row["format"], row["stage"], row["guest_compiled"]
-        groups[key][row["fork"]].append(row)
-    names = {
-        "json": "JSON",
-        "protobuf": "Protobuf",
-        "rkyv": "rkyv",
-        "bebop": "Bebop",
-        "yaml": "YAML",
-        "csv": "CSV",
-        "capnp": "Cap’n Proto",
-    }
+        for metric in ("elapsed_ns", "heap_bytes"):
+            key = row["format"], row["stage"], row["guest_compiled"], metric
+            groups[key][row["fork"]].append(int(row[metric]) / int(row["rows"]))
+    return {key: [statistics.median(values) for values in forks.values()]
+            for key, forks in groups.items()}
+
+
+def readme_table(rows):
+    medians = fork_medians(rows)
     lines = [
         "| Format | Decode + read, ns/row | Retained read, ns/row | Decode + read, heap B/row | Retained read, heap B/row |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
-    for fmt, title in names.items():
+    for fmt, title in FORMAT_NAMES.items():
         cells = [title]
         for metric, precision in (("elapsed_ns", 1), ("heap_bytes", 0)):
             for stage in ("decode-read", "retained-read"):
                 modes = []
                 for compiled in ("false", "true"):
-                    samples = groups[fmt, stage, compiled].values()
-                    value = statistics.median(
-                        statistics.median(int(r[metric]) / int(r["rows"]) for r in fork)
-                        for fork in samples
-                    )
+                    value = statistics.median(medians[fmt, stage, compiled, metric])
                     modes.append(f"{value:.{precision}f}")
                 cells.append(" / ".join(modes))
         lines.append("| " + " | ".join(cells) + " |")

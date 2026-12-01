@@ -269,6 +269,32 @@ fixture's terms. See the [methodology and regeneration](docs/COMPARISON_BENCHMAR
 [every plotted value](docs/images/bench-0.12.0/cards.md), [raw reports](benchmarks/results/bench-0.12.0/README.md)
 and [image and source hashes](docs/images/bench-0.12.0/manifest.json).
 
+### Build-time plan benchmarks
+
+With guest JIT enabled, reading one numeric ID from an already-open record took **6.7–9.3 ns/row** across seven formats on an Apple M5 Max. Each read allocated **8 Java heap bytes**, including the return to the host. Decode + read includes opening and releasing the record. Each format uses its own wire representation.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/static-plan-matrix-20261130/wall-dark.svg">
+  <img alt="Native Image wall time per row for seven formats with guest JIT disabled and enabled" src="docs/images/static-plan-matrix-20261130/wall-light.svg">
+</picture>
+
+<details>
+<summary>Java heap allocation and Linux amd64 instruction counts</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/static-plan-matrix-20261130/heap-dark.svg">
+  <img alt="Java heap bytes per row for decoding and retained reads on macOS arm64" src="docs/images/static-plan-matrix-20261130/heap-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/static-plan-matrix-20261130/cpu-dark.svg">
+  <img alt="Linux amd64 Callgrind instructions per row for decoding and retained reads" src="docs/images/static-plan-matrix-20261130/cpu-light.svg">
+</picture>
+
+</details>
+
+The wall-time and heap cards use five processes per mode. The CPU card uses 2,048 operations per measured region with guest compilation disabled. [Exact values, raw measurements and regeneration](benchmarks/results/static-plan-matrix-20261130/README.md)
+
 <details>
 <summary>0.10.0 paired SVM charts</summary>
 
@@ -350,22 +376,6 @@ Large owned-byte ingestion was noisy. See the [full results and methodology](doc
 [raw measurements](benchmarks/results/svm-comparison-c8ef96a/comparison.json), and
 [measurement run](https://github.com/elide-dev/truffledata/actions/runs/41776420028).
 Earlier runs remain available; these are workload-specific measurements, not performance guarantees.
-
-### Build-time plan benchmarks
-
-Each cell shows **guest compilation disabled / enabled** on one macOS arm64 Native Image. Decode includes opening the document, reading one numeric ID and releasing scoped storage. Retained reads alternate between two already-open results. Each format uses its own wire representation.
-
-| Format | Decode + read, ns/row | Retained read, ns/row | Decode + read, heap B/row | Retained read, heap B/row |
-| --- | ---: | ---: | ---: | ---: |
-| JSON | 141.9 / 137.8 | 16.8 / 7.9 | 152 / 120 | 40 / 8 |
-| Protobuf | 210.6 / 202.7 | 16.0 / 7.5 | 592 / 560 | 40 / 8 |
-| rkyv | 33.7 / 25.0 | 10.9 / 6.7 | 96 / 64 | 40 / 8 |
-| Bebop | 38.2 / 31.5 | 14.2 / 6.7 | 176 / 144 | 40 / 8 |
-| YAML | 975.5 / 973.4 | 15.1 / 7.5 | 152 / 120 | 40 / 8 |
-| CSV | 137.3 / 130.8 | 14.3 / 6.9 | 1472 / 1440 | 40 / 8 |
-| Cap’n Proto | 79.4 / 70.3 | 15.6 / 9.3 | 376 / 336 | 48 / 8 |
-
-The Java heap figures include returning the numeric result across the guest call boundary. CodSpeed tracks CPU simulation, wall time and process memory separately. [Methodology and raw rounds](benchmarks/results/static-plan-matrix-20261130/README.md) · [Linux amd64 instructions per row](benchmarks/results/static-plan-matrix-20261130/README.md#cpu-simulation)
 
 ### In development: independent protobuf runtime
 
