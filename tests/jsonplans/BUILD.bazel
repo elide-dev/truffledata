@@ -1,0 +1,72 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:static_plan.bzl", "static_plan_library")
+
+package(default_testonly = True)
+
+static_plan_library(
+    name = "event",
+    class_name = "Event",
+    format = "json",
+    java_package = "example.jsonplans",
+    schema = "event.schema.json",
+)
+
+java_library(
+    name = "acceptance",
+    srcs = [
+        "Acceptance.java",
+        "PlanProbe.java",
+    ],
+    deps = [
+        ":event",
+        "//core",
+        "//json",
+        "//json:jvm",
+        "//tape",
+        "@maven//:org_graalvm_sdk_nativeimage",
+    ],
+)
+
+java_test(
+    name = "test",
+    args = ["$(rootpath //json/native:json_shared.so)"],
+    data = ["//json/native:json_shared.so"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "example.jsonplans.Acceptance",
+    use_testrunner = False,
+    runtime_deps = [":acceptance"],
+)
+
+native_image(
+    name = "native",
+    cc_deps = ["//json/native:svm"],
+    executable_name = "json_plans",
+    extra_args = [
+        "--gc=serial",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "-march=compatibility",
+        "--parallelism=8",
+    ],
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = "example.jsonplans.Acceptance",
+    optimization_mode = "2",
+    tags = ["manual"],
+    deps = [
+        ":acceptance",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "native_test",
+    srcs = ["native_test.sh"],
+    args = ["$(rootpath :native)"],
+    data = [":native"],
+    tags = ["manual"],
+)

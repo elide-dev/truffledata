@@ -60,6 +60,7 @@ java_binary(
 exports_files([
     "myna.BUILD",
     "cells_seam.py",
+    "json_schema.py",
     "myna_abi.py",
     "java.bzl",
     "protobuf.bzl",
@@ -217,4 +218,10 @@ sh_test(
 alias(
     name = "unicode",
     actual = "@simdutf_src//:native",
+)
+
+sh_test(
+    name = "json_schema_test",
+    srcs = ["test_json_schema.py"],
+    data = ["json_schema.py"],
 )

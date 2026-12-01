@@ -71,7 +71,16 @@ public final class JsonPlan implements AutoCloseable {
   @TruffleBoundary
   public static JsonPlan compile(Schema root, Map<String, Schema> recordTypes) {
     JsonSvm.requireRuntime();
-    TypedLayout layout = new TypedLayout(root, recordTypes, JsonMessage.FORMAT);
+    return create(new TypedLayout(root, recordTypes, JsonMessage.FORMAT));
+  }
+
+  @TruffleBoundary
+  static JsonPlan bind(TypedLayout layout) {
+    JsonSvm.requireRuntime();
+    return create(layout);
+  }
+
+  private static JsonPlan create(TypedLayout layout) {
     return new JsonPlan(layout.records, SvmBackend.create(layout));
   }
 

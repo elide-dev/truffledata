@@ -77,6 +77,11 @@ public final class JsonSvm {
       }
 
       @Override
+      public JsonPlan bind(JsonStaticPlan plan) {
+        return plan.bind();
+      }
+
+      @Override
       public void close() {}
     };
   }

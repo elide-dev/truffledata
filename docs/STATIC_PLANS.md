@@ -2,6 +2,40 @@
 
 `static_plan_library` generates a Java holder with one typed `public static final PLAN` field. Its jar registers a generated Native Image Feature that initializes the holder and its schema types at image build time. The image builder constructs reachable plans once. The same jar initializes the holder on first use on the JVM. Create library bindings, mappings, buffers and readers at run time. The native consumer test uses the repository’s Truffle image setting, `--initialize-at-build-time=dev.elide.truffledata`. Application plan holders can live in their own package.
 
+## JSON Schema
+
+Pass a schema file to the generator and link `//json/native:svm` into the image. Property declaration order determines field ordinals. Property order in the input document is independent.
+
+```starlark
+static_plan_library(
+    name = "event",
+    java_package = "example.plans",
+    class_name = "Event",
+    format = "json",
+    schema = "event.schema.json",
+)
+```
+
+For example, this schema gives `id` ordinal zero.
+
+```json
+{"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"integer","minimum":0}}}
+```
+
+```java
+try (var plan = Event.PLAN.bind()) {
+  for (byte[] document : documents) {
+    try (var row = plan.decode(document)) {
+      consume(row.longValue(0));
+    }
+  }
+}
+```
+
+Bazel translates the schema into Java descriptors. The generated Feature builds the typed layout into the image heap. Each worker binds its own native handle. Decoding uses the existing simdjson structural index and TruffleData typed slot writer. Returned records own their storage independently of the plan. On the JVM, pass an open `JsonJvm` decoder to `Event.PLAN.bind(decoder)`.
+
+The generator accepts a typed subset of draft 2020-12. Every object must declare `additionalProperties: false`. It supports required and optional properties, nullable fields, booleans, strings with code-point length bounds, signed 64-bit integers with inclusive bounds, binary64 numbers, nested records, homogeneous arrays of non-null scalars or records, and acyclic local `$ref` references to simple names in `$defs`. Unsupported assertions in reachable schemas fail generation. The wire representation follows the typed JSON reader: integer fields require integer tokens (`1.0` is rejected), numbers must fit the destination type, and duplicate object keys are rejected. See the [object](https://json-schema.org/understanding-json-schema/reference/object) and [numeric](https://json-schema.org/understanding-json-schema/reference/numeric) JSON Schema specifications for the general semantics.
+
 ## rkyv
 
 The repository target `//rkyv` reads rkyv 0.8 archives with aligned primitives, little-endian byte order and 32-bit relative pointers. Choose `BYTES` for `Vec<u8>`, `U32` for `Vec<u32>`, or `I64` for `Vec<i64>`. A plan can select a root vector or a vector field in an archived struct.

@@ -43,7 +43,7 @@ ACCESS_SOURCES = {f'core/src/main/java/dev/elide/truffledata/{name}.java' for na
     # Every hand-written JSON source (//json and //json:jvm); generated bindings live in //json:bindings.
     # The format-neutral classes moved to //tape (YAML plan Task 4) and are listed below.
     f'json/src/main/java/dev/elide/truffledata/json/{name}.java' for name in (
-        'JsonCellsRoute', 'JsonDecoder', 'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan',
+        'JsonCellsRoute', 'JsonDecoder', 'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan', 'JsonStaticPlan',
         'JsonSession', 'JsonStream', 'JsonStreamOptions', 'JsonSvm',
         # JvmSessionBackend was missing before Task 4 (test_coverage_contract failed on it).
         'JvmSessionBackend', 'JvmTypedOwner', 'SvmTypedOwner', 'SvmJsonMessage',
@@ -282,6 +282,7 @@ SVM_ONLY_METHODS = {
         'JsonSvm$1::adopt (Ljava/lang/foreign/MemorySegment;JLjava/lang/Runnable;)'
         'Ldev/elide/truffledata/json/JsonMessage;',
         'JsonSvm$1::compile (Ldev/elide/truffledata/Schema;Ljava/util/Map;)Ldev/elide/truffledata/json/JsonPlan;',
+        'JsonSvm$1::bind (Ldev/elide/truffledata/json/JsonStaticPlan;)Ldev/elide/truffledata/json/JsonPlan;',
         'JsonSvm$1::close ()V',
     ),
     # The fused retained JSON owner embeds native pointers; its storage operations run in
@@ -361,11 +362,16 @@ SVM_ONLY_METHODS = {
         'JsonPlan',
         'JsonPlan::compile (Ldev/elide/truffledata/Schema;)Ldev/elide/truffledata/json/JsonPlan;',
         'JsonPlan::compile (Ldev/elide/truffledata/Schema;Ljava/util/Map;)Ldev/elide/truffledata/json/JsonPlan;',
+        'JsonPlan::bind (Ldev/elide/truffledata/tape/TypedLayout;)Ldev/elide/truffledata/json/JsonPlan;',
+        'JsonPlan::create (Ldev/elide/truffledata/tape/TypedLayout;)Ldev/elide/truffledata/json/JsonPlan;',
         'JsonPlan$SvmBackend::create (Ldev/elide/truffledata/tape/TypedLayout;)'
         'Ldev/elide/truffledata/json/JsonPlan$SvmBackend;',
         'JsonPlan$SvmBackend::decode ([B[Ldev/elide/truffledata/Schema;)Ldev/elide/truffledata/tape/TypedOwner;',
         'JsonPlan$SvmBackend::release ()V',
     ),
+    # Direct static binding is covered by //tests/jsonplans:native_test through JsonSvm.
+    **_json_methods('JsonStaticPlan',
+        'JsonStaticPlan::bind ()Ldev/elide/truffledata/json/JsonPlan;'),
     # The compact reader's pointer operations and bulk transcoder execute only in native images.
     **_tape_methods(
         'SvmTape',

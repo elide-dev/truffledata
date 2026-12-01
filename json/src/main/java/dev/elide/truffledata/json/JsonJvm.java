@@ -294,7 +294,17 @@ public final class JsonJvm implements JsonDecoder {
   @TruffleBoundary
   public JsonPlan compile(Schema root, Map<String, Schema> recordTypes) {
     check();
-    TypedLayout layout = new TypedLayout(root, recordTypes, JsonMessage.FORMAT);
+    return createPlan(new TypedLayout(root, recordTypes, JsonMessage.FORMAT));
+  }
+
+  @Override
+  @TruffleBoundary
+  public JsonPlan bind(JsonStaticPlan plan) {
+    check();
+    return createPlan(plan.layout);
+  }
+
+  private JsonPlan createPlan(TypedLayout layout) {
     long fieldSize = JsonFFM.JsonScalarField_LAYOUT.byteSize();
     long recordSize = JsonFFM.JsonRecordPlan_LAYOUT.byteSize();
     Arena planArena = Arena.ofConfined();

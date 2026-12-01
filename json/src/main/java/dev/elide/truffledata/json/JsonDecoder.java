@@ -37,6 +37,11 @@ public interface JsonDecoder extends AutoCloseable {
    */
   JsonPlan compile(Schema root, Map<String, Schema> recordTypes);
 
+  /** Binds a build-time layout to this decoder. */
+  default JsonPlan bind(JsonStaticPlan plan) {
+    return compile(plan.root, plan.records);
+  }
+
   @Override
   void close();
 }
