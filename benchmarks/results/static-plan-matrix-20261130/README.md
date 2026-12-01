@@ -14,4 +14,16 @@ One Apple M5 Max, macOS arm64, repository GraalVM CE 25.5.5-elide.33, optimizati
 
 Each format reads one numeric ID. Documents differ in size, encoding and ownership. Decode includes reading the ID and closing any scoped result. Retained reads alternate between two live results. Plans, native handles and fixtures were prepared before each measurement; the results establish a baseline for these paths. The thread counter measures Java heap allocation, including the numeric result returned to the host. The runner checks the sum for every 256 operations and observes guest compilation inside the read root. [Raw rounds](rounds.csv)
 
+| Format | Input per decode |
+| --- | --- |
+| JSON | 8–10 UTF-8 bytes, one required integer property |
+| Protobuf | 2–3 wire bytes, field 1 present on the existing five-field Native message |
+| rkyv | 12 bytes, one-element archived u32 vector |
+| Bebop | 8 bytes, one int64 struct field, general profile |
+| YAML | 6–8 UTF-8 bytes, one required integer property |
+| CSV | 3–5 UTF-8 bytes, one positional integer column with CRLF |
+| Cap’n Proto | 32 bytes, one-segment unpacked frame carrying an int64 ID and a null payload pointer |
+
+To regenerate the table from the original counters, run `python3 tools/bench/plan_metrics.py table --rounds benchmarks/results/static-plan-matrix-20261130/rounds.csv`.
+
 Native binary SHA-256: `cc069018bbc02a51a99b541f38187f6471a2d42428014bcb21d8aca224b46c8c`. [Reproduction and workload definitions](../../../docs/BENCHMARKS.md#build-time-plan-matrix)

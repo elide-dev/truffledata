@@ -8,7 +8,17 @@ import java.nio.charset.StandardCharsets;
 
 public final class StaticContractsTest {
   public static void main(String[] args) {
-    var options = YamlOptions.DEFAULT.withLimits(new YamlLimits(6, 8192, 100, 1024, 8, 0, 1));
+    var defaults = YamlLimits.DEFAULT;
+    var options =
+        YamlOptions.DEFAULT.withLimits(
+            new YamlLimits(
+                6,
+                defaults.maxIndexBytes(),
+                defaults.maxNodes(),
+                defaults.maxTextBytes(),
+                defaults.maxDepth(),
+                defaults.maxAliases(),
+                defaults.maxAliasExpansion()));
     try (var session = YamlSession.open(options);
         var plan = YamlRecord.PLAN.bind(session)) {
       session.close();
