@@ -231,3 +231,11 @@ publish on the unreleased archive pin. (Myna published 0.23.0 at 2026-11-27 19:4
 release tarball matches its `SHA256SUMS` and the tag archive's contents, and is now pinned.) Central stays deferred under #28; do not retry it without
 instruction. No benchmark capture is taken; there is no performance claim. Never add
 `Co-Authored-By` trailers for Claude.
+
+# 0.19.0 release authorization (2026-11-30)
+
+Sam requested “cut a release” after #134, #135 and #136 landed on green main. The seven-format
+build-time plan generator and experimental Bazel readers are new features, so the release version
+is 0.19.0. This authorizes the release PR, CI, merge, signed tag, Elide Maven and GitHub publication
+and public artifact verification. Central stays deferred under #28. Use the existing November 30
+benchmark capture for this release.
