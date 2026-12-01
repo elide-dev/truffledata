@@ -1,0 +1,57 @@
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_shared_library", "rust_static_library", "rust_test")
+load("//bazel:myna.bzl", "myna_bindings")
+
+package(default_visibility = ["//visibility:public"])
+
+myna_bindings(
+    name = "bindings",
+    java_class = "RkyvNative",
+    java_package = "dev.elide.truffledata.rkyv.generated",
+    seam = "rkyv.seam",
+    truffle = True,
+)
+
+filegroup(
+    name = "java_bindings",
+    srcs = ["generated/RkyvNative%s.java" % suffix for suffix in [
+        "",
+        "Abi",
+        "Constants",
+        "Directives",
+        "FFM",
+        "Truffle",
+    ]],
+)
+
+rust_library(
+    name = "projection",
+    srcs = ["lib.rs"],
+    crate_name = "rkyv_projection",
+    edition = "2024",
+    deps = ["@crates//:rkyv"],
+)
+
+rust_test(
+    name = "test",
+    size = "small",
+    crate = ":projection",
+)
+
+[
+    rule(
+        name = target,
+        srcs = [
+            "generated/seam_impl.rs",
+            "generated/seam_types.rs",
+            "kernel.rs",
+        ],
+        crate_name = "truffledata_rkyv",
+        crate_root = "kernel.rs",
+        edition = "2024",
+        deps = [":projection"],
+    )
+    for rule, target in [
+        (rust_static_library, "truffledata_rkyv"),
+        (rust_shared_library, "shared"),
+    ]
+]

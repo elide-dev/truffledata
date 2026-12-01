@@ -3,6 +3,7 @@ module(
     version = "0.18.0",
 )
 
+bazel_dep(name = "bazel_skylib", version = "1.9.0")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.26")
 bazel_dep(name = "rules_java", version = "9.9.0")
@@ -256,6 +257,14 @@ http_archive(
     strip_prefix = "instrument-hooks-1ec92c8c9db59db2d0adc37f47d003d3db4e1c64",
     type = "tar.gz",
     urls = ["https://codeload.github.com/CodSpeedHQ/instrument-hooks/tar.gz/1ec92c8c9db59db2d0adc37f47d003d3db4e1c64"],
+)
+
+# Generated Cap'n Proto readers depend on the upstream Java runtime.
+http_jar = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_jar")
+http_jar(
+    name = "capnp_runtime",
+    sha256 = "ae5a19b57b78d9e90cd6bb58882438d3d3c1cd112b2c6c9018a799e939676a94",
+    urls = ["https://repo.maven.apache.org/maven2/org/capnproto/runtime/0.1.16/runtime-0.1.16.jar"],
 )
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")

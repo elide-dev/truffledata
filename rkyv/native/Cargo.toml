@@ -1,0 +1,11 @@
+[package]
+name = "truffledata-rkyv"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rkyv = { version = "=0.8.18", default-features = false, features = ["alloc", "bytecheck", "aligned", "little_endian", "pointer_width_32"] }

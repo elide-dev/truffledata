@@ -1,0 +1,29 @@
+load("@rules_java//java:defs.bzl", "java_library")
+load("//bazel:java.bzl", "data_java_library")
+
+java_library(
+    name = "bindings",
+    srcs = ["//rkyv/native:java_bindings"],
+    resource_strip_prefix = "rkyv/native/generated",
+    resources = ["//rkyv/native:generated/META-INF/native-image/dev.elide.myna/dev.elide.truffledata.rkyv.generated.RkyvNative/native-image.properties"],
+    deps = [
+        "//bazel:myna_compiler_sdk",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@myna//:truffle",
+    ],
+)
+
+data_java_library(
+    name = "rkyv",
+    srcs = glob(["src/main/java/**/*.java"]),
+    visibility = ["//visibility:public"],
+    deps = [
+        ":bindings",
+        "//core",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
