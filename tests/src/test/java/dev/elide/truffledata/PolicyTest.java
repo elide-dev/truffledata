@@ -107,9 +107,9 @@ class PolicyTest {
                 "TapeFormat.java", 1), // Alias-target failure, built outside compiled alias reads.
             // JSON: native downcalls, slow-path conversions and allocation stay out of compiled
             // reads.
-            Map.entry("JsonJvm.java", 7), // FFM downcalls, arena management and openSession (×2).
+            Map.entry("JsonJvm.java", 8), // FFM downcalls, arena management, session open and static plan binding.
             Map.entry("JsonMessage.java", 2),
-            Map.entry("JsonPlan.java", 4), // Plan compilation and decode entry points.
+            Map.entry("JsonPlan.java", 5), // Plan compilation, static binding and decode entry points.
             Map.entry("JsonSvm.java", 4), // Static-linked native calls.
             Map.entry("JvmTypedOwner.java", 3),
             Map.entry("SvmTypedOwner.java", 1),

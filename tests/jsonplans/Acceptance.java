@@ -1,9 +1,16 @@
 package example.jsonplans;
 
+import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.json.JsonDecoder;
 import dev.elide.truffledata.json.JsonJvm;
+import dev.elide.truffledata.json.JsonLimits;
+import dev.elide.truffledata.json.JsonMessage;
+import dev.elide.truffledata.json.JsonPlan;
 import dev.elide.truffledata.json.JsonSvm;
+import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Map;
 import org.graalvm.nativeimage.ImageInfo;
 
 public final class Acceptance {
@@ -19,6 +26,27 @@ public final class Acceptance {
     if (!condition) throw new AssertionError();
   }
 
+  // A decoder implementing only the original interface gets the same root and named records.
+  private record CompileOnly(JsonDecoder delegate) implements JsonDecoder {
+    @Override
+    public JsonPlan compile(Schema root, Map<String, Schema> records) {
+      return delegate.compile(root, records);
+    }
+
+    @Override
+    public JsonMessage decode(byte[] input, JsonLimits limits) {
+      return delegate.decode(input, limits);
+    }
+
+    @Override
+    public JsonMessage adopt(MemorySegment data, long length, Runnable release) {
+      return delegate.adopt(data, length, release);
+    }
+
+    @Override
+    public void close() {}
+  }
+
   public static void main(String[] args) {
     try (var decoder = ImageInfo.inImageCode() ? JsonSvm.open() : JsonJvm.open(Path.of(args[0]));
         var plan = Event.PLAN.bind(decoder)) {
@@ -26,6 +54,10 @@ public final class Acceptance {
         check(record.longValue(0) == 42 && record.record(1).stringValue(0).equals("sam"));
         check(record.array(2).size() == 1 && record.booleanValue(3));
         check(record.stringValue(4).equals("😀x"));
+      }
+      try (var fallback = Event.PLAN.bind(new CompileOnly(decoder));
+          var record = fallback.decode(EVENT)) {
+        check(record.longValue(0) == 42 && record.record(1).stringValue(0).equals("sam"));
       }
       for (String bad :
           new String[] {
