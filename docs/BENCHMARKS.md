@@ -194,3 +194,11 @@ python3 tools/bench/plan_metrics.py capture --output plan-rounds.csv
 ```
 
 The default capture alternates AOT and JIT order over five forks per mode. Each fork discards 16 batches per stage and reports seven rounds. Keep the original counters with a README update so the medians can be checked independently.
+
+For a local CPU simulation, build `//benchmarks:simulation` for Linux amd64 and replay the same named regions under Callgrind. The repository's [Valgrind container recipe](../benchmarks/results/csv-writers-afa4aa5/README.md) builds the default `td-valgrind-trixie` image.
+
+```sh
+python3 tools/bench/replay_plans.py --binary bazel-bin/benchmarks/truffledata-simulation --output plan-profiles
+```
+
+The replay saves one compressed profile per case and a JSON report with the binary digest, container identity, instruction totals and instructions per row.
