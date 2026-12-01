@@ -105,7 +105,8 @@ if shard in (4, 5):
         additions = {'simdjson-static': ('ingest', 'peak'), 'simdjson-typed-open': ('ingest',),
                      'simdjson-static-open': ('ingest',)}
         if shard == 5:
-            additions = {'simdjson-generic-static': ('ingest', 'peak')}
+            additions = {name: ('ingest', 'peak') for name in
+                         ('simdjson-generic-runtime-plan', 'simdjson-generic-static')}
         groups[shard].update(additions)
         for engine in additions:
             workloads[engine], checksums[engine] = ('json-scalar', 35984) if shard == 4 else ('json-generic', 38219)

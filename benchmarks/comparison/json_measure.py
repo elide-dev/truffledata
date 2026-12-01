@@ -39,7 +39,7 @@ NUMERIC_CHECKSUM = sum(numeric_checksum(i) for i in range(32))
 WORKLOADS = {
     'json-scalar': (('gson-stream', 'simdjson-typed', 'simdjson-specialized', 'simdjson-static',
                      'simdjson-typed-open', 'simdjson-static-open'), 35984),
-    'json-generic': (('gson-tree', 'simdjson-generic-static', 'simdjson-generic-java', 'simdjson-generic-interop', 'simdjson-snapshot',
+    'json-generic': (('gson-tree', 'simdjson-generic-runtime-plan', 'simdjson-generic-static', 'simdjson-generic-java', 'simdjson-generic-interop', 'simdjson-snapshot',
                       'simdjson-session-java', 'simdjson-session-truffle', 'simdjson-generic-decode',
                       'gson-stream-lines', 'simdjson-stream-java', 'simdjson-stream-interop',
                       # Benchmark-only competitors (JsonCompetitors; the JSON scoreboard).
