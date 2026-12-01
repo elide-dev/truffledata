@@ -276,6 +276,10 @@ def json_card(data, label, pooled, common):
                ('Gson', 'gson-numeric'), ('Jackson', 'jackson-numeric')]
     typed = [('TruffleData', 'simdjson-typed'), ('Gson streaming', 'gson-stream')]
     ours = {'simdjson-generic-interop', 'simdjson-numeric-interop', 'simdjson-typed'}
+    # Historical releases predate the generated plan. New captures include both on shard 4.
+    if ('json', 4, 'json-scalar', 'simdjson-static', 'ingest', 'ns_per_row') in data.cells:
+        typed = [('Runtime plan', 'simdjson-typed'), ('Build-time plan', 'simdjson-static'), typed[-1]]
+        ours.add('simdjson-static')
     g, n, t = (('json', 5, 'json-generic'), ('json', 8, 'json-numeric'), ('json', 4, 'json-scalar'))
     return Card(
         'json', f'TruffleData {label} · JSON', 'JSON on Native Image',

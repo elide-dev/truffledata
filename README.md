@@ -271,15 +271,24 @@ and [image and source hashes](docs/images/bench-0.12.0/manifest.json).
 
 ### Build-time plan benchmarks
 
+On the **same 32 three-field records** as the JSON comparison above, opening a simdjson plan for each record reduced decode-and-read time from **1,048 to 649 ns/record** with build-time planning, and Java heap allocation from **968 to 248 B/record**. When the plan was reused, both paths took **214 ns/record** and allocated **112 B/record**. Gson streaming took **1,004 ns/record** on the same inputs. All three were remeasured in the same Linux amd64 Native Image.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/json-scalar-plans/json-plan-comparison-dark.svg">
+  <img alt="Build-time plan, runtime plan and Gson streaming on identical JSON records, showing decode, compiled reads and heap allocation" src="docs/images/json-scalar-plans/json-plan-comparison-light.svg">
+</picture>
+
+Each document contains an integer, a double and a boolean. Every decoder reads all three. [Fixture, process ranges and raw results](benchmarks/results/json-scalar-plans/README.md)
+
+<details>
+<summary>Seven-format single-ID benchmark</summary>
+
 With guest JIT enabled, reading one numeric ID from an already-open record took **6.7–9.3 ns/row** across seven formats on an Apple M5 Max. Each read allocated **8 Java heap bytes**, including the return to the host. Decode + read includes opening and releasing the record. Each format uses its own wire representation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/static-plan-matrix-20261130/wall-dark.svg">
   <img alt="Native Image wall time per row for seven formats with guest JIT disabled and enabled" src="docs/images/static-plan-matrix-20261130/wall-light.svg">
 </picture>
-
-<details>
-<summary>Java heap allocation and Linux amd64 instruction counts</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/static-plan-matrix-20261130/heap-dark.svg">
@@ -291,9 +300,9 @@ With guest JIT enabled, reading one numeric ID from an already-open record took 
   <img alt="Linux amd64 Callgrind instructions per row for decoding and retained reads" src="docs/images/static-plan-matrix-20261130/cpu-light.svg">
 </picture>
 
-</details>
-
 The wall-time and heap cards use five processes per mode. The CPU card uses 2,048 operations per measured region with guest compilation disabled. [Exact values, raw measurements and regeneration](benchmarks/results/static-plan-matrix-20261130/README.md)
+
+</details>
 
 <details>
 <summary>0.10.0 paired SVM charts</summary>
