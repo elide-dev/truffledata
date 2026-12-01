@@ -82,7 +82,7 @@ are available for both formats, Protobuf, JSON, YAML, CSV and Bebop. [Static pla
 > [Bebop](https://github.com/6over3/bebop-next) values in the 2026 indexed wire layout, with a
 > strict profile that accepts one encoding per value and in-place reads for guests. It tracks an
 > upstream alpha (`2026.0.0-alpha.6`), its strict profile is not frozen, and its API, wire
-> identities and fixtures can change in any release. No performance has been measured. Read the
+> identities and fixtures can change in any release. The static-plan benchmark measures the Java validator. Read the
 > [Bebop backend](docs/BEBOP.md) before depending on it.
 
 ## Choose an artifact
@@ -134,17 +134,22 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.5.5-elide.33")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.18.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.19.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.18.0](https://github.com/elide-dev/truffledata/releases/tag/v0.18.0) includes
+[Release 0.19.0](https://github.com/elide-dev/truffledata/releases/tag/v0.19.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
 Buffa, JSON, YAML and CSV native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+
+Release **0.19.0** adds build-time plans for seven formats, including a JSON Schema generator
+for simdjson and experimental rkyv and Cap’n Proto readers available as Bazel targets. The
+README benchmarks compare runtime and build-time plans on the same inputs.
+[0.19.0 notes](docs/RELEASE_0_19_0.md).
 
 Release **0.18.0** regenerates the bindings with Myna 0.23.0 and moves the native libraries to
 Elide toolchain 2026.11.8. The generated ABI fingerprints change for every seam, so upgrade the BOM,
