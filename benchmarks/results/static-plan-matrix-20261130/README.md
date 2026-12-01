@@ -27,3 +27,19 @@ Each format reads one numeric ID. Documents differ in size, encoding and ownersh
 To regenerate the table from the original counters, run `python3 tools/bench/plan_metrics.py table --rounds benchmarks/results/static-plan-matrix-20261130/rounds.csv`.
 
 Native binary SHA-256: `cc069018bbc02a51a99b541f38187f6471a2d42428014bcb21d8aca224b46c8c`. [Reproduction and workload definitions](../../../docs/BENCHMARKS.md#build-time-plan-matrix)
+
+## CPU simulation
+
+Linux amd64 Native Image with guest compilation disabled. Each named region executes 2,048 row operations. Counts include entry to and return from the read root. Valgrind 3.24.0 ran inside the repository’s Debian amd64 container.
+
+| Format | Decode + read, instructions/row | Retained read, instructions/row |
+| --- | ---: | ---: |
+| JSON | 2,972.2 | 456.9 |
+| Protobuf | 4,846.3 | 496.9 |
+| rkyv | 701.6 | 314.4 |
+| Bebop | 1,105.7 | 458.9 |
+| YAML | 14,696.1 | 456.9 |
+| CSV | 2,719.4 | 421.9 |
+| Cap’n Proto | 1,211.5 | 518.7 |
+
+Each compressed Callgrind profile contains the measured region. The totals report records the Linux executable digest, container image ID and checksums. [Instruction totals](callgrind/counts.json) · [Profiles](callgrind/)

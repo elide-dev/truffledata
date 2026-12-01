@@ -365,7 +365,7 @@ Each cell shows **guest compilation disabled / enabled** on one macOS arm64 Nati
 | CSV | 137.3 / 130.8 | 14.3 / 6.9 | 1472 / 1440 | 40 / 8 |
 | Cap’n Proto | 79.4 / 70.3 | 15.6 / 9.3 | 376 / 336 | 48 / 8 |
 
-The Java heap figures include returning the numeric result across the guest call boundary. CodSpeed tracks CPU simulation, wall time and process memory separately. [Methodology and raw rounds](benchmarks/results/static-plan-matrix-20261130/README.md)
+The Java heap figures include returning the numeric result across the guest call boundary. CodSpeed tracks CPU simulation, wall time and process memory separately. [Methodology and raw rounds](benchmarks/results/static-plan-matrix-20261130/README.md) · [Linux amd64 instructions per row](benchmarks/results/static-plan-matrix-20261130/README.md#cpu-simulation)
 
 ### In development: independent protobuf runtime
 
