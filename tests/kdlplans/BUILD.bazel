@@ -1,0 +1,76 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:static_plan.bzl", "static_plan_library")
+
+package(default_testonly = True)
+
+java_library(
+    name = "schema",
+    srcs = ["ServiceSchema.java"],
+    deps = [
+        "//core",
+        "@maven//:org_graalvm_sdk_nativeimage",
+    ],
+)
+
+static_plan_library(
+    name = "services",
+    class_name = "Services",
+    format = "kdl",
+    java_package = "example.kdlplans",
+    schema = "example.kdlplans.ServiceSchema",
+    deps = [":schema"],
+)
+
+java_library(
+    name = "acceptance",
+    srcs = ["Acceptance.java"],
+    deps = [
+        ":schema",
+        ":services",
+        "//core",
+        "//kdl",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "test",
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "example.kdlplans.Acceptance",
+    use_testrunner = False,
+    runtime_deps = [":acceptance"],
+)
+
+native_image(
+    name = "native",
+    executable_name = "kdl_plans",
+    extra_args = [
+        "--gc=serial",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "-march=compatibility",
+        "--parallelism=8",
+    ],
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = "example.kdlplans.Acceptance",
+    optimization_mode = "2",
+    tags = ["manual"],
+    deps = [
+        ":acceptance",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "native_test",
+    srcs = ["native_test.sh"],
+    args = ["$(rootpath :native)"],
+    data = [":native"],
+    tags = ["manual"],
+)

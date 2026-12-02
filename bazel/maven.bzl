@@ -86,7 +86,7 @@ def _publication_impl(ctx):
     info = ctx.attr.library[JavaInfo]
     outputs = [pom]
     runtime = ctx.attr._java_runtime[java_common.JavaRuntimeInfo]
-    licenses = ctx.files._licenses
+    licenses = ctx.files._licenses + ctx.files.extra_licenses
     for suffix, source in [(".jar", info.runtime_output_jars[0]), ("-sources.jar", info.source_jars[0]), ("-javadoc.jar", info.source_jars[0])]:
         output = ctx.actions.declare_file(prefix + suffix)
         ctx.actions.run(
@@ -187,6 +187,7 @@ maven_publication = rule(
         "library": attr.label(providers = [JavaInfo], mandatory = True),
         "_publication": attr.label(default = "//bazel:publication.sh", executable = True, cfg = "exec", allow_single_file = True),
         "_java_runtime": attr.label(default = "@bazel_tools//tools/jdk:current_java_runtime", cfg = "exec"),
+        "extra_licenses": attr.label_list(allow_files = True),
         "_licenses": attr.label_list(default = ["//:LICENSE", "//:LICENSE-MIT", "//:LICENSE-APACHE"], allow_files = True),
         "module": attr.string(mandatory = True),
         "dependencies": attr.string_list(),

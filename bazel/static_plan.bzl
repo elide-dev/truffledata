@@ -103,6 +103,11 @@ def static_plan_library(name, java_package, class_name, format, schema, deps = [
         value = layout + ".create()"
         image_classes += [layout + ".class", typ + ".class"]
         libraries = [Label("//core"), Label("//" + format)]
+    elif format == "kdl":
+        typ = "dev.elide.truffledata.kdl.KdlPlan"
+        value = typ + ".compile(" + schema + ".SCHEMA, " + schema + ".NODE_PATH, " + schema + ".ARGUMENT_COUNT)"
+        image_classes += [schema + ".class", typ + ".class"]
+        libraries = [Label("//core"), Label("//kdl")]
     elif format == "csv":
         typ = "dev.elide.truffledata.csv.CsvPlan"
         value = typ + ".compile(" + schema + ".SCHEMA, " + schema + ".FORMAT)"

@@ -162,6 +162,15 @@ class PublicationTest(unittest.TestCase):
                 if module != 'bom':
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         jars[module] = {n for n in jar.namelist() if not n.endswith('/')}
+                if module == 'kdl':
+                    parser = 'dev/elide/truffledata/kdl/internal/kdl4j/parse/KdlParser'
+                    self.assertIn(parser + '.class', jars[module])
+                    self.assertFalse(any(n.startswith('dev/kdl/') for n in jars[module]))
+                    for suffix in ('.jar', '-sources.jar', '-javadoc.jar'):
+                        with zipfile.ZipFile(str(prefix) + suffix) as archive:
+                            self.assertIn(b'Hannah Kolbeck', archive.read('META-INF/LICENSE-kdl4j'))
+                            if suffix == '-sources.jar':
+                                self.assertIn(parser + '.java', archive.namelist())
                 if module in CELLS_ROUTES:
                     # Each opt-in cells route ships its route, both generated cell sets (Native Image cells over the
                     # static bindings, HotSpot cells over FFM) and the Native Image metadata of its SVM cells, but
