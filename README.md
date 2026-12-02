@@ -72,7 +72,7 @@ See [representation and compilation guarantees](docs/TRUFFLE.md),
 [ownership and native setup](docs/BUFFA.md), the [JSON backend](docs/JSON.md),
 [YAML backend](docs/YAML.md), and [CSV backend](docs/CSV.md).
 
-The repository also includes experimental rkyv and Cap’n Proto readers. rkyv
+Maven and Gradle consumers can use the experimental rkyv and Cap’n Proto reader jars. rkyv
 exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
 Cap’n Proto uses generated schema readers over bounded segments. Build-time plan holders
 are available for both formats, Protobuf, JSON, YAML, CSV and Bebop. [Static plans and usage](docs/STATIC_PLANS.md)
@@ -121,6 +121,9 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-csv-cells` | Opt-in: the native CSV kernel through Myna Truffle cells (`-Dtruffledata.csv.cells=true`) |
 | `truffledata-csv-bindings` | Generated native CSV bindings |
 | `truffledata-bebop` | **Experimental.** Bebop encoding and decoding (general and strict profiles), `bebopc` descriptor loading, in-place rows, arrays and column views; pure Java |
+| `truffledata-capnp` | **Experimental.** Unpacked Cap’n Proto frames through your generated Java schema readers |
+| `truffledata-rkyv` | **Experimental.** Borrowed rkyv vectors and struct projections, with JVM and static Native Image backends and prebuilt natives |
+| `truffledata-rkyv-bindings` | Generated native bindings, pulled in by the rkyv reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
 The runtime baseline is **Java 25** and **Elide GraalVM `25.5.5-elide.33`**.
@@ -134,17 +137,19 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.5.5-elide.33")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.19.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.20.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.19.0](https://github.com/elide-dev/truffledata/releases/tag/v0.19.0) includes
+[Release 0.20.0](https://github.com/elide-dev/truffledata/releases/tag/v0.20.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
-Buffa, JSON, YAML and CSV native attachments. See
+Buffa, JSON, YAML, CSV and rkyv native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+
+Release **0.20.0** packages the Cap’n Proto and rkyv readers for Maven and Gradle. [Reader setup](docs/STATIC_PLANS.md#reader-jars) · [0.20.0 notes](docs/RELEASE_0_20_0.md).
 
 Release **0.19.0** adds build-time plans for seven formats, including a JSON Schema generator
 for simdjson and experimental rkyv and Cap’n Proto readers available as Bazel targets. The

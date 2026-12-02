@@ -11,7 +11,7 @@ load(":native_consumer.bzl", "native_consumers")
 
 release_version(
     name = "version",
-    build_setting_default = "0.19.0-SNAPSHOT",
+    build_setting_default = "0.20.0-SNAPSHOT",
     visibility = ["//visibility:public"],
 )
 
@@ -53,10 +53,14 @@ MODULES = [
     # Experimental: pure Java, no native attachments. The optional native validator
     # (//bebop/native, //bebop/kernel) is not published.
     "bebop",
+    "capnp",
+    "rkyv",
+    "rkyv-bindings",
 ]
 
 # Publication libraries that are not the module's own //<module> target.
 LIBRARIES = {
+    "rkyv-bindings": "//rkyv:bindings",
     "protobuf-buffa-bindings": "//protobuf-buffa:bindings",
     # The opt-in Myna Truffle cells routes (-Dtruffledata.<format>.cells=true) and the shared Myna
     # cells runtime they depend on (CELLS_ROUTES).
@@ -111,7 +115,7 @@ java_library(
 # truffledata-cells: Myna's language-neutral Truffle cells runtime (myna-truffle: NativeCell,
 # coercions, pointers, borrows) and its Native Image metadata. Myna is not published to Maven, so the
 # runtime ships here exactly once, as truffledata-tape carries the Myna value ABI; every opt-in cells
-# route (CELLS_ROUTES) depends on it and carries no copy. No default artifact depends on it.
+# route (CELLS_ROUTES) and the rkyv bindings depend on this single copy.
 genrule(
     name = "cells_runtime_resources",
     srcs = ["@myna//:truffle_resources"],
@@ -283,6 +287,11 @@ release_archive(
 )
 
 release_archive(
+    name = "rkyv_archive",
+    archives = ["//rkyv/native:truffledata_rkyv"],
+)
+
+release_archive(
     name = "yaml_archive",
     archives = [":yaml_objects"],
 )
@@ -297,6 +306,7 @@ release_archive(
     "buffa_archive",
     "csv_archive",
     "json_archive",
+    "rkyv_archive",
     "yaml_archive",
 ] for group in [
     "manifest",
@@ -307,6 +317,11 @@ release_archive(
 # Native modules: (static archive, shared library, platform-neutral attachments); classifiers per target platform are
 # CLASSIFIERS in //bazel:maven.bzl.
 NATIVES = {
+    "rkyv": (
+        ":rkyv_archive",
+        "//rkyv/native:shared",
+        {},
+    ),
     "protobuf-buffa": (
         ":buffa_archive",
         "//protobuf-buffa/native:shared",
@@ -376,6 +391,13 @@ native_consumers(
 )
 
 native_consumers(
+    name = "rkyv_c",
+    archive = ":rkyv_archive",
+    fingerprint = "td_rkyv_fingerprint",
+    shared = "//rkyv/native:shared",
+)
+
+native_consumers(
     name = "csv_c",
     archive = ":csv_archive",
     fingerprint = "td_csv_fingerprint",
@@ -401,7 +423,11 @@ test_suite(
         "cells",
     ] else ["dev.elide:truffledata-core:{version}"]) + ([
         "dev.elide:truffledata-cells:{version}",
-    ] if module in CELLS_ROUTES else []) + ([
+    ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        "dev.elide:truffledata-rkyv-bindings:{version}",
+    ] if module == "rkyv" else []) + ([
+        "org.capnproto:runtime:0.1.16",
+    ] if module == "capnp" else []) + ([
         "com.google.protobuf:protobuf-java:4.36.1",
         "com.google.protobuf:protobuf-java-util:4.36.1",
         "dev.elide:truffledata-protobuf-runtime:{version}",
@@ -463,6 +489,8 @@ test_suite(
         "org.graalvm.sdk:word:25.5.5-elide.33",
     ] if module in [
         "cells",
+        "rkyv",
+        "rkyv-bindings",
         "protobuf-buffa",
         "protobuf-buffa-bindings",
         "tape",
@@ -494,6 +522,7 @@ maven_bom(
     name = "bom",
     managed = COMMON + ["dev.elide:truffledata-" + module + ":{version}" for module in MODULES] + [
         "com.mysql:mysql-connector-j:26.10.0",
+        "org.capnproto:runtime:0.1.16",
         "org.postgresql:postgresql:42.7.14",
         "org.xerial:sqlite-jdbc:3.53.4.0",
         "com.google.protobuf:protobuf-java:4.36.1",
@@ -556,7 +585,11 @@ sh_test(
         "cells",
     ] else [":core_import"]) + ([
         ":cells_import",
-    ] if module in CELLS_ROUTES else []) + ([
+    ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        ":rkyv-bindings_import",
+    ] if module == "rkyv" else []) + ([
+        "@maven//:org_capnproto_runtime",
+    ] if module == "capnp" else []) + ([
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:com_google_protobuf_protobuf_java_util",
         ":protobuf-runtime_import",
@@ -618,6 +651,8 @@ sh_test(
         "@maven//:org_graalvm_sdk_word",
     ] if module in [
         "cells",
+        "rkyv",
+        "rkyv-bindings",
         "protobuf-buffa",
         "protobuf-buffa-bindings",
         "tape",
@@ -657,6 +692,82 @@ java_test(
         ":protobuf_import",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+filegroup(
+    name = "rkyv_shared",
+    srcs = [":rkyv"],
+    output_group = "native_shared",
+)
+
+filegroup(
+    name = "rkyv_static",
+    srcs = [":rkyv"],
+    output_group = "native_static",
+)
+
+cc_import(
+    name = "rkyv_published_native",
+    static_library = ":rkyv_static",
+)
+
+java_library(
+    name = "reader_consumer_lib",
+    testonly = True,
+    srcs = ["ReaderConsumer.java"],
+    deps = [
+        ":capnp_import",
+        ":rkyv_import",
+        "//benchmarks/fixtures:capnp_schema",
+        "@maven//:org_capnproto_runtime",
+        "@maven//:org_graalvm_sdk_nativeimage",
+    ],
+)
+
+java_test(
+    name = "reader_consumer",
+    args = ["$(location :rkyv_shared)"],
+    data = [":rkyv_shared"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "ReaderConsumer",
+    use_testrunner = False,
+    runtime_deps = [":reader_consumer_lib"],
+)
+
+native_image(
+    name = "reader_native",
+    testonly = True,
+    cc_deps = [":rkyv_published_native"],
+    executable_name = "reader-published-consumer",
+    extra_args = [
+        "--gc=serial",
+        "--parallelism=4",
+        "-march=compatibility",
+        "--initialize-at-build-time=dev.elide.truffledata",
+    ],
+    graalvm_sdk = "@graalvm_linux_amd64//:gvm",
+    main_class = "ReaderConsumer",
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        ":reader_consumer_lib",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "reader_native_test",
+    srcs = ["native_consumer.sh"],
+    args = ["$(location :reader_native)"],
+    data = [":reader_native"],
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
     ],
 )
 

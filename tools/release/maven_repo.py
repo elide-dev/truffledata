@@ -10,7 +10,7 @@ import shutil
 import xml.etree.ElementTree as ET
 import zipfile
 
-MODULES = ('core', 'jdbc', 'jdbc-sqlite', 'jdbc-mysql', 'jdbc-postgresql', 'protobuf', 'protobuf-runtime', 'protobuf-buffa', 'protobuf-buffa-bindings', 'cells', 'protobuf-buffa-cells', 'tape', 'tape-jvm', 'json', 'json-bindings', 'json-jvm', 'json-cells', 'yaml', 'yaml-bindings', 'yaml-native', 'yaml-jvm', 'yaml-java', 'yaml-snakeyaml', 'yaml-cells', 'csv', 'csv-bindings', 'csv-native', 'csv-jvm', 'csv-cells', 'bebop', 'bom')
+MODULES = ('core', 'jdbc', 'jdbc-sqlite', 'jdbc-mysql', 'jdbc-postgresql', 'protobuf', 'protobuf-runtime', 'protobuf-buffa', 'protobuf-buffa-bindings', 'cells', 'protobuf-buffa-cells', 'tape', 'tape-jvm', 'json', 'json-bindings', 'json-jvm', 'json-cells', 'yaml', 'yaml-bindings', 'yaml-native', 'yaml-jvm', 'yaml-java', 'yaml-snakeyaml', 'yaml-cells', 'csv', 'csv-bindings', 'csv-native', 'csv-jvm', 'csv-cells', 'bebop', 'capnp', 'rkyv', 'rkyv-bindings', 'bom')
 NAMESPACE = {'m': 'http://maven.apache.org/POM/4.0.0'}
 
 
@@ -31,7 +31,7 @@ TRIPLES = {
     'linux-x86_64-musl': 'x86_64-unknown-linux-musl',
     'linux-aarch64-musl': 'aarch64-unknown-linux-musl',
 }
-NATIVE_MODULES = ('protobuf-buffa', 'json', 'yaml', 'csv-native')
+NATIVE_MODULES = ('protobuf-buffa', 'json', 'yaml', 'csv-native', 'rkyv')
 # Modules that also ship static-only musl archives, and the //tools/release native_attachments collection holding
 # them. Keep in sync with MUSL_NATIVES in tools/release/BUILD.bazel.
 MUSL_MODULES = {'csv-native': 'csv_musl_natives', 'yaml': 'yaml_musl_natives'}

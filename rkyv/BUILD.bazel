@@ -6,6 +6,7 @@ java_library(
     srcs = ["//rkyv/native:java_bindings"],
     resource_strip_prefix = "rkyv/native/generated",
     resources = ["//rkyv/native:generated/META-INF/native-image/dev.elide.myna/dev.elide.truffledata.rkyv.generated.RkyvNative/native-image.properties"],
+    visibility = ["//tools/release:__pkg__"],
     deps = [
         "//bazel:myna_compiler_sdk",
         "@maven//:org_graalvm_sdk_nativeimage",

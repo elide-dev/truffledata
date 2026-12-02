@@ -239,3 +239,9 @@ build-time plan generator and experimental Bazel readers are new features, so th
 is 0.19.0. This authorizes the release PR, CI, merge, signed tag, Elide Maven and GitHub publication
 and public artifact verification. Central stays deferred under #28. Use the existing November 30
 benchmark capture for this release.
+
+# 0.20.0 release authorization (2026-12-02)
+
+Sam requested reader jars for non-Bazel consumers and selected “Publish a new release”.
+0.20.0 ships the experimental Cap’n Proto and rkyv readers, rkyv bindings and native
+classifiers through Elide Maven and GitHub. Central stays deferred under #28.

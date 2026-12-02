@@ -72,6 +72,11 @@ class PublicationTest(unittest.TestCase):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                 if module in CELLS_ROUTES:
                     expected.update(('dev.elide:truffledata-cells', 'org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
+                if module == 'capnp':
+                    expected.add('org.capnproto:runtime')
+                if module in ('rkyv', 'rkyv-bindings'):
+                    expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
+                    expected.add('dev.elide:truffledata-' + ('cells' if module == 'rkyv-bindings' else 'rkyv-bindings'))
                 if module == 'protobuf':
                     expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util', 'dev.elide:truffledata-protobuf-runtime'))
                 if module == 'protobuf-runtime':
@@ -125,7 +130,7 @@ class PublicationTest(unittest.TestCase):
                         'org.graalvm.js:js-language', 'org.graalvm.python:python-language',
                         'org.graalvm.python:python-resources', 'com.mysql:mysql-connector-j',
                         'org.postgresql:postgresql', 'org.xerial:sqlite-jdbc', 'com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util',
-                        'org.snakeyaml:snakeyaml-engine'}
+                        'org.snakeyaml:snakeyaml-engine', 'org.capnproto:runtime'}
                     self.assertEqual(root.findtext('m:packaging', namespaces=NAMESPACE), 'pom')
                     self.assertIsNone(root.find('m:dependencies', NAMESPACE))
                     self.assertFalse(Path(str(prefix) + '.jar').exists())

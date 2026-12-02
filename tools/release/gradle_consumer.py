@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Consume a staged BOM/core using Gradle metadata only, including documentation variants."""
+"""Consume staged core and reader jars using Gradle metadata only, including documentation variants."""
 import argparse
 import json
 import os
+import platform
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -25,11 +27,21 @@ repositories {
     maven { url = 'https://maven.elide.dev/gvm-elide/25.5.5-elide.33' }
     mavenCentral()
 }
+configurations { rkyvNative }
 dependencies {
     implementation platform('dev.elide:truffledata-bom:' + coordinates.version)
     implementation 'dev.elide:truffledata-core'
+    implementation 'dev.elide:truffledata-capnp'
+    implementation 'dev.elide:truffledata-rkyv'
+    rkyvNative("dev.elide:truffledata-rkyv:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }
 }
 application { mainClass = 'Consumer' }
+tasks.register('readFormats', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ReaderConsumer'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    doFirst { args configurations.rkyvNative.singleFile.absolutePath }
+}
 ['sources', 'javadoc'].each { kind ->
     configurations.create(kind) {
         canBeConsumed = false
@@ -43,7 +55,7 @@ application { mainClass = 'Consumer' }
     dependencies.add(kind, 'dev.elide:truffledata-core:' + coordinates.version)
 }
 tasks.register('verifyMetadata') {
-    dependsOn 'run'
+    dependsOn 'run', 'readFormats'
     doLast {
         def paths = [configurations.compileClasspath, configurations.sources, configurations.javadoc]
             .collectMany { it.files }.findAll { it.name.startsWith('truffledata-core-') }
@@ -65,10 +77,21 @@ def main():
         work = Path(directory)
         (work / 'settings.gradle').write_text("rootProject.name = 'truffledata-metadata-consumer'\n")
         (work / 'build.gradle').write_text(BUILD)
-        (work / 'coordinates.json').write_text(json.dumps({'repository': repository.as_uri(), 'version': args.version}))
-        source = work / 'src/main/java/Consumer.java'
-        source.parent.mkdir(parents=True)
-        source.write_text('''import dev.elide.truffledata.Field;
+        classifier, extension = {
+            ('Darwin', 'arm64'): ('macos-aarch64', 'dylib'),
+            ('Linux', 'x86_64'): ('linux-x86_64', 'so'),
+            ('Linux', 'aarch64'): ('linux-aarch64', 'so'),
+        }[(platform.system(), platform.machine())]
+        (work / 'coordinates.json').write_text(json.dumps({
+            'repository': repository.as_uri(), 'version': args.version,
+            'classifier': classifier, 'extension': extension,
+        }))
+        root = Path(__file__).resolve().parents[2]
+        source = work / 'src/main/java'
+        source.mkdir(parents=True)
+        for path in ('tools/release/ReaderConsumer.java', 'benchmarks/fixtures/SampleSchema.java'):
+            shutil.copy(root / path, source)
+        (source / 'Consumer.java').write_text('''import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
 public class Consumer {
   public static void main(String[] args) {
