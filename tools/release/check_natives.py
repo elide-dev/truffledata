@@ -44,10 +44,11 @@ LINUX_WEAK = {'__gmon_start__', '_ITM_registerTMCloneTable', '_ITM_deregisterTMC
 MACOS_DYLIBS = re.compile(r'^/usr/lib/(libSystem\.B|libc\+\+\.1)\.dylib$')
 MACOS_ORIGINS = {'libSystem', 'libc++'}
 MACHINES = {'linux-x86_64': 'EM_X86_64', 'linux-aarch64': 'EM_AARCH64'}
-FINGERPRINT = {'protobuf-buffa': 'td_buffa_fingerprint', 'json': 'td_json_fingerprint', 'yaml': 'td_yaml_fingerprint', 'csv-native': 'td_csv_fingerprint'}
+FINGERPRINT = {'protobuf-buffa': 'td_buffa_fingerprint', 'json': 'td_json_fingerprint', 'yaml': 'td_yaml_fingerprint', 'csv-native': 'td_csv_fingerprint', 'rkyv': 'td_rkyv_fingerprint'}
 # The generated bindings (published once, from the linux-x86_64 build) and the generated <Class>Abi holding the ABI
 # fingerprint of each Myna 0.14.0 target ABI class, which the bindings verify at run time against the class they run on.
 BINDINGS = {
+    'rkyv': ('rkyv-bindings', 'dev/elide/truffledata/rkyv/generated/RkyvNativeAbi'),
     'protobuf-buffa': ('protobuf-buffa-bindings', 'dev/elide/truffledata/buffa/generated/BuffaAbi'),
     'json': ('json-bindings', 'dev/elide/truffledata/json/generated/JsonAbi'),
     'yaml': ('yaml-bindings', 'dev/elide/truffledata/yaml/generated/YamlAbi'),

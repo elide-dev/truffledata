@@ -21,7 +21,7 @@ if 'SNAPSHOT' in sys.argv[1].upper():
 PY
 bucket=${MAVEN_BUCKET:-elide:elide-maven}
 public=https://maven.elide.dev
-modules=(core jdbc jdbc-sqlite jdbc-mysql jdbc-postgresql protobuf protobuf-runtime protobuf-buffa protobuf-buffa-bindings cells protobuf-buffa-cells tape tape-jvm json json-bindings json-jvm json-cells yaml yaml-bindings yaml-native yaml-jvm yaml-java yaml-snakeyaml yaml-cells csv csv-bindings csv-native csv-jvm csv-cells bebop bom)
+modules=(core jdbc jdbc-sqlite jdbc-mysql jdbc-postgresql protobuf protobuf-runtime protobuf-buffa protobuf-buffa-bindings cells protobuf-buffa-cells tape tape-jvm json json-bindings json-jvm json-cells yaml yaml-bindings yaml-native yaml-jvm yaml-java yaml-snakeyaml yaml-cells csv csv-bindings csv-native csv-jvm csv-cells bebop capnp rkyv rkyv-bindings bom)
 bazel=${BAZEL:-$(command -v bazelisk || command -v bazel)}
 flag=--//tools/release:version=$version
 host=$(uname -s)-$(uname -m)
@@ -52,11 +52,11 @@ if [[ $mode == --publish ]]; then
   done
 fi
 # Gates, linux-x86_64 (RBE): the full suite and every native lane.
-"$bazel" test //... //benchmarks:native_smoke //benchmarks/comparison:consumer_native_smoke //protobuf-buffa/tests:native_test //protobuf-buffa/tests:native_non_strict_test //protobuf-buffa/tests:fallback_test //tools/release:buffa_native_test //tools/release:stock_free_native_test //tools/release:json_native_test //tools/release:yaml_native_test //tools/release:csv_native_test //tools/release:csv_kernel_native_test //json/tests:native_test //yaml/tests:native_test //csv/tests:native_test //benchmarks/comparison:json_native_smoke //benchmarks/comparison:yaml_native_smoke //benchmarks/comparison:csv_native_smoke "$flag"
+"$bazel" test //... //benchmarks:native_smoke //benchmarks/comparison:consumer_native_smoke //protobuf-buffa/tests:native_test //protobuf-buffa/tests:native_non_strict_test //protobuf-buffa/tests:fallback_test //tools/release:reader_native_test //tools/release:buffa_native_test //tools/release:stock_free_native_test //tools/release:json_native_test //tools/release:yaml_native_test //tools/release:csv_native_test //tools/release:csv_kernel_native_test //json/tests:native_test //yaml/tests:native_test //csv/tests:native_test //benchmarks/comparison:json_native_smoke //benchmarks/comparison:yaml_native_smoke //benchmarks/comparison:csv_native_smoke "$flag"
 BAZEL="$bazel" python3 .github/scripts/jit_gate.py --probes-only
 # Gates per further platform: the C consumers of every release native (static archive with LTO off and ThinLTO, shared
 # library by dlopen) and the JVM consumers of the published shared libraries.
-platform_gates=(//tools/release:native_consumers //tools/release:buffa_consumer //tools/release:json_consumer //tools/release:yaml_consumer //tools/release:csv_kernel_consumer)
+platform_gates=(//tools/release:native_consumers //tools/release:reader_consumer //tools/release:buffa_consumer //tools/release:json_consumer //tools/release:yaml_consumer //tools/release:csv_kernel_consumer)
 "$bazel" test --config=remote_arm64 "${platform_gates[@]}" "$flag"
 [[ $host != Darwin-arm64 ]] || "$bazel" test --config=local "${platform_gates[@]}" "$flag"
 for config in remote_musl remote_arm64_musl; do
@@ -141,4 +141,4 @@ done
 rm -f "$repo/public-check"
 python3 tools/release/central.py publish --state "$repo.central.json"
 python3 tools/release/central.py wait --state "$repo.central.json" --until PUBLISHED
-echo "Published dev.elide:truffledata-{core,jdbc,jdbc-sqlite,jdbc-mysql,jdbc-postgresql,protobuf,protobuf-runtime,protobuf-buffa,protobuf-buffa-bindings,cells,protobuf-buffa-cells,tape,tape-jvm,json,json-bindings,json-jvm,json-cells,yaml,yaml-bindings,yaml-native,yaml-jvm,yaml-java,yaml-snakeyaml,yaml-cells,csv,csv-bindings,csv-native,csv-jvm,csv-cells,bebop,bom}:$version at $public"
+echo "Published dev.elide:truffledata-{core,jdbc,jdbc-sqlite,jdbc-mysql,jdbc-postgresql,protobuf,protobuf-runtime,protobuf-buffa,protobuf-buffa-bindings,cells,protobuf-buffa-cells,tape,tape-jvm,json,json-bindings,json-jvm,json-cells,yaml,yaml-bindings,yaml-native,yaml-jvm,yaml-java,yaml-snakeyaml,yaml-cells,csv,csv-bindings,csv-native,csv-jvm,csv-cells,bebop,capnp,rkyv,rkyv-bindings,bom}:$version at $public"

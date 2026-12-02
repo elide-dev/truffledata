@@ -4,10 +4,10 @@ data_java_library(
     name = "capnp",
     srcs = glob(["src/main/java/**/*.java"]),
     visibility = ["//visibility:public"],
-    exports = ["@capnp_runtime//jar"],
+    exports = ["@maven//:org_capnproto_runtime"],
     deps = [
         "//core",
-        "@capnp_runtime//jar",
+        "@maven//:org_capnproto_runtime",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
