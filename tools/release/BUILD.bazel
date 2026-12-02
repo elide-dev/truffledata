@@ -11,7 +11,7 @@ load(":native_consumer.bzl", "native_consumers")
 
 release_version(
     name = "version",
-    build_setting_default = "0.20.0-SNAPSHOT",
+    build_setting_default = "0.21.0-SNAPSHOT",
     visibility = ["//visibility:public"],
 )
 
@@ -54,12 +54,14 @@ MODULES = [
     # (//bebop/native, //bebop/kernel) is not published.
     "bebop",
     "capnp",
+    "kdl",
     "rkyv",
     "rkyv-bindings",
 ]
 
 # Publication libraries that are not the module's own //<module> target.
 LIBRARIES = {
+    "kdl": ":kdl_library",
     "rkyv-bindings": "//rkyv:bindings",
     "protobuf-buffa-bindings": "//protobuf-buffa:bindings",
     # The opt-in Myna Truffle cells routes (-Dtruffledata.<format>.cells=true) and the shared Myna
@@ -89,6 +91,18 @@ LIBRARIES = {
     "csv-native": "//csv/kernel:svm",
     "csv-jvm": "//csv/kernel:jvm",
 }
+
+# The parser is patched for bounds and UTF-8 validation. Package the same relocated sources
+# used by //kdl so Maven consumers need no GitHub Packages credentials or separate parser jar.
+java_library(
+    name = "kdl_library",
+    srcs = ["//kdl:sources", "@kdl4j//:sources"],
+    deps = [
+        "//core",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_jspecify_jspecify",
+    ],
+)
 
 # The shared tape classes plus the exact Myna value ABI runtime they read and extend. Myna is not
 # published to Maven; its value classes ship in truffledata-tape, which every format depends on, so
@@ -511,6 +525,7 @@ test_suite(
         "dev.elide:truffledata-jdbc:{version}",
         "org.postgresql:postgresql:42.7.14",
     ] if module == "jdbc-postgresql" else []),
+    extra_licenses = ["@kdl4j//:license"] if module == "kdl" else [],
     library = LIBRARIES.get(
         module,
         "//%s" % module,
@@ -718,6 +733,8 @@ java_library(
     srcs = ["ReaderConsumer.java"],
     deps = [
         ":capnp_import",
+        ":core_import",
+        ":kdl_import",
         ":rkyv_import",
         "//benchmarks/fixtures:capnp_schema",
         "@maven//:org_capnproto_runtime",

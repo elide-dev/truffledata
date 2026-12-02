@@ -245,3 +245,9 @@ benchmark capture for this release.
 Sam requested reader jars for non-Bazel consumers and selected “Publish a new release”.
 0.20.0 ships the experimental Cap’n Proto and rkyv readers, rkyv bindings and native
 classifiers through Elide Maven and GitHub. Central stays deferred under #28.
+
+# 0.21.0 release authorization (2026-12-02)
+
+Sam requested shipping the KDL integration to Maven like the other readers. Version
+0.21.0 adds the experimental KDL 2 reader to the BOM and the signed Elide Maven
+release. Serialize publication after 0.20.0. Central remains deferred under #28.

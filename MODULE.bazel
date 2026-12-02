@@ -1,6 +1,6 @@
 module(
     name = "truffledata",
-    version = "0.20.0",
+    version = "0.21.0",
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.9.0")
@@ -258,6 +258,18 @@ http_archive(
     strip_prefix = "instrument-hooks-1ec92c8c9db59db2d0adc37f47d003d3db4e1c64",
     type = "tar.gz",
     urls = ["https://codeload.github.com/CodSpeedHQ/instrument-hooks/tar.gz/1ec92c8c9db59db2d0adc37f47d003d3db4e1c64"],
+)
+
+# kdl4j releases use GitHub Packages. Build the pinned public source with the project JDK.
+http_archive(
+    name = "kdl4j",
+    build_file = "//bazel:kdl4j.BUILD",
+    patch_args = ["-p1"],
+    patches = ["//bazel/patches:kdl4j-reader.patch"],
+    sha256 = "a3fe861f0b89f24c8b8441442609a5221f1ccfdf26d1b2e2f710d94c69bf518a",
+    strip_prefix = "kdl4j-1.1.0",
+    type = "tar.gz",
+    urls = ["https://codeload.github.com/kdl-org/kdl4j/tar.gz/refs/tags/v1.1.0"],
 )
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")

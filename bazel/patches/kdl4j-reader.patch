@@ -1,0 +1,87 @@
+diff --git a/kdl4j/src/main/java/dev/kdl/parse/Kdl2Parser.java b/kdl4j/src/main/java/dev/kdl/parse/Kdl2Parser.java
+--- a/kdl4j/src/main/java/dev/kdl/parse/Kdl2Parser.java
++++ b/kdl4j/src/main/java/dev/kdl/parse/Kdl2Parser.java
+@@ -51,7 +51,12 @@
+ 
+ 		private KdlDocument document() throws IOException, KdlParseException {
+ 			consumeByteOrderMark();
+-			return new KdlDocument(nodes(true));
++			var result = new KdlDocument(nodes(true));
++			var trailing = peek();
++			if (trailing != null) {
++				throw new KdlParseException("Unexpected token after document", lexer.getErrorParseContext(trailing.span()));
++			}
++			return result;
+ 		}
+ 
+ 		private void consumeByteOrderMark() throws IOException, KdlParseException {
+@@ -68,7 +73,13 @@
+ 				|| token instanceof SingleLineComment;
+ 		}
+ 
++		private int depth;
++
+ 		private List<KdlNode> nodes(boolean isRoot) throws IOException, KdlParseException {
++			if (depth > 64) {
++				throw new KdlParseException("KDL nesting exceeds 64 child blocks");
++			}
++			depth++;
+ 			var nodes = new ArrayList<KdlNode>();
+ 
+ 			while (true) {
+@@ -104,6 +115,7 @@
+ 
+ 			lineSpaces();
+ 
++			depth--;
+ 			return nodes;
+ 		}
+ 
+diff --git a/kdl4j/src/main/java/dev/kdl/parse/lexer/AbstractKdlLexer.java b/kdl4j/src/main/java/dev/kdl/parse/lexer/AbstractKdlLexer.java
+--- a/kdl4j/src/main/java/dev/kdl/parse/lexer/AbstractKdlLexer.java
++++ b/kdl4j/src/main/java/dev/kdl/parse/lexer/AbstractKdlLexer.java
+@@ -82,7 +82,8 @@
+ 
+ 	@Override
+ 	public ParseContext getParseContext(Span span) {
+-		return new ParseContext(filename, sourceLines.getLines(span.start().line(), span.end().line()), span);
++		// Retain spans on accepted nodes. Only errors need a copy of the source lines.
++		return new ParseContext(filename, java.util.List.of(), span);
+ 	}
+ 
+ 	@Override
+diff --git a/kdl4j/src/main/java/dev/kdl/parse/lexer/reader/KdlReader.java b/kdl4j/src/main/java/dev/kdl/parse/lexer/reader/KdlReader.java
+--- a/kdl4j/src/main/java/dev/kdl/parse/lexer/reader/KdlReader.java
++++ b/kdl4j/src/main/java/dev/kdl/parse/lexer/reader/KdlReader.java
+@@ -87,7 +87,7 @@
+ 		} else if ((c & 0b1110_0000) == 0b1100_0000) {
+ 			// 2-bytes codepoint
+ 			var c2 = inputStream.read();
+-			if (isInvalidExtraUtf8Byte(c2)) {
++			if (c < 0xc2 || isInvalidExtraUtf8Byte(c2)) {
+ 				throw new KdlReadException(String.format("Invalid 2-bytes UTF-8 codepoint: 0x%02X 0x%02X", c, c2));
+ 			}
+ 			return (c & 0b0001_1111) << 6 | (c2 & 0b0011_1111);
+@@ -95,7 +95,9 @@
+ 			// 3-bytes codepoint
+ 			var c2 = inputStream.read();
+ 			var c3 = inputStream.read();
+-			if (isInvalidExtraUtf8Byte(c2) || isInvalidExtraUtf8Byte(c3)) {
++			if ((c == 0xe0 && c2 < 0xa0)
++				|| (c == 0xed && c2 >= 0xa0)
++				|| isInvalidExtraUtf8Byte(c2) || isInvalidExtraUtf8Byte(c3)) {
+ 				throw new KdlReadException(String.format("Invalid 3-bytes UTF-8 codepoint: 0x%02X 0x%02X 0x%02X", c, c2, c3));
+ 			}
+ 			return (c & 0b0000_1111) << 12 | (c2 & 0b0011_1111) << 6 | (c3 & 0b0011_1111);
+@@ -104,7 +106,10 @@
+ 			var c2 = inputStream.read();
+ 			var c3 = inputStream.read();
+ 			var c4 = inputStream.read();
+-			if (isInvalidExtraUtf8Byte(c2) || isInvalidExtraUtf8Byte(c3) || isInvalidExtraUtf8Byte(c4)) {
++			if (c > 0xf4
++				|| (c == 0xf4 && c2 >= 0x90)
++				|| (c == 0xf0 && c2 < 0x90)
++				|| isInvalidExtraUtf8Byte(c2) || isInvalidExtraUtf8Byte(c3) || isInvalidExtraUtf8Byte(c4)) {
+ 				throw new KdlReadException(String.format("Invalid 4-bytes UTF-8 codepoint: 0x%02X 0x%02X 0x%02X 0x%02X", c, c2, c3, c4));
+ 			}
+ 			return (c & 0b0000_0111) << 18 | (c2 & 0b0011_1111) << 12 | (c3 & 0b0011_1111) << 6 | (c4 & 0b0011_1111);

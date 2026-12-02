@@ -31,6 +31,7 @@ configurations { rkyvNative }
 dependencies {
     implementation platform('dev.elide:truffledata-bom:' + coordinates.version)
     implementation 'dev.elide:truffledata-core'
+    implementation 'dev.elide:truffledata-kdl'
     implementation 'dev.elide:truffledata-capnp'
     implementation 'dev.elide:truffledata-rkyv'
     rkyvNative("dev.elide:truffledata-rkyv:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }

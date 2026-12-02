@@ -4,11 +4,12 @@
 
 ## Reader jars
 
-With the TruffleData 0.20.0 BOM and the [consumer repositories](PUBLISHING.md#consume), declare the formats you use:
+With the TruffleData 0.21.0 BOM and the [consumer repositories](PUBLISHING.md#consume), declare the formats you use:
 
 ```kotlin
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.20.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.21.0"))
+    implementation("dev.elide:truffledata-kdl")
     implementation("dev.elide:truffledata-capnp")
     implementation("dev.elide:truffledata-rkyv")
 }
@@ -22,7 +23,7 @@ Resolve the native attachment for your target alongside the Java dependency. Thi
 
 ```sh
 mvn dependency:copy \
-  -Dartifact=dev.elide:truffledata-rkyv:0.20.0:so:linux-x86_64 \
+  -Dartifact=dev.elide:truffledata-rkyv:0.21.0:so:linux-x86_64 \
   -DoutputDirectory=target/natives
 ```
 
@@ -31,7 +32,7 @@ For the same target in Gradle Kotlin DSL, declare a separate configuration for t
 ```kotlin
 val rkyvNative by configurations.creating
 dependencies {
-    rkyvNative("dev.elide:truffledata-rkyv:0.20.0:linux-x86_64@so")
+    rkyvNative("dev.elide:truffledata-rkyv:0.21.0:linux-x86_64@so")
 }
 tasks.register<Copy>("copyRkyvNative") {
     from(rkyvNative)
@@ -74,6 +75,80 @@ try (var plan = Event.PLAN.bind()) {
 Bazel translates the schema into Java descriptors. The generated Feature builds the typed layout into the image heap. Each worker binds its own native handle. Decoding uses the existing simdjson structural index and TruffleData typed slot writer. Returned records own their storage independently of the plan. On the JVM, pass an open `JsonJvm` decoder to `Event.PLAN.bind(decoder)`.
 
 The generator accepts a typed subset of draft 2020-12. Every object must declare `additionalProperties: false`. It supports required and optional properties, nullable fields, booleans, strings with code-point length bounds, signed 64-bit integers with inclusive bounds, binary64 numbers, nested records, homogeneous arrays of non-null scalars or records, and acyclic local `$ref` references to simple names in `$defs`. Unsupported assertions in reachable schemas fail generation. The wire representation follows the typed JSON reader: integer fields require integer tokens (`1.0` is rejected), numbers must fit the destination type, and duplicate object keys are rejected. See the [object](https://json-schema.org/understanding-json-schema/reference/object) and [numeric](https://json-schema.org/understanding-json-schema/reference/numeric) JSON Schema specifications for the general semantics.
+
+## KDL
+
+Add this dependency to a Java 25 Maven project using the [Elide Maven repository](PUBLISHING.md#consume).
+
+```xml
+<dependency>
+  <groupId>dev.elide</groupId>
+  <artifactId>truffledata-kdl</artifactId>
+  <version>0.21.0</version>
+</dependency>
+```
+
+The experimental reader includes a private copy of kdl4j 1.1.0 with TruffleData’s parser
+limits. It runs on the JVM and in Native Image. A plan selects an exact path of node names. Each matching node contributes
+one row in document order, including matches under different parents. For example, this
+document gives the path `["cluster", "service"]` two rows.
+
+```kdl
+cluster {
+    service "api" port=8080
+    service "worker" port=8081
+}
+```
+
+```java
+public final class ServiceSchema {
+  public static final Schema SCHEMA = Schema.of(
+      new Field("name", Field.Kind.STRING, false, false),
+      Field.integer("port", 16, false, false, false));
+  public static final List<String> NODE_PATH = List.of("cluster", "service");
+  public static final int ARGUMENT_COUNT = 1;
+}
+```
+
+The first `ARGUMENT_COUNT` columns read positional arguments. The rest read properties
+by field name, with the last value of a repeated property taking precedence. Extra
+arguments, other properties and type annotations are ignored. A missing entry and
+`#null` are checked independently against the field’s optionality and nullability.
+Fields support the scalar TruffleData kinds, including exact numbers. A separate path
+selects child nodes. A path with no matches returns an empty batch with the plan’s schema.
+
+```java
+var plan = KdlPlan.compile(ServiceSchema.SCHEMA, ServiceSchema.NODE_PATH, ServiceSchema.ARGUMENT_COUNT);
+try (var input = Files.newInputStream(Path.of("cluster.kdl"))) {
+  Batch rows = plan.read(KdlDocument.parse(input));
+  var first = rows.row(0);
+  long port = first.accessor(1).readLong(first); // 8080
+}
+```
+
+A Maven application can keep the plan in a `static final` field on its own plan holder.
+To create it during Native Image generation, initialize that holder, its descriptor and
+`dev.elide.truffledata` at build time. Open files and read documents at run time.
+
+For Bazel build-time planning, put the descriptor class in a Java library and pass it to the
+same generator used by CSV. Read the same bytes with `Services.PLAN.decode(utf8)`.
+
+```starlark
+static_plan_library(
+    name = "services",
+    java_package = "example.kdlplans",
+    class_name = "Services",
+    format = "kdl",
+    schema = "example.kdlplans.ServiceSchema",
+    deps = [":schema"],
+)
+```
+
+To reuse a parse across projections, call `KdlDocument.parse(utf8)` once and pass the
+document to each plan’s `read` method. Returned rows own their values. The reader accepts
+up to 1 MiB of UTF-8 and 64 nested child blocks per document. Projections use
+`Limits.DEFAULT`. The four-argument `KdlPlan.compile` accepts explicit result budgets.
+The [consumer tests](../tests/kdlplans) exercise both plan routes.
 
 ## rkyv
 
