@@ -6,7 +6,7 @@ import io
 import zipfile
 from pathlib import Path
 
-from check_natives import abi_fingerprints, abi_source, ABI_CLASS, Checker, CSV_EXPORTS, YAML_EXPORTS
+from check_natives import abi_fingerprints, abi_source, ABI_CLASS, Checker, CSV_EXPORTS, MACOS_MIN, YAML_EXPORTS
 
 
 def listing(symbols):
@@ -104,6 +104,8 @@ class MacosPmrTest(unittest.TestCase):
                 if name == 'llvm-readobj':
                     return self.macho_symbol(weak) if '--symbols' in args else 'FileType: DynamicLibrary\nCpuType: Arm64\n'
                 if name == 'llvm-objdump':
+                    if '--private-headers' in args:
+                        return '      cmd LC_BUILD_VERSION\n    minos %s\n      sdk 26.0\n' % MACOS_MIN
                     return '@rpath/native.dylib\n' if '--dylib-id' in args else (
                         '@rpath/native.dylib (compatibility version 0.0.0)\n'
                         '/usr/lib/libc++.1.dylib (compatibility version 1.0.0)\n')
@@ -129,6 +131,8 @@ class MacosPmrTest(unittest.TestCase):
                 manifest = Mock(name='manifest', **{'read_text.return_value': ''})
 
                 def tool(name, *args):
+                    if name == 'llvm-objdump':
+                        return '    minos %s\n' % MACOS_MIN
                     return '%s U\n' % self.getter if name == 'llvm-nm' else ''
 
                 with patch.object(Checker, 'tool', side_effect=tool), patch('check_natives.subprocess.run'):
@@ -144,6 +148,8 @@ class MacosPmrTest(unittest.TestCase):
             def tool(name, *args):
                 if name == 'llvm-nm':
                     return 'native.a(api.o):\n%s U 0 0\n' % self.getter
+                if name == 'llvm-objdump':
+                    return '    minos %s\n' % MACOS_MIN
                 return self.macho_symbol(weak) if name == 'llvm-readobj' else ''
             with patch.object(Checker, 'tool', side_effect=tool), patch('check_natives.subprocess.run'):
                 checker.archive(Path('native.a'), manifest, 'machine-code', 'archive', macos=True)
@@ -151,6 +157,29 @@ class MacosPmrTest(unittest.TestCase):
 
 
 SIGNED, UNSIGNED = 'a' * 64, 'b' * 64
+
+
+class MacosMinosTest(unittest.TestCase):
+    def check(self, output):
+        checker = Checker('/nonexistent')
+        with patch.object(Checker, 'tool', return_value=output):
+            checker.macos_minos('native.a', 'native.a')
+        return checker.errors
+
+    def test_every_member_must_be_at_or_below_the_floor(self):
+        major = int(MACOS_MIN.split('.')[0])
+        at, below, above = MACOS_MIN, '%d.0' % (major - 1), '%d.3' % major
+        self.assertEqual(self.check('    minos %s\n' % at), [])
+        # Legacy LC_VERSION_MIN_MACOSX rows read "version"; one newer member among several still fails.
+        self.assertEqual(self.check('  version %s\n    minos %s\n' % (below, at)), [])
+        errors = self.check('native.a(a.o):\n    minos %s\nnative.a(b.o):\n    minos %s\n' % (at, above))
+        self.assertEqual(len(errors), 1)
+        self.assertIn(above, errors[0])
+
+    def test_missing_deployment_target_fails(self):
+        self.assertIn('no LC_BUILD_VERSION', self.check('      sdk 26.0\n')[0])
+
+
 ABI_SOURCE = ('public final class JsonAbi {\n  public static final String LP64_LITTLE = "%s";\n'
               '  public static final String LP64_LITTLE_AAPCS64 = "%s";\n}\n')
 

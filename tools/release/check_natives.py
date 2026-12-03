@@ -43,6 +43,9 @@ LINUX_WEAK = {'__gmon_start__', '_ITM_registerTMCloneTable', '_ITM_deregisterTMC
 # libSystem and the OS's libc++ (the macOS toolchain links C++ against the SDK's libc++, which every macOS ships).
 MACOS_DYLIBS = re.compile(r'^/usr/lib/(libSystem\.B|libc\+\+\.1)\.dylib$')
 MACOS_ORIGINS = {'libSystem', 'libc++'}
+# The macOS deployment floor every published Mach-O must declare (LC_BUILD_VERSION minos); the
+# toolchain's clang config sets it, and native_bundle.py records it as the manifest's minimumRuntime.
+MACOS_MIN = '12.0'
 # Only symbols owned by libc++'s PMR namespace/type, not private functions taking PMR arguments.
 MACOS_PMR = re.compile(r'^Z(?:N[KVRrO]*|T[VIS]N)St3__13pmr[0-9]')
 MACOS_PMR_GETTER = 'ZNSt3__13pmr20get_default_resourceEv'
@@ -170,6 +173,18 @@ class Checker:
             return ('empty', 'no functions')
         return ('broken', 'functions without machine code')
 
+    def macos_minos(self, path, where):
+        """Every Mach-O (each archive member) must declare a deployment target no newer than MACOS_MIN."""
+        out = self.tool('llvm-objdump', '--macho', '--private-headers', path)
+        found = re.findall(r'^\s*(?:minos|version) (\d+(?:\.\d+)*)\s*$', out, re.M)
+        if not found:
+            self.fail(where, 'no LC_BUILD_VERSION/LC_VERSION_MIN_MACOSX deployment target')
+            return
+        floor = tuple(int(part) for part in MACOS_MIN.split('.'))
+        newer = sorted({v for v in found if tuple(int(part) for part in v.split('.')) > floor})
+        if newer:
+            self.fail(where, 'deployment target %s above the macOS floor %s' % (', '.join(newer), MACOS_MIN))
+
     def macos_pmr_imports(self, path, where):
         """Only the weak default-resource getter may import macOS 14's system PMR implementation."""
         out = self.tool('llvm-nm', '--format=posix', '--undefined-only', path)
@@ -212,6 +227,8 @@ class Checker:
         """Check every member of the archive against its manifest; `expected` is the required kind of non-exempt members."""
         if macos:
             self.macos_pmr_imports(path, where)
+            if expected != 'bitcode':
+                self.macos_minos(path, where)
         listed = [line.split('\t') for line in manifest.read_text().splitlines() if line]
         members = [line for line in self.tool('llvm-ar', 't', path).splitlines() if line]
         if [name for name, _ in listed] != members:
@@ -293,6 +310,7 @@ class Checker:
         if bad:
             self.fail(where, '%d undefined symbols not bound to libSystem or libc++: %s' % (len(bad), '; '.join(bad[:20])))
         self.macos_pmr_imports(path, where)
+        self.macos_minos(path, where)
         self.exports(path, module, where, ['--extern-only'])
         self.summary.append('%s: install name %s, links %s; %s' % (where, install, ' '.join(loads), 'undefined symbols all from libSystem/libc++' if not bad else 'FAILED'))
 
