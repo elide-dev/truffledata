@@ -1,6 +1,6 @@
 #ifndef TRUFFLEDATA_TAPE_BUILDER_WRITER_H
 #define TRUFFLEDATA_TAPE_BUILDER_WRITER_H
-#include "tape/native/memory.h"
+#include "tape/native/memory_resource.h"
 #include <myna/values.hpp>
 #include <algorithm>
 #include <stdexcept>

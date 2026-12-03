@@ -1,7 +1,7 @@
 #ifndef TRUFFLEDATA_TAPE_INDEX_MEMORY_H
 #define TRUFFLEDATA_TAPE_INDEX_MEMORY_H
 #include <cstddef>
-#include "tape/native/memory.h"
+#include "tape/native/memory_resource.h"
 #include <stdexcept>
 
 namespace truffledata::tape {

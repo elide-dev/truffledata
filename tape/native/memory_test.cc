@@ -1,4 +1,4 @@
-#include "tape/native/memory.h"
+#include "tape/native/memory_resource.h"
 #include "tape/native/index_memory.h"
 
 #include <array>

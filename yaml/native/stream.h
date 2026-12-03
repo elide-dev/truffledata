@@ -23,7 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "tape/native/memory.h"
+#include "tape/native/memory_resource.h"
 #include <optional>
 
 namespace truffledata::yaml {
