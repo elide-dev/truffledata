@@ -41,7 +41,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
-#include <memory_resource>
+#include "tape/native/memory.h"
 #include <string_view>
 
 namespace truffledata::yaml {
@@ -167,7 +167,7 @@ inline bool rfc8259(std::string_view s) {
   return i == n;
 }
 
-inline char* allocate(std::pmr::memory_resource* scratch, size_t n) {
+inline char* allocate(memory::resource_ref scratch, size_t n) {
   return static_cast<char*>(scratch->allocate(n ? n : 1, 1));
 }
 
@@ -177,7 +177,7 @@ inline constexpr size_t max_radix_digits = 1000;
 // Canonical decimal text of a non-negative integer given as digits in `base` (2, 8 or 16), with
 // `negative` prefixing '-'. Schoolbook conversion into base-1e9 limbs, bounded by max_radix_digits.
 inline std::string_view radix_to_decimal(std::string_view digits, int base, bool negative,
-                                         std::pmr::memory_resource* scratch) {
+                                         memory::resource_ref scratch) {
   if (digits.size() > max_radix_digits) throw limit_error("integer digits");
   // At most ceil(digits * log10(16) / 9) + 1 limbs.
   size_t cap = digits.size() * 2 / 15 + 2;
@@ -213,7 +213,7 @@ inline std::string_view radix_to_decimal(std::string_view digits, int base, bool
 // An integer from its magnitude `digits` (decimal, no sign, no separators) and sign: I64, U64,
 // F64 -0.0 for a negative zero, else DECIMAL with canonical text.
 inline scalar decimal_integer(std::string_view token, std::string_view digits, bool negative,
-                              std::pmr::memory_resource* scratch) {
+                              memory::resource_ref scratch) {
   scalar r;
   r.key = key_kind::integer;
   size_t z = 0;
@@ -258,7 +258,7 @@ inline scalar decimal_integer(std::string_view token, std::string_view digits, b
 }
 
 // A radix integer (2, 8, 16): `digits` without prefix or separators.
-inline scalar radix_integer(std::string_view digits, int base, bool negative, std::pmr::memory_resource* scratch) {
+inline scalar radix_integer(std::string_view digits, int base, bool negative, memory::resource_ref scratch) {
   size_t z = 0;
   while (z + 1 < digits.size() && digits[z] == '0') ++z;
   std::string_view mag = digits.substr(z);
@@ -336,7 +336,7 @@ inline int64_t magnitude(std::string_view s) {
 
 // JSON-grammar text of a core-grammar float token (sign '+' dropped, missing leading or trailing
 // digits added, leading zeros of the integer part removed); `token` when it already is JSON.
-inline std::string_view json_float_text(std::string_view token, std::pmr::memory_resource* scratch) {
+inline std::string_view json_float_text(std::string_view token, memory::resource_ref scratch) {
   if (rfc8259(token)) return token;
   char* out = allocate(scratch, token.size() + 3);
   size_t at = 0, i = 0, n = token.size();
@@ -361,7 +361,7 @@ inline std::string_view json_float_text(std::string_view token, std::pmr::memory
 }
 
 // A float token in core grammar (or a JSON/1.1 one normalized to it): F64, or DECIMAL on overflow.
-inline scalar float_token(std::string_view token, std::pmr::memory_resource* scratch) {
+inline scalar float_token(std::string_view token, memory::resource_ref scratch) {
   scalar r;
   r.key = key_kind::floating;
   std::string_view body = token[0] == '+' ? token.substr(1) : token;
@@ -456,7 +456,7 @@ inline scalar string_scalar(std::string_view s) {
 }
 
 // Core-schema int forms; `ok` false when `s` is not one.
-inline scalar core_int(std::string_view s, bool& ok, std::pmr::memory_resource* scratch) {
+inline scalar core_int(std::string_view s, bool& ok, memory::resource_ref scratch) {
   ok = true;
   if (s.size() > 2 && s[0] == '0' && s[1] == 'o' && all(s.substr(2), octal)) return radix_integer(s.substr(2), 8, false, scratch);
   if (s.size() > 2 && s[0] == '0' && s[1] == 'x' && all(s.substr(2), hex)) return radix_integer(s.substr(2), 16, false, scratch);
@@ -490,7 +490,7 @@ inline scalar core_int(std::string_view s, bool& ok, std::pmr::memory_resource* 
   ok = false;
   return {};
 }
-inline scalar core_float_value(std::string_view s, bool& ok, std::pmr::memory_resource* scratch) {
+inline scalar core_float_value(std::string_view s, bool& ok, memory::resource_ref scratch) {
   ok = true;
   if (int special = is_special_float(s)) return special_float(special);
   if (core_float(s)) return float_token(s, scratch);
@@ -522,7 +522,7 @@ inline bool has_digit(std::string_view s) {
   return false;
 }
 // `s` without `_` separators (a copy in scratch only when there are some).
-inline std::string_view strip(std::string_view s, std::pmr::memory_resource* scratch) {
+inline std::string_view strip(std::string_view s, memory::resource_ref scratch) {
   if (s.find('_') == std::string_view::npos) return s;
   char* out = allocate(scratch, s.size());
   size_t at = 0;
@@ -576,7 +576,7 @@ inline scalar signed_integer(uint64_t v, bool negative) {
   else throw limit_error("sexagesimal integer");
   return r;
 }
-inline scalar int11(std::string_view s, bool& ok, std::pmr::memory_resource* scratch) {
+inline scalar int11(std::string_view s, bool& ok, memory::resource_ref scratch) {
   ok = true;
   bool negative = !s.empty() && s[0] == '-';
   size_t sign = !s.empty() && (s[0] == '-' || s[0] == '+') ? 1 : 0;
@@ -612,7 +612,7 @@ inline scalar as_float(scalar r) {
   r.key = key_kind::floating;
   return r;
 }
-inline scalar float11(std::string_view s, bool& ok, std::pmr::memory_resource* scratch) {
+inline scalar float11(std::string_view s, bool& ok, memory::resource_ref scratch) {
   ok = true;
   if (int special = is_special_float(s)) return special_float(special);
   size_t sign = !s.empty() && (s[0] == '-' || s[0] == '+') ? 1 : 0;
@@ -661,7 +661,7 @@ inline scalar float11(std::string_view s, bool& ok, std::pmr::memory_resource* s
 }  // namespace detail
 
 // Implicit resolution of a plain scalar under `s` (no tag). JSON schema errors on non-JSON forms.
-inline scalar resolve_plain(std::string_view text, schema s, std::pmr::memory_resource* scratch) {
+inline scalar resolve_plain(std::string_view text, schema s, memory::resource_ref scratch) {
   using namespace detail;
   switch (s) {
     case schema::failsafe:
@@ -796,7 +796,7 @@ inline constexpr double exact_powers[16] = {1e0, 1e1, 1e2,  1e3,  1e4,  1e5,  1e
 }
 
 // Resolution with an explicit tag (any style). Mismatches are syntax errors.
-inline scalar resolve_tagged(std::string_view text, tag_kind tag, schema s, std::pmr::memory_resource* scratch) {
+inline scalar resolve_tagged(std::string_view text, tag_kind tag, schema s, memory::resource_ref scratch) {
   using namespace detail;
   const bool v11 = s == schema::yaml11;
   bool ok = false;
@@ -837,7 +837,7 @@ inline scalar resolve_tagged(std::string_view text, tag_kind tag, schema s, std:
 // Resolves a scalar: tagged scalars by their tag, untagged plain scalars by the schema, and every
 // other untagged scalar is a string.
 inline scalar resolve(std::string_view text, scalar_style style, schema s, tag_kind tag,
-                      std::pmr::memory_resource* scratch) {
+                      memory::resource_ref scratch) {
   if (tag != tag_kind::none) return resolve_tagged(text, tag, s, scratch);
   if (style != scalar_style::plain) return detail::string_scalar(text);
   return resolve_plain(text, s, scratch);

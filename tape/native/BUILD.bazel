@@ -12,6 +12,7 @@ cc_library(
         "ctape.h",
         "index_memory.h",
         "key_table.h",
+        "memory.h",
         "tape_writer.h",
         "tape_typed.h",
         "text_arena.h",
@@ -24,6 +25,22 @@ cc_library(
         "//bazel:unicode",
         "@myna//:values_headers",
     ],
+)
+
+cc_library(
+    name = "builder_writer",
+    testonly = True,
+    hdrs = ["builder_writer.h"],
+    copts = ["-std=c++17"],
+    visibility = ["//visibility:public"],
+    deps = [":tape"],
+)
+
+cc_test(
+    name = "memory_test",
+    srcs = ["memory_test.cc"],
+    copts = ["-std=c++17"],
+    deps = [":tape"],
 )
 
 # The shared 200-document JSON corpus (tape and JSON native tests).
@@ -39,7 +56,7 @@ cc_test(
     name = "tape_test",
     srcs = ["tape_test.cc"],
     copts = ["-std=c++17"],
-    deps = [":tape"],
+    deps = [":builder_writer", ":tape"],
 )
 
 cc_test(

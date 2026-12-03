@@ -339,7 +339,7 @@ inline const char* validate(const td_tape_view& v) {
 // region 1 (the input), longer owned text is copied into region 0; DECIMAL input tokens always
 // reference region 1; owned DECIMAL text is inline or copied. NONFINITE maps to
 // MYNA_VALUE_ALLOW_NON_FINITE.
-inline myna_value_view_v4 to_myna(const td_tape_view& v, std::pmr::memory_resource* memory,
+inline myna_value_view_v4 to_myna(const td_tape_view& v, memory::resource_ref memory,
                                   uint32_t version = MYNA_VALUE_ABI_V4) {
   if (version != MYNA_VALUE_ABI && version != MYNA_VALUE_ABI_V4) throw std::invalid_argument("Myna ABI version");
   if (!memory) throw std::invalid_argument("null Myna allocator");
@@ -519,7 +519,7 @@ struct key_shape_cache {
 // value count, `next`, REF targets and directory references consistent; they refuse to run while
 // announced keys are pending, so a producer that rewrites closes objects with end_rescan().
 template<bool Structural = false> class basic_ctape_writer final {
-  std::pmr::memory_resource* memory_;
+  memory::resource_ref memory_;
   arena_vec<uint64_t> words_;
   arena_vec<uint8_t> pool_;
   arena_vec<uint64_t> directory_;
@@ -686,7 +686,7 @@ template<bool Structural = false> class basic_ctape_writer final {
   // Descriptor flag set when the tape holds a non-finite F64 (YAML).
   static constexpr uint32_t nonfinite_flag = TD_TAPE_NONFINITE;
 
-  basic_ctape_writer(std::pmr::memory_resource* memory, myna::value_limits limits) : memory_(memory), limits_(limits) {
+  basic_ctape_writer(memory::resource_ref memory, myna::value_limits limits) : memory_(memory), limits_(limits) {
     if (!memory) throw std::invalid_argument("null tape allocator");
   }
   // Select before a fresh document. Duplicate checks run in either mode.

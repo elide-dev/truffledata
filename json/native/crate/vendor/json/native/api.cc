@@ -378,7 +378,7 @@ extern "C" void td_json_stream_release(JsonStream* handle) {
 namespace {
 // An owned Myna ABI v4 tape converted from a compact one, with its own copy of the input (region 1).
 struct myna_conversion final : truffledata::json::result_owner {
-  truffledata::tape::index_memory memory{SIZE_MAX, std::pmr::get_default_resource()};
+  truffledata::tape::index_memory memory{SIZE_MAX, truffledata::memory::get_default_resource()};
   truffledata::tape::block_arena arena{&memory};
   myna_value_view_v4 view{};
   void destroy() noexcept override { delete this; }

@@ -37,7 +37,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <memory_resource>
+#include "tape/native/memory.h"
 #include <optional>
 
 namespace truffledata::json {
@@ -306,7 +306,7 @@ class stream final {
   }
 
   session& session_;
-  std::pmr::memory_resource* upstream_;
+  memory::resource_ref upstream_;
   size_t max_document_;
   size_t batch_;
   stage1_index parser_;  // Batch indexes stay live while session-owned document arrays are reused.

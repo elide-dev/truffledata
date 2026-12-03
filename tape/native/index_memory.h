@@ -1,7 +1,7 @@
 #ifndef TRUFFLEDATA_TAPE_INDEX_MEMORY_H
 #define TRUFFLEDATA_TAPE_INDEX_MEMORY_H
 #include <cstddef>
-#include <memory_resource>
+#include "tape/native/memory.h"
 #include <stdexcept>
 
 namespace truffledata::tape {
@@ -12,8 +12,8 @@ struct storage_limits {
 
 // Tracks requested allocation extents, not allocator metadata or a parser's private allocations
 // (simdjson's; rapidyaml's go through it by callbacks). Growth is charged before the old allocation is released.
-class index_memory final : public std::pmr::memory_resource {
-  std::pmr::memory_resource* upstream_;
+class index_memory final : public memory::memory_resource {
+  memory::resource_ref upstream_;
   size_t limit_;
   size_t current_ = 0, peak_ = 0, allocations_ = 0;
   void* do_allocate(size_t bytes, size_t alignment) override {
@@ -28,18 +28,18 @@ class index_memory final : public std::pmr::memory_resource {
     upstream_->deallocate(pointer, bytes, alignment);
     current_ -= bytes;
   }
-  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
+  bool do_is_equal(const memory::memory_resource& other) const noexcept override {
     return this == &other;
   }
 public:
-  explicit index_memory(size_t limit, std::pmr::memory_resource* upstream)
+  explicit index_memory(size_t limit, memory::resource_ref upstream)
       : upstream_(upstream), limit_(limit) {
     if (!upstream) throw std::invalid_argument("null index allocator");
   }
   // Stops accounting for bytes whose ownership moved elsewhere (a retained session document);
   // their new owner frees them through upstream().
   void forget(size_t bytes) { current_ -= bytes < current_ ? bytes : current_; }
-  std::pmr::memory_resource* upstream() const { return upstream_; }
+  memory::resource_ref upstream() const { return upstream_; }
   size_t current() const { return current_; }
   size_t peak() const { return peak_; }
   size_t allocations() const { return allocations_; }

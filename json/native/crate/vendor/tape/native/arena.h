@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <memory_resource>
+#include "tape/native/memory.h"
 #include <stdexcept>
 #include <new>
 #include <utility>
@@ -18,7 +18,7 @@ namespace truffledata::tape {
 //
 // Deallocating the most recent small allocation rewinds the bump pointer; other small
 // deallocations are no-ops until reset() or destruction. Not thread-safe.
-class block_arena final : public std::pmr::memory_resource {
+class block_arena final : public memory::memory_resource {
 public:
   static constexpr size_t min_block = 4096;
   static constexpr size_t max_block = 64 * 1024;
@@ -40,7 +40,7 @@ private:
   };
   static constexpr size_t header = (sizeof(block) + alignof(std::max_align_t) - 1) & ~(alignof(std::max_align_t) - 1);
 
-  std::pmr::memory_resource* upstream_;
+  memory::resource_ref upstream_;
   block* head_ = nullptr;     // First block of the chain.
   block* current_ = nullptr;  // Block being bumped; blocks after it are spare.
   char* cursor_ = nullptr;
@@ -127,13 +127,13 @@ private:
     if (static_cast<char*>(pointer) + bytes == cursor_ && static_cast<char*>(pointer) >= begin_of(current_))
       cursor_ = static_cast<char*>(pointer);
   }
-  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
+  bool do_is_equal(const memory::memory_resource& other) const noexcept override {
     return this == &other;
   }
 
 public:
   // `first_block` sizes the first upstream block (clamped to [min_block, max_block]).
-  explicit block_arena(std::pmr::memory_resource* upstream, size_t first_block = min_block)
+  explicit block_arena(memory::resource_ref upstream, size_t first_block = min_block)
       : upstream_(upstream), next_size_(clamp(first_block)) {
     if (!upstream) throw std::invalid_argument("null tape arena upstream");
   }
@@ -179,7 +179,7 @@ public:
   class storage final {
     block* blocks_ = nullptr;
     large* large_ = nullptr;
-    std::pmr::memory_resource* upstream_ = nullptr;
+    memory::resource_ref upstream_ = nullptr;
     friend class block_arena;
   public:
     storage() = default;
@@ -208,7 +208,7 @@ public:
   // Moves the blocks used since the last reset() and every live large allocation into `out`, to be
   // freed through `release_to` (the resource beneath this arena's accounting). Spare blocks stay.
   // Returns the upstream bytes moved, which the caller removes from its accounting. O(blocks).
-  size_t detach(storage& out, std::pmr::memory_resource* release_to) noexcept {
+  size_t detach(storage& out, memory::resource_ref release_to) noexcept {
     size_t bytes = 0;
     block* used = nullptr;
     if (current_) {
@@ -247,7 +247,7 @@ template<class T> class arena_vec {
   size_t size_ = 0, capacity_ = 0;
   // Out of line and cold: presized producers never take it, and keeping it out of push/extend lets
   // their single capacity compare inline into every node write.
-  [[gnu::noinline, gnu::cold]] void grow(std::pmr::memory_resource* memory, size_t minimum) {
+  [[gnu::noinline, gnu::cold]] void grow(memory::resource_ref memory, size_t minimum) {
     size_t capacity = capacity_ ? capacity_ * 2 : 16;
     if (capacity < minimum) capacity = minimum;
     if (capacity > SIZE_MAX / sizeof(T)) throw std::bad_alloc();
@@ -258,15 +258,15 @@ template<class T> class arena_vec {
     capacity_ = capacity;
   }
 public:
-  void reserve(std::pmr::memory_resource* memory, size_t capacity) {
+  void reserve(memory::resource_ref memory, size_t capacity) {
     if (capacity > capacity_) grow(memory, capacity);
   }
-  void push(std::pmr::memory_resource* memory, const T& value) {
+  void push(memory::resource_ref memory, const T& value) {
     if (size_ == capacity_) grow(memory, size_ + 1);
     data_[size_++] = value;
   }
   // Appends `count` elements without initializing them; returns the first.
-  T* extend(std::pmr::memory_resource* memory, size_t count) {
+  T* extend(memory::resource_ref memory, size_t count) {
     if (count > capacity_ - size_) grow(memory, size_ + count);
     T* first = data_ + size_;
     size_ += count;

@@ -82,7 +82,7 @@ class typed_source final {
     slot.lexical_length = bytes.size();
   }
   void scalar(uint64_t index, const scalar_field& field, scalar_slot& slot,
-              std::pmr::memory_resource* scratch) const {
+              memory::resource_ref scratch) const {
     lexical(index, slot);
     auto style = scalar_style(document_.meta[index] & meta_style_mask);
     uint32_t kind = scalar_kind_at(index);
@@ -162,7 +162,7 @@ class typed_document final {
 
  public:
   typed_document(const typed_plan& plan, std::string_view input, session_options options = {},
-                 std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+                 memory::resource_ref upstream = memory::get_default_resource())
       : session_(options, upstream),
         source_(session_.decode(reinterpret_cast<const uint8_t*>(input.data()), input.size(),
                                 session::retain_source), options.rules.schema, options.rules.honor_version),

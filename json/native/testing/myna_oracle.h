@@ -5,6 +5,7 @@
 
 #include "json/native/decoder.h"
 #include "json/native/testing/ondemand_pool.h"
+#include "tape/native/builder_writer.h"
 #include "tape/native/key_table.h"
 #include "tape/native/tape_writer.h"
 
@@ -46,7 +47,7 @@ inline constexpr int abi_v3 = -1;
 // Lean On-Demand visitor writing nodes, lexical spans and the key-hash side table into arena
 // storage. Shared by documents and sessions; one instance decodes one document.
 template<class Writer> class tape_decoder final {
-  std::pmr::memory_resource* memory_;
+  memory::resource_ref memory_;
   Writer writer_;
   tape::arena_vec<uint64_t> lexical_;
   tape::arena_vec<uint32_t> hashes_;
@@ -175,7 +176,7 @@ template<class Writer> class tape_decoder final {
 
 public:
   // `directories`: the v4 directory threshold (directory_threshold), or abi_v3.
-  tape_decoder(std::pmr::memory_resource* memory, myna::value_limits limits, int directories = directory_threshold)
+  tape_decoder(memory::resource_ref memory, myna::value_limits limits, int directories = directory_threshold)
       : memory_(memory), writer_(memory, limits), limits_(limits), directories_(directories) {}
   tape_decoder(const tape_decoder&) = delete;
   tape_decoder& operator=(const tape_decoder&) = delete;
@@ -230,7 +231,7 @@ template<class Writer> class basic_document final {
 
   struct adopted_tag {};
   basic_document(adopted_tag, simdjson::padded_string owned, simdjson::padded_string_view input,
-                 myna::value_limits limits, tape::storage_limits storage, std::pmr::memory_resource* upstream)
+                 myna::value_limits limits, tape::storage_limits storage, memory::resource_ref upstream)
       : owned_(std::move(owned)),
         input_(owned_.data() ? simdjson::padded_string_view(owned_.data(), owned_.size(), owned_.size() + simdjson::SIMDJSON_PADDING) : input),
         memory_(storage.index_bytes, upstream),
@@ -250,14 +251,14 @@ template<class Writer> class basic_document final {
 public:
   explicit basic_document(std::string_view input, myna::value_limits limits = {},
                           tape::storage_limits storage = {},
-                          std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+                          memory::resource_ref upstream = memory::get_default_resource())
       : basic_document(adopted_tag{}, simdjson::padded_string(checked(input, storage)),
                        simdjson::padded_string_view(), limits, storage, upstream) {}
   // Adopt caller memory when it carries SIMDJSON_PADDING readable bytes past `length`;
   // otherwise copy once. The caller keeps adopted memory valid for the document's life.
   basic_document(const char* data, size_t length, size_t capacity, myna::value_limits limits = {},
                  tape::storage_limits storage = {},
-                 std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+                 memory::resource_ref upstream = memory::get_default_resource())
       : basic_document(adopted_tag{},
                        capacity >= length + simdjson::SIMDJSON_PADDING
                            ? simdjson::padded_string()

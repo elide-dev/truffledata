@@ -34,14 +34,14 @@ public:
 
   // A retained document: arena storage, input buffer and the descriptor that points into them.
   class retained final : public result_owner {
-    std::pmr::memory_resource* upstream_;
+    memory::resource_ref upstream_;
     tape::block_arena::storage storage_;
     char* input_;
     size_t input_capacity_;
     size_t bytes_;
   public:
     td_tape_view tape;
-    retained(std::pmr::memory_resource* upstream, tape::block_arena::storage storage, size_t bytes,
+    retained(memory::resource_ref upstream, tape::block_arena::storage storage, size_t bytes,
              char* input, size_t input_capacity, td_tape_view tape)
         : upstream_(upstream), storage_(std::move(storage)), input_(input),
           input_capacity_(input_capacity), bytes_(bytes), tape(tape) {}
@@ -55,14 +55,14 @@ public:
       if (input_) upstream_->deallocate(input_, input_capacity_, alignof(std::max_align_t));
     }
     void destroy() noexcept override {
-      auto* upstream = upstream_;
+      auto upstream = upstream_;
       this->~retained();
       upstream->deallocate(this, sizeof(retained), alignof(retained));
     }
   };
 
 private:
-  std::pmr::memory_resource* upstream_;
+  memory::resource_ref upstream_;
   myna::value_limits values_;
   tape::storage_limits storage_;
   tape::index_memory memory_;
@@ -180,7 +180,7 @@ private:
 
 public:
   session(myna::value_limits values, tape::storage_limits storage,
-          std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+          memory::resource_ref upstream = memory::get_default_resource())
       : upstream_(upstream), values_(values), storage_(storage),
         memory_(storage.index_bytes, upstream), arena_(&memory_), scratch_(&memory_) {
     if (values.depth > 128) throw std::invalid_argument("JSON depth limit above 128");
@@ -294,7 +294,7 @@ public:
   size_t input_capacity() const { return input_capacity_; }
   const tape::index_memory& memory() const { return memory_; }
   // The allocator behind the session's input buffer and arena (streams buffer through it too).
-  std::pmr::memory_resource* upstream() const { return upstream_; }
+  memory::resource_ref upstream() const { return upstream_; }
   size_t arena_blocks() const { return arena_.blocks(); }
 };
 } // namespace truffledata::json
