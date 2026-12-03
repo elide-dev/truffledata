@@ -45,7 +45,7 @@ MACOS_DYLIBS = re.compile(r'^/usr/lib/(libSystem\.B|libc\+\+\.1)\.dylib$')
 MACOS_ORIGINS = {'libSystem', 'libc++'}
 # The macOS deployment floor every published Mach-O must declare (LC_BUILD_VERSION minos); the
 # toolchain's clang config sets it, and native_bundle.py records it as the manifest's minimumRuntime.
-MACOS_MIN = '12.0'
+MACOS_MIN = '11.0'
 # Only symbols owned by libc++'s PMR namespace/type, not private functions taking PMR arguments.
 MACOS_PMR = re.compile(r'^Z(?:N[KVRrO]*|T[VIS]N)St3__13pmr[0-9]')
 MACOS_PMR_GETTER = 'ZNSt3__13pmr20get_default_resourceEv'
