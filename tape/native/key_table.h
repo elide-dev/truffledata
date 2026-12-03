@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <memory_resource>
+#include "tape/native/memory_resource.h"
 #include <string_view>
 
 namespace truffledata::tape {
@@ -54,7 +54,7 @@ class key_table final {
   size_t count_ = 0;
   entry* table_ = nullptr;
   size_t capacity_ = 0, used_ = 0;
-  std::pmr::memory_resource* memory_;
+  memory::resource_ref memory_;
   static bool same(const entry& e, uint32_t hash, std::string_view key) {
     return e.hash == hash && e.length == key.size()
         && (key.empty() || std::memcmp(e.data, key.data(), key.size()) == 0);
@@ -78,7 +78,7 @@ class key_table final {
     capacity_ = capacity;
   }
 public:
-  explicit key_table(std::pmr::memory_resource* memory) : memory_(memory) {}
+  explicit key_table(memory::resource_ref memory) : memory_(memory) {}
   key_table(const key_table&) = delete;
   key_table& operator=(const key_table&) = delete;
   ~key_table() { if (table_) memory_->deallocate(table_, capacity_ * sizeof(entry), alignof(entry)); }

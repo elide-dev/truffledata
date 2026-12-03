@@ -2,6 +2,17 @@ load("//tools/fuzz:defs.bzl", "native_fuzzer")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("//bazel:myna.bzl", "myna_bindings", "myna_other_class_stub")
 
+# Paired allocation-contract probe: intentionally requires macOS 14+ system PMR.
+cc_binary(
+    name = "allocation_trace",
+    testonly = True,
+    srcs = ["allocation_trace.cc"],
+    copts = ["-std=c++17"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [":truffledata_json"],
+)
+
 cc_library(
     name = "decoder",
     hdrs = [
@@ -53,7 +64,10 @@ cc_library(
     testonly = True,
     hdrs = ["testing/myna_oracle.h", "testing/ondemand_pool.h"],
     copts = ["-std=c++17"],
-    deps = [":decoder"],
+    deps = [
+        ":decoder",
+        "//tape/native:builder_writer",
+    ],
 )
 
 myna_bindings(

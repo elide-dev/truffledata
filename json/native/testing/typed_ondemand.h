@@ -170,7 +170,7 @@ class ondemand_typed_document final : private tape::typed_slots<scalar_slot, rec
   }
 public:
   ondemand_typed_document(const typed_plan& plan, std::string_view input, tape::storage_limits storage = {},
-                 std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+                 memory::resource_ref upstream = memory::get_default_resource())
       : tape::typed_slots<scalar_slot, record_entry>(storage.index_bytes, upstream),
         input_(checked(input, storage)), plan_(&plan) {
     if (!input_.data()) throw std::bad_alloc();

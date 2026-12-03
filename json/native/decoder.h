@@ -33,7 +33,7 @@ class document final {
 
   struct adopted_tag {};
   document(adopted_tag, simdjson::padded_string owned, simdjson::padded_string_view input,
-           myna::value_limits limits, tape::storage_limits storage, std::pmr::memory_resource* upstream)
+           myna::value_limits limits, tape::storage_limits storage, memory::resource_ref upstream)
       : owned_(std::move(owned)),
         input_(owned_.data() ? simdjson::padded_string_view(owned_.data(), owned_.size(), owned_.size() + simdjson::SIMDJSON_PADDING) : input),
         memory_(storage.index_bytes, upstream),
@@ -63,13 +63,13 @@ class document final {
 
  public:
   explicit document(std::string_view input, myna::value_limits limits = {}, tape::storage_limits storage = {},
-                    std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+                    memory::resource_ref upstream = memory::get_default_resource())
       : document(adopted_tag{}, simdjson::padded_string(checked(input, storage)), simdjson::padded_string_view(),
                  limits, storage, upstream) {}
   // Adopt caller memory when it carries SIMDJSON_PADDING readable bytes past `length`; otherwise
   // copy once. The caller keeps adopted memory valid for the document's life.
   document(const char* data, size_t length, size_t capacity, myna::value_limits limits = {},
-           tape::storage_limits storage = {}, std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+           tape::storage_limits storage = {}, memory::resource_ref upstream = memory::get_default_resource())
       : document(adopted_tag{},
                  capacity >= length + simdjson::SIMDJSON_PADDING
                      ? simdjson::padded_string()

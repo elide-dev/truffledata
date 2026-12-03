@@ -2,6 +2,17 @@ load("//tools/fuzz:defs.bzl", "native_fuzzer")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("//bazel:myna.bzl", "myna_bindings", "myna_other_class_stub")
 
+# Paired allocation-contract probe: intentionally requires macOS 14+ system PMR.
+cc_binary(
+    name = "allocation_trace",
+    testonly = True,
+    srcs = ["allocation_trace.cc"],
+    copts = ["-std=c++17"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [":truffledata_yaml", "//tape/native:tape"],
+)
+
 # Test-only yaml-test-suite event renderer over rapidyaml's ParseEngine. Header-only and
 # configuration-neutral: link it with exactly one of @rapidyaml//:ryml or @rapidyaml//:ryml_assert.
 cc_library(
@@ -513,3 +524,10 @@ myna_other_class_stub(
 
 # The YAML cells bindings (//yaml/cells) are generated from a seam derived from this one.
 exports_files(["yaml.seam"])
+
+cc_test(
+    name = "resource_compat_test",
+    srcs = ["resource_compat_test.cc"],
+    copts = ["-std=c++17"],
+    deps = [":decoder", ":testing"],
+)

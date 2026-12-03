@@ -163,7 +163,7 @@ class string_map {
     }
   }
   // Inserts or rebinds `key` (already copied to strings + offset) to `value`.
-  void put(std::pmr::memory_resource* memory, uint32_t hash, uint32_t offset, uint32_t length, uint32_t value,
+  void put(memory::resource_ref memory, uint32_t hash, uint32_t offset, uint32_t length, uint32_t value,
            const char* strings) {
     if ((used_ + 1) * 2 > capacity_) grow(memory);
     for (size_t i = hash & (capacity_ - 1);; i = (i + 1) & (capacity_ - 1)) {
@@ -182,7 +182,7 @@ class string_map {
   }
 
  private:
-  void grow(std::pmr::memory_resource* memory) {
+  void grow(memory::resource_ref memory) {
     size_t capacity = capacity_ ? capacity_ * 2 : 16;
     auto* slots = static_cast<slot*>(memory->allocate(capacity * sizeof(slot), alignof(slot)));
     for (size_t i = 0; i < capacity; ++i) slots[i].value = UINT32_MAX;
@@ -212,7 +212,7 @@ class key_set {
   uint64_t seen_ = 0;
   std::optional<tape::key_table> table_;
 
-  [[gnu::noinline]] bool spill(std::pmr::memory_resource* memory, uint32_t hash, std::string_view key) {
+  [[gnu::noinline]] bool spill(memory::resource_ref memory, uint32_t hash, std::string_view key) {
     if (!table_) {
       table_.emplace(memory);
       for (uint32_t i = 0; i < count_; ++i) table_->insert(small_[i].hash, {small_[i].data, small_[i].length});
@@ -227,7 +227,7 @@ class key_set {
     table_.reset();
   }
   // False when an equal key is already present.
-  [[gnu::always_inline]] bool insert(std::pmr::memory_resource* memory, uint32_t hash, std::string_view key) {
+  [[gnu::always_inline]] bool insert(memory::resource_ref memory, uint32_t hash, std::string_view key) {
     if (C4_LIKELY(!table_)) {
       const uint64_t bit = uint64_t(1) << (hash & 63);
       if (seen_ & bit) {

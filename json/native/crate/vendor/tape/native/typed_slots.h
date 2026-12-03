@@ -11,10 +11,18 @@ namespace truffledata::tape {
 // A record field indexes records; a repeated field packs (first << 32) | count, indexing slots
 // for scalar elements and records for record elements. The flat root needs no record allocation.
 template<class Slot, class Record> class typed_slots {
+  static_assert(sizeof(memory::resource_allocator<Slot>) == sizeof(std::pmr::polymorphic_allocator<Slot>));
+  static_assert(alignof(memory::resource_allocator<Slot>) == alignof(std::pmr::polymorphic_allocator<Slot>));
+  static_assert(sizeof(memory::vector<Slot>) == sizeof(std::pmr::vector<Slot>));
+  static_assert(alignof(memory::vector<Slot>) == alignof(std::pmr::vector<Slot>));
+  static_assert(sizeof(memory::resource_allocator<Record>) == sizeof(std::pmr::polymorphic_allocator<Record>));
+  static_assert(alignof(memory::resource_allocator<Record>) == alignof(std::pmr::polymorphic_allocator<Record>));
+  static_assert(sizeof(memory::vector<Record>) == sizeof(std::pmr::vector<Record>));
+  static_assert(alignof(memory::vector<Record>) == alignof(std::pmr::vector<Record>));
  protected:
   index_memory memory_;
-  std::pmr::vector<Slot> slots_;
-  std::pmr::vector<Record> records_;
+  memory::vector<Slot> slots_;
+  memory::vector<Record> records_;
   Record root_{};
 
   size_t grow_slots(size_t count) {
@@ -31,7 +39,7 @@ template<class Slot, class Record> class typed_slots {
   }
 
  public:
-  typed_slots(size_t limit, std::pmr::memory_resource* upstream)
+  typed_slots(size_t limit, memory::resource_ref upstream)
       : memory_(limit, upstream), slots_(&memory_), records_(&memory_) {}
   typed_slots(const typed_slots&) = delete;
   typed_slots& operator=(const typed_slots&) = delete;

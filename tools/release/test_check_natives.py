@@ -1,9 +1,10 @@
 """The release gate's export checks for archives of static-only (musl) modules."""
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import io
 import zipfile
+from pathlib import Path
 
 from check_natives import abi_fingerprints, abi_source, ABI_CLASS, Checker, CSV_EXPORTS, YAML_EXPORTS
 
@@ -32,6 +33,121 @@ class ExportsTest(unittest.TestCase):
 
     def test_json_needs_only_its_fingerprint(self):
         self.assertEqual(self.check('json', {'td_json_fingerprint', 'anything'}), [])
+
+
+class MacosPmrTest(unittest.TestCase):
+    getter = '__ZNSt3__13pmr20get_default_resourceEv'
+    destructor = '__ZNSt3__13pmr15memory_resourceD2Ev'
+    rtti = '__ZTINSt3__13pmr15memory_resourceE'
+
+    def macho_symbol(self, weak):
+        return ('Symbol {\n Name: %s (42)\n Type: Undef (0x0)\n Flags [\n%s ]\n}\n'
+                % (self.getter, ' WeakRef (0x40)\n' if weak else ''))
+
+    def check(self, output, symbols=''):
+        checker = Checker('/nonexistent')
+        def tool(name, *args):
+            return symbols if name == 'llvm-readobj' else output
+        with patch.object(Checker, 'tool', side_effect=tool):
+            checker.macos_pmr_imports('native.a', 'native.a')
+        return checker.errors
+
+    def test_only_weak_function_getter_is_allowed(self):
+        self.assertEqual(self.check('%s w 0 0\n' % self.getter), [])
+        for kind in ('U', 'v'):
+            errors = self.check('%s %s 0 0\n' % (self.getter, kind))
+            self.assertEqual(len(errors), 1)
+            self.assertIn('system PMR import', errors[0])
+
+    def test_macho_weak_flag_is_required_when_posix_nm_reports_u(self):
+        output = 'native.a(api.o):\n%s U 0 0\n' % self.getter
+        self.assertEqual(self.check(output, self.macho_symbol(True)), [])
+        self.assertTrue(self.check(output, self.macho_symbol(False)))
+        self.assertTrue(self.check(output, self.macho_symbol(True) + self.macho_symbol(False)))
+        self.assertTrue(self.check(output, self.macho_symbol(True).replace(self.getter, self.rtti)))
+
+    def test_destructors_rtti_vtables_and_other_functions_are_rejected(self):
+        symbols = (self.destructor, self.rtti, '__ZTSNSt3__13pmr15memory_resourceE',
+                   '__ZTVNSt3__13pmr15memory_resourceE', '__ZNSt3__13pmr19new_delete_resourceEv',
+                   '__ZNKSt3__13pmr15memory_resource11do_is_equalERKS1_')
+        for symbol in symbols:
+            for kind in ('U', 'w', 'v'):
+                with self.subTest(symbol=symbol, kind=kind):
+                    self.assertEqual(len(self.check('%s %s\n' % (symbol, kind))), 1)
+
+    def test_unrelated_libcxx_and_private_adapter_symbols_are_allowed(self):
+        output = ('__ZNSt3__112length_errorD1Ev U 0 0\n'
+                  '__ZN11truffledata6memory6detail23system_default_resourceEv w 0 0\n'
+                  '__ZN11truffledata6memory12resource_refC1EPNSt3__13pmr15memory_resourceE U 0 0\n')
+        self.assertEqual(self.check(output), [])
+
+    def test_machine_and_bitcode_member_headers_and_symbol_normalization(self):
+        output = ('native.a(api.o):\n%s w 0 0\n\nnative.a[typed.bc]:\n'
+                  '_ZNSt3__13pmr20get_default_resourceEv w\napi.o:\n'
+                  'typed.bc:\nnative.dylib:\nnative.a[more.o]: %s U 0 0\n'
+                  % (self.getter, self.destructor))
+        errors = self.check(output)
+        self.assertEqual(len(errors), 1)
+        self.assertIn(self.destructor, errors[0])
+
+    def test_unrecognized_rows_are_not_silently_skipped(self):
+        for row in ('unrecognized output', self.getter + ' ? 0 0', self.getter):
+            self.assertIn('unrecognized llvm-nm undefined row', self.check(row)[0])
+
+    def test_shared_audits_pmr_and_keeps_origin_allowlist(self):
+        for kind, origin, weak in (('w', 'libc++', False), ('U', 'libc++', False),
+                                   ('U', 'libc++', True), ('w', 'private', False),
+                                   ('U', 'private', True)):
+            checker = Checker('/nonexistent')
+
+            def tool(name, *args):
+                if name == 'llvm-readobj':
+                    return self.macho_symbol(weak) if '--symbols' in args else 'FileType: DynamicLibrary\nCpuType: Arm64\n'
+                if name == 'llvm-objdump':
+                    return '@rpath/native.dylib\n' if '--dylib-id' in args else (
+                        '@rpath/native.dylib (compatibility version 0.0.0)\n'
+                        '/usr/lib/libc++.1.dylib (compatibility version 1.0.0)\n')
+                if '--format=posix' in args:
+                    return '%s %s 0 0\n' % (self.getter, kind)
+                if '-m' in args:
+                    return '(undefined) external %s (from %s)\n' % (self.getter, origin)
+                return listing({'td_json_fingerprint'})
+
+            with patch.object(Checker, 'tool', side_effect=tool):
+                checker.macos_shared('native.dylib', 'json', 'shared')
+            allowed = (kind == 'w' or weak) and origin == 'libc++'
+            self.assertEqual(len(checker.errors), 0 if allowed else 1)
+            if kind == 'U' and not weak:
+                self.assertIn('system PMR import', checker.errors[0])
+            if origin == 'private':
+                self.assertIn('not bound to libSystem or libc++', checker.errors[0])
+
+    def test_both_archive_kinds_audit_pmr_but_linux_is_unchanged(self):
+        for expected in ('machine-code', 'bitcode'):
+            for macos in (False, True):
+                checker = Checker('/nonexistent')
+                manifest = Mock(name='manifest', **{'read_text.return_value': ''})
+
+                def tool(name, *args):
+                    return '%s U\n' % self.getter if name == 'llvm-nm' else ''
+
+                with patch.object(Checker, 'tool', side_effect=tool), patch('check_natives.subprocess.run'):
+                    checker.archive(Path('native.a'), manifest, expected, 'archive', macos=macos)
+                self.assertEqual(len(checker.errors), int(macos))
+                if macos:
+                    self.assertIn('system PMR import', checker.errors[0])
+
+    def test_macho_archive_audits_all_getter_imports(self):
+        for weak in (False, True):
+            checker = Checker('/nonexistent')
+            manifest = Mock(name='manifest', **{'read_text.return_value': ''})
+            def tool(name, *args):
+                if name == 'llvm-nm':
+                    return 'native.a(api.o):\n%s U 0 0\n' % self.getter
+                return self.macho_symbol(weak) if name == 'llvm-readobj' else ''
+            with patch.object(Checker, 'tool', side_effect=tool), patch('check_natives.subprocess.run'):
+                checker.archive(Path('native.a'), manifest, 'machine-code', 'archive', macos=True)
+            self.assertEqual(bool(checker.errors), not weak)
 
 
 SIGNED, UNSIGNED = 'a' * 64, 'b' * 64
