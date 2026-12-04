@@ -132,7 +132,7 @@ class MacosPmrTest(unittest.TestCase):
 
                 def tool(name, *args):
                     if name == 'llvm-objdump':
-                        return '    minos %s\n' % MACOS_MIN
+                        return '    cmd LC_BUILD_VERSION\n    minos %s\n' % MACOS_MIN
                     return '%s U\n' % self.getter if name == 'llvm-nm' else ''
 
                 with patch.object(Checker, 'tool', side_effect=tool), patch('check_natives.subprocess.run'):
@@ -149,7 +149,7 @@ class MacosPmrTest(unittest.TestCase):
                 if name == 'llvm-nm':
                     return 'native.a(api.o):\n%s U 0 0\n' % self.getter
                 if name == 'llvm-objdump':
-                    return '    minos %s\n' % MACOS_MIN
+                    return '    cmd LC_BUILD_VERSION\n    minos %s\n' % MACOS_MIN
                 return self.macho_symbol(weak) if name == 'llvm-readobj' else ''
             with patch.object(Checker, 'tool', side_effect=tool), patch('check_natives.subprocess.run'):
                 checker.archive(Path('native.a'), manifest, 'machine-code', 'archive', macos=True)
@@ -169,10 +169,10 @@ class MacosMinosTest(unittest.TestCase):
     def test_every_member_must_be_at_or_below_the_floor(self):
         major = int(MACOS_MIN.split('.')[0])
         at, below, above = MACOS_MIN, '%d.0' % (major - 1), '%d.3' % major
-        self.assertEqual(self.check('    minos %s\n' % at), [])
+        self.assertEqual(self.check('    cmd LC_BUILD_VERSION\n    minos %s\n    ntools 1\n    tool lld\n    version 23.1.6\n' % at), [])
         # Legacy LC_VERSION_MIN_MACOSX rows read "version"; one newer member among several still fails.
-        self.assertEqual(self.check('  version %s\n    minos %s\n' % (below, at)), [])
-        errors = self.check('native.a(a.o):\n    minos %s\nnative.a(b.o):\n    minos %s\n' % (at, above))
+        self.assertEqual(self.check('    cmd LC_VERSION_MIN_MACOSX\n  version %s\n    cmd LC_BUILD_VERSION\n    minos %s\n' % (below, at)), [])
+        errors = self.check('native.a(a.o):\nMach header\n    cmd LC_BUILD_VERSION\n    minos %s\nnative.a(b.o):\nMach header\n    cmd LC_BUILD_VERSION\n    minos %s\n' % (at, above))
         self.assertEqual(len(errors), 1)
         self.assertIn(above, errors[0])
 

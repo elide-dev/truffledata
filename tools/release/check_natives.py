@@ -176,12 +176,21 @@ class Checker:
     def macos_minos(self, path, where):
         """Every Mach-O (each archive member) must declare a deployment target no newer than MACOS_MIN."""
         out = self.tool('llvm-objdump', '--macho', '--private-headers', path)
-        found = re.findall(r'^\s*(?:minos|version) (\d+(?:\.\d+)*)\s*$', out, re.M)
-        if not found:
-            self.fail(where, 'no LC_BUILD_VERSION/LC_VERSION_MIN_MACOSX deployment target')
-            return
+        members = re.split(r'^Mach header$', out, flags=re.M)
+        found = []
+        for member in (members[1:] if len(members) > 1 else members):
+            versions = []
+            for command in re.split(r'^[ \t]*cmd ', member, flags=re.M)[1:]:
+                name, _, fields = command.partition('\n')
+                field = {'LC_BUILD_VERSION': 'minos', 'LC_VERSION_MIN_MACOSX': 'version'}.get(name.strip())
+                if field:
+                    versions.extend(re.findall(r'^[ \t]*' + field + r' (\d+(?:\.\d+)*)[ \t]*$', fields, re.M))
+            if not versions:
+                self.fail(where, 'no LC_BUILD_VERSION/LC_VERSION_MIN_MACOSX deployment target')
+                return
+            found.extend(versions)
         floor = tuple(int(part) for part in MACOS_MIN.split('.'))
-        newer = sorted({v for v in found if tuple(int(part) for part in v.split('.')) > floor})
+        newer = sorted({v for v in found if tuple(int(part) for part in v.split('.')) > floor + (0,)})
         if newer:
             self.fail(where, 'deployment target %s above the macOS floor %s' % (', '.join(newer), MACOS_MIN))
 
