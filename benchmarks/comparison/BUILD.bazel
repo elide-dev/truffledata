@@ -81,6 +81,7 @@ STOCK_PROTOBUF_INIT = "--initialize-at-build-time=" + ",".join([
     "com.google.protobuf.Timestamp$$1",
     # AbstractParser retains the immutable empty registry when Timestamp is initialized.
     "com.google.protobuf.ExtensionRegistry",
+    "com.google.protobuf.ExtensionRegistryLite$$LazyExtensionMode",
 ])
 
 native_image(
