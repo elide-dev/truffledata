@@ -145,7 +145,6 @@ native_image(
         "--gc=serial",
         # Library static state is immutable schema/sentinel/DSL metadata. Workloads and sinks stay runtime-owned.
         "--initialize-at-build-time=dev.elide.truffledata",
-        "--initialize-at-run-time=dev.elide.truffledata.bench.SimulationBenchmark",
         "--initialize-at-build-time=dev.elide.truffledata.bench.BenchmarkLanguageProvider",
         "--parallelism=8",
         "-march=compatibility",
