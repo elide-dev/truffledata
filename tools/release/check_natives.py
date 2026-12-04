@@ -43,6 +43,13 @@ LINUX_WEAK = {'__gmon_start__', '_ITM_registerTMCloneTable', '_ITM_deregisterTMC
 # libSystem and the OS's libc++ (the macOS toolchain links C++ against the SDK's libc++, which every macOS ships).
 MACOS_DYLIBS = re.compile(r'^/usr/lib/(libSystem\.B|libc\+\+\.1)\.dylib$')
 MACOS_ORIGINS = {'libSystem', 'libc++'}
+# The macOS deployment floor every published Mach-O must declare (LC_BUILD_VERSION minos); the
+# toolchain's clang config sets it, and native_bundle.py records it as the manifest's minimumRuntime.
+MACOS_MIN = '11.0'
+# Only symbols owned by libc++'s PMR namespace/type, not private functions taking PMR arguments.
+MACOS_PMR = re.compile(r'^Z(?:N[KVRrO]*|T[VIS]N)St3__13pmr[0-9]')
+MACOS_PMR_GETTER = 'ZNSt3__13pmr20get_default_resourceEv'
+NM_HEADER = re.compile(r'^(?:.+\([^()]+\)|.+\[[^\[\]]+\]|.+\.(?:o|bc|a|dylib)):$')
 MACHINES = {'linux-x86_64': 'EM_X86_64', 'linux-aarch64': 'EM_AARCH64'}
 FINGERPRINT = {'protobuf-buffa': 'td_buffa_fingerprint', 'json': 'td_json_fingerprint', 'yaml': 'td_yaml_fingerprint', 'csv-native': 'td_csv_fingerprint', 'rkyv': 'td_rkyv_fingerprint'}
 # The generated bindings (published once, from the linux-x86_64 build) and the generated <Class>Abi holding the ABI
@@ -166,8 +173,62 @@ class Checker:
             return ('empty', 'no functions')
         return ('broken', 'functions without machine code')
 
-    def archive(self, path, manifest, expected, where):
+    def macos_minos(self, path, where):
+        """Every Mach-O (each archive member) must declare a deployment target no newer than MACOS_MIN."""
+        out = self.tool('llvm-objdump', '--macho', '--private-headers', path)
+        found = re.findall(r'^\s*(?:minos|version) (\d+(?:\.\d+)*)\s*$', out, re.M)
+        if not found:
+            self.fail(where, 'no LC_BUILD_VERSION/LC_VERSION_MIN_MACOSX deployment target')
+            return
+        floor = tuple(int(part) for part in MACOS_MIN.split('.'))
+        newer = sorted({v for v in found if tuple(int(part) for part in v.split('.')) > floor})
+        if newer:
+            self.fail(where, 'deployment target %s above the macOS floor %s' % (', '.join(newer), MACOS_MIN))
+
+    def macos_pmr_imports(self, path, where):
+        """Only the weak default-resource getter may import macOS 14's system PMR implementation."""
+        out = self.tool('llvm-nm', '--format=posix', '--undefined-only', path)
+        macho_getter_weak = None
+        for line in out.splitlines():
+            line = line.strip()
+            if not line or NM_HEADER.fullmatch(line):
+                continue
+            # LLVM may prefix a POSIX row with its archive/member name instead of a separate header.
+            header, separator, row = line.partition(': ')
+            if separator and NM_HEADER.fullmatch(header + ':'):
+                line = row
+            fields = line.split()
+            if len(fields) < 2 or len(fields) > 4 or fields[1] not in ('U', 'w', 'v'):
+                self.fail(where, 'unrecognized llvm-nm undefined row: %s' % line)
+                continue
+            symbol, kind = fields[:2]
+            normalized = symbol.lstrip('_')
+            if not MACOS_PMR.match(normalized):
+                continue
+            allowed = normalized == MACOS_PMR_GETTER and kind == 'w'
+            if normalized == MACOS_PMR_GETTER and kind == 'U':
+                # LLVM's POSIX nm prints U even for Mach-O N_WEAK_REF imports. Inspect every
+                # matching undefined symbol, so a weak archive member cannot hide a strong one.
+                if macho_getter_weak is None:
+                    symbols = self.tool('llvm-readobj', '--symbols', path)
+                    imports = []
+                    for block in re.findall(r'\bSymbol \{([^{}]*)\}', symbols):
+                        name = re.search(r'\bName: (\S+)', block)
+                        if (name and name.group(1).lstrip('_') == MACOS_PMR_GETTER
+                                and re.search(r'\bType: Undef\b', block)):
+                            imports.append(bool(re.search(r'\bWeakRef \(', block)))
+                    macho_getter_weak = bool(imports) and all(imports)
+                allowed = macho_getter_weak
+            if not allowed:
+                self.fail(where, 'system PMR import %s (%s); only the weak default-resource getter is allowed'
+                          % (symbol, kind))
+
+    def archive(self, path, manifest, expected, where, *, macos=False):
         """Check every member of the archive against its manifest; `expected` is the required kind of non-exempt members."""
+        if macos:
+            self.macos_pmr_imports(path, where)
+            if expected != 'bitcode':
+                self.macos_minos(path, where)
         listed = [line.split('\t') for line in manifest.read_text().splitlines() if line]
         members = [line for line in self.tool('llvm-ar', 't', path).splitlines() if line]
         if [name for name, _ in listed] != members:
@@ -248,6 +309,8 @@ class Checker:
                 bad.append(line.strip())
         if bad:
             self.fail(where, '%d undefined symbols not bound to libSystem or libc++: %s' % (len(bad), '; '.join(bad[:20])))
+        self.macos_pmr_imports(path, where)
+        self.macos_minos(path, where)
         self.exports(path, module, where, ['--extern-only'])
         self.summary.append('%s: install name %s, links %s; %s' % (where, install, ' '.join(loads), 'undefined symbols all from libSystem/libc++' if not bad else 'FAILED'))
 
@@ -314,7 +377,7 @@ def main():
             static, where = attachment('-%s.a' % classifier)
             listing = manifest('-%s.members.txt' % classifier)
             if static and listing:
-                checker.archive(static, listing, 'fat' if linux else 'machine-code', where)
+                checker.archive(static, listing, 'fat' if linux else 'machine-code', where, macos=not linux)
                 # Musl modules have no shared library on those platforms, so their archives carry the export check.
                 if module in MUSL_MODULES:
                     checker.exports(static, module, where, ['--extern-only'])
@@ -322,7 +385,7 @@ def main():
                 twin, where = attachment('-%s-bitcode.a' % classifier)
                 listing = manifest('-%s-bitcode.members.txt' % classifier)
                 if twin and listing:
-                    checker.archive(twin, listing, 'bitcode', where)
+                    checker.archive(twin, listing, 'bitcode', where, macos=not linux)
                     if module in MUSL_MODULES:
                         checker.exports(twin, module, where, ['--extern-only'])
             shared, where = attachment('-%s%s' % (classifier, extension)) if extension else (None, '')

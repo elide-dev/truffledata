@@ -7,7 +7,7 @@ load("//bazel:jit.bzl", "TRUFFLE_JIT_CHECKS")
 load("//bazel:maven.bzl", "classifier_attachments", "maven_publication", "native_attachments", "release_version")
 load("//bazel:maven_bom.bzl", "maven_bom")
 load("//bazel:release_archive.bzl", "release_archive")
-load(":native_consumer.bzl", "native_consumers")
+load(":native_consumer.bzl", "macos_pmr_check", "native_consumers")
 
 release_version(
     name = "version",
@@ -327,6 +327,19 @@ release_archive(
     "bitcode",
     "bitcode_manifest",
 ]]
+
+macos_pmr_check(
+    name = "macos_pmr_check",
+    artifacts = [
+        ":json_archive",
+        ":json_archive_bitcode",
+        ":yaml_archive",
+        ":yaml_archive_bitcode",
+        "//json/native:json_shared.so",
+        "//yaml/native:yaml_shared.so",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+)
 
 # Native modules: (static archive, shared library, platform-neutral attachments); classifiers per target platform are
 # CLASSIFIERS in //bazel:maven.bzl.
@@ -1385,7 +1398,26 @@ cc_import(
 cc_test(
     name = "yaml_archive_test",
     srcs = ["yaml_archive_test.c"],
+    args = select({
+        "//bazel/platforms:musl_amd64": [],
+        "//bazel/platforms:musl_arm64": [],
+        "//conditions:default": ["$(rootpath //yaml/native:yaml_shared.so)"],
+    }),
+    data = select({
+        "//bazel/platforms:musl_amd64": [],
+        "//bazel/platforms:musl_arm64": [],
+        "//conditions:default": ["//yaml/native:yaml_shared.so"],
+    }),
     features = ["-thin_lto"],
+    linkopts = select({
+        "@platforms//os:macos": [],
+        "//conditions:default": ["-ldl"],
+    }),
+    local_defines = select({
+        "//bazel/platforms:musl_amd64": ["STATIC_ONLY"],
+        "//bazel/platforms:musl_arm64": ["STATIC_ONLY"],
+        "//conditions:default": [],
+    }),
     deps = [":yaml_isolated"],
 )
 

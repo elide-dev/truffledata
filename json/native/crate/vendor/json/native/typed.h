@@ -540,7 +540,7 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
   }
 public:
   typed_document(const typed_plan& plan, std::string_view input, tape::storage_limits storage = {},
-                 std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+                 memory::resource_ref upstream = memory::get_default_resource())
       : tape::typed_slots<scalar_slot, record_entry>(storage.index_bytes, upstream),
         input_(checked(input, storage)), plan_(&plan) {
     if (!input_.data()) throw std::bad_alloc();
@@ -571,8 +571,8 @@ public:
       // before On-Demand encounters a malformed descendant. Preserve the established C ABI
       // diagnostic on failures without adding a second pass to successful decodes. Release
       // partial arenas first so the replay observes the original per-document index budget.
-      { std::pmr::vector<scalar_slot> empty(&memory_); slots_.swap(empty); }
-      { std::pmr::vector<record_entry> empty(&memory_); records_.swap(empty); }
+      { memory::vector<scalar_slot> empty(&memory_); slots_.swap(empty); }
+      { memory::vector<record_entry> empty(&memory_); records_.swap(empty); }
       pool_.reset(); pool_size_ = 0; root_ = {};
       slots_.resize(root.size());
       if (!plan.flat()) records_.resize(1);

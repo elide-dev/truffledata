@@ -123,7 +123,7 @@ inline uint32_t scratch_hash(const char* p, size_t n, bool readable) {
 // keys are input spans, escaped ones live in the parser's string buffer). Its hash is
 // scratch_hash, not the directory FNV-1a (see directory_hash).
 class null_writer final {
-  std::pmr::memory_resource* memory_;
+  memory::resource_ref memory_;
   tape::arena_vec<uint64_t> pending_;
   tape::arena_vec<std::string_view> keys_;
   const char* input_ = nullptr;
@@ -176,7 +176,7 @@ class null_writer final {
   }
 
  public:
-  null_writer(std::pmr::memory_resource* memory, myna::value_limits limits) : memory_(memory), limits_(limits) {}
+  null_writer(memory::resource_ref memory, myna::value_limits limits) : memory_(memory), limits_(limits) {}
   null_writer(const null_writer&) = delete;
   null_writer& operator=(const null_writer&) = delete;
 
@@ -327,7 +327,7 @@ template<class Writer> class tape_decoder final {
   }
 
  public:
-  tape_decoder(std::pmr::memory_resource* memory, myna::value_limits limits)
+  tape_decoder(memory::resource_ref memory, myna::value_limits limits)
       : writer_(memory, limits), limits_(limits) {}
   tape_decoder(const tape_decoder&) = delete;
   tape_decoder& operator=(const tape_decoder&) = delete;
@@ -374,7 +374,7 @@ class document final {
 
   struct adopted_tag {};
   document(adopted_tag, simdjson::padded_string owned, simdjson::padded_string_view input,
-           myna::value_limits limits, tape::storage_limits storage, std::pmr::memory_resource* upstream)
+           myna::value_limits limits, tape::storage_limits storage, memory::resource_ref upstream)
       : owned_(std::move(owned)),
         input_(owned_.data() ? simdjson::padded_string_view(owned_.data(), owned_.size(), owned_.size() + simdjson::SIMDJSON_PADDING) : input),
         memory_(storage.index_bytes, upstream),
@@ -398,13 +398,13 @@ class document final {
 
  public:
   explicit document(std::string_view input, myna::value_limits limits = {}, tape::storage_limits storage = {},
-                    std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+                    memory::resource_ref upstream = memory::get_default_resource())
       : document(adopted_tag{}, simdjson::padded_string(checked(input, storage)), simdjson::padded_string_view(),
                  limits, storage, upstream) {}
   // Adopt caller memory when it carries SIMDJSON_PADDING readable bytes past `length`; otherwise
   // copy once. The caller keeps adopted memory valid for the document's life.
   document(const char* data, size_t length, size_t capacity, myna::value_limits limits = {},
-           tape::storage_limits storage = {}, std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+           tape::storage_limits storage = {}, memory::resource_ref upstream = memory::get_default_resource())
       : document(adopted_tag{},
                  capacity >= length + simdjson::SIMDJSON_PADDING
                      ? simdjson::padded_string()

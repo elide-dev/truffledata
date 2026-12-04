@@ -103,7 +103,7 @@ template<class Writer> class ondemand_decoder final {
   }
 
  public:
-  ondemand_decoder(std::pmr::memory_resource* memory, myna::value_limits limits)
+  ondemand_decoder(memory::resource_ref memory, myna::value_limits limits)
       : writer_(memory, limits), limits_(limits) {}
   void shapes(tape::key_shape_cache* cache) { writer_.shapes(cache); }
   ondemand_decoder(const ondemand_decoder&) = delete;

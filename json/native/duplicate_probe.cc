@@ -12,7 +12,7 @@ class no_duplicates {
   tape::structural_writer writer_;
  public:
   static constexpr bool retains_values = true;
-  no_duplicates(std::pmr::memory_resource* memory, myna::value_limits limits) : writer_(memory, limits) {}
+  no_duplicates(memory::resource_ref memory, myna::value_limits limits) : writer_(memory, limits) {}
   void clear() { writer_.clear(); }
   void shapes(tape::key_shape_cache*) { writer_.shapes(nullptr); }
   void input(std::string_view in) { writer_.input(in); }

@@ -118,7 +118,7 @@ inline uint32_t scratch_hash(const char* p, size_t n, bool readable) {
 // A matched template holds only its count: scratch slots are materialized only after a miss. Its hash is
 // scratch_hash, not the directory FNV-1a (see directory_hash).
 template<bool Structural = false> class basic_null_writer final {
-  std::pmr::memory_resource* memory_;
+  memory::resource_ref memory_;
   tape::arena_vec<uint64_t> pending_;
   tape::arena_vec<std::string_view> keys_;
   tape::arena_vec<uint8_t> pool_;
@@ -205,7 +205,7 @@ template<bool Structural = false> class basic_null_writer final {
 
  public:
   static constexpr bool retains_values = false;
-  basic_null_writer(std::pmr::memory_resource* memory, myna::value_limits limits) : memory_(memory), limits_(limits) {}
+  basic_null_writer(memory::resource_ref memory, myna::value_limits limits) : memory_(memory), limits_(limits) {}
   void shapes(tape::key_shape_cache* cache) { shapes_ = cache; if (cache) cache->start(); }
   basic_null_writer(const basic_null_writer&) = delete;
   basic_null_writer& operator=(const basic_null_writer&) = delete;
