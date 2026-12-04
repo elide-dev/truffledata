@@ -158,4 +158,6 @@ build:fuzz --define=td_fuzz=1
 build:fuzz --copt=-fsanitize=fuzzer-no-link
 # Rust uses the same Clang ASan runtime as its C++ dependencies (no duplicate runtime).
 build:asan-rust --config=asan
+# The pinned beta compiler gates these two sanitizer instrumentation flags behind -Z.
+build:asan-rust --@rules_rust//rust/settings:extra_rustc_env=RUSTC_BOOTSTRAP=1
 build:asan-rust --@rules_rust//rust/settings:extra_rustc_flags=-Zsanitizer=address,-Zexternal-clangrt
