@@ -3,6 +3,7 @@ package dev.elide.truffledata.bench;
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.Type;
 import com.oracle.truffle.api.CallTarget;
+import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.nodes.RootNode;
@@ -434,7 +435,8 @@ public final class SimulationBenchmark {
 
     public Object execute(VirtualFrame frame) {
       long sum = 0;
-      try (var session = YamlSession.open()) {
+      var session = YamlSession.open();
+      try {
         for (byte[] input : (byte[][]) frame.getArguments()[0]) {
           if (mode == 0) {
             var sink = new JavaSink(keys);
@@ -446,17 +448,37 @@ public final class SimulationBenchmark {
             session.parse(input, sink);
             retained = Objects.requireNonNull(sink.result());
             sum += JsonFixture.truffleRead(retained);
-          } else
-            try (var message = session.decode(input)) {
+          } else {
+            var message = session.decode(input);
+            try {
               if (mode == 3) {
                 var snapshot = message.snapshot();
                 retained = snapshot;
                 sum += reader.read(snapshot.root());
               } else sum += reader.read(message.root());
+            } catch (Throwable failure) {
+              closeAfterFailure(message, failure);
+              throw failure;
             }
+            message.close();
+          }
         }
+      } catch (Throwable failure) {
+        closeAfterFailure(session, failure);
+        throw failure;
       }
+      session.close();
       return sum;
+    }
+
+    // Keep suppressed-exception bookkeeping off the compiled ingest path.
+    @TruffleBoundary
+    private static void closeAfterFailure(AutoCloseable resource, Throwable failure) {
+      try {
+        resource.close();
+      } catch (Throwable closeFailure) {
+        failure.addSuppressed(closeFailure);
+      }
     }
   }
 
