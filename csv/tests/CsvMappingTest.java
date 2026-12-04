@@ -6,6 +6,7 @@ import com.oracle.truffle.api.interop.InteropLibrary;
 import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.csv.kernel.CsvIndexer;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -269,6 +270,78 @@ final class CsvMappingTest {
     try (CsvBatch typed = CsvPlan.compile(schema, CsvFormat.RFC4180).parse(path)) {
       assertEquals(4L, typed.row(1).getLong(1));
     }
+  }
+
+  // ---- Error cleanup: Path overloads must unmap on Error, not just on RuntimeException ----
+
+  /** A custom Error to prove the catch arm handles Error (the real trigger is OOM, not injectable). */
+  private static final class TestError extends Error {
+    TestError() {
+      super("test error", null, false, false);
+    }
+  }
+
+  /** A provider that throws {@link TestError} from {@code create}: the deterministic Error seam. */
+  private static final CsvIndexing.Provider ERROR_PROVIDER =
+      new CsvIndexing.Provider() {
+        @Override
+        public String name() {
+          return "error-provider";
+        }
+
+        @Override
+        public CsvIndexer create(byte delimiter, byte quote, boolean quoting) {
+          throw new TestError();
+        }
+
+        @Override
+        public int capacity() {
+          return 64;
+        }
+      };
+
+  /** Lines in /proc/self/maps referencing file (Linux only); -1 when not available. */
+  private static long mappedLines(Path file) {
+    try {
+      String abs = file.toAbsolutePath().toString();
+      try (var lines = java.nio.file.Files.lines(Path.of("/proc/self/maps"))) {
+        return lines.filter(line -> line.contains(abs)).count();
+      }
+    } catch (IOException e) {
+      return -1;
+    }
+  }
+
+  /** Asserts no file-backed mapping for file is open (no-op off Linux where /proc is unavailable). */
+  private static void assertNotMapped(Path file, String message) {
+    long lines = mappedLines(file);
+    if (lines >= 0) assertEquals(0, lines, message);
+  }
+
+  @Test
+  void pathParseClosesPrivateMappingOnError() throws IOException {
+    Path path = file("leak-error.csv", utf8("name\nann\n"));
+    assertNotMapped(path, "before: file should not be mapped");
+    CsvIndexing.Provider saved = CsvIndexing.provider();
+    int savedMin = CsvIndexing.minIndexBytes;
+    CsvIndexing.install(ERROR_PROVIDER);
+    CsvIndexing.minIndexBytes = 0;
+    try {
+      assertThrows(TestError.class, () -> Csv.parse(path, CsvFormat.RFC4180));
+      assertNotMapped(path, "Error leaked a file-backed mapping from parse(Path)");
+    } finally {
+      CsvIndexing.install(saved);
+      CsvIndexing.minIndexBytes = savedMin;
+    }
+  }
+
+  @Test
+  void pathParseClosesPrivateMappingOnRuntimeException() throws IOException {
+    // Regression: the existing RuntimeException arm must continue to unmap.
+    Path path = file("leak-iae.csv", new byte[] {'a', '\n', (byte) 0xFF, '\n'});
+    assertNotMapped(path, "before: file should not be mapped");
+    assertThrows(IllegalArgumentException.class, () -> Csv.parse(path, CsvFormat.RFC4180));
+    assertNotMapped(path, "IllegalArgumentException leaked a mapping from parse(Path)");
   }
 
   @Test
