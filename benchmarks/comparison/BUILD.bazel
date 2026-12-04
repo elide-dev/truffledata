@@ -69,6 +69,18 @@ java_test(
     runtime_deps = [":comparison"],
 )
 
+# The compiled stock roots call ByteString.size and Timestamp.getDefaultInstance.
+# ByteString retains its array copier and comparator, and Timestamp retains its parser.
+STOCK_PROTOBUF_INIT = "--initialize-at-build-time=" + ",".join([
+    "com.google.protobuf.ByteString$$BoundedByteString",
+    "com.google.protobuf.ByteString$$LiteralByteString",
+    "com.google.protobuf.ByteString$$ArraysByteArrayCopier",
+    "com.google.protobuf.ByteString$$2",
+    "com.google.protobuf.RopeByteString",
+    "com.google.protobuf.Timestamp",
+    "com.google.protobuf.Timestamp$$1",
+])
+
 native_image(
     name = "svm",
     testonly = True,
@@ -84,7 +96,7 @@ native_image(
         "--parallelism=4",
         "-march=compatibility",
         "--initialize-at-build-time=dev.elide.truffledata",
-        "--initialize-at-build-time=com.google.protobuf.ByteString$$BoundedByteString,com.google.protobuf.ByteString$$LiteralByteString,com.google.protobuf.RopeByteString,com.google.protobuf.Timestamp",
+        STOCK_PROTOBUF_INIT,
         "--features=dev.elide.truffledata.buffa.BuffaFeature",
         "-H:+UnlockExperimentalVMOptions",
     ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
@@ -123,7 +135,7 @@ native_image(
         "--parallelism=4",
         "-march=compatibility",
         "--initialize-at-build-time=dev.elide.truffledata",
-        "--initialize-at-build-time=com.google.protobuf.ByteString$$BoundedByteString,com.google.protobuf.ByteString$$LiteralByteString,com.google.protobuf.RopeByteString,com.google.protobuf.Timestamp",
+        STOCK_PROTOBUF_INIT,
         "--features=dev.elide.truffledata.buffa.BuffaFeature",
         "-H:+UnlockExperimentalVMOptions",
         "-H:-DeleteLocalSymbols",
@@ -156,7 +168,7 @@ native_image(
         "--parallelism=4",
         "-march=compatibility",
         "--initialize-at-build-time=dev.elide.truffledata",
-        "--initialize-at-build-time=com.google.protobuf.ByteString$$BoundedByteString,com.google.protobuf.ByteString$$LiteralByteString,com.google.protobuf.RopeByteString,com.google.protobuf.Timestamp",
+        STOCK_PROTOBUF_INIT,
         "--features=dev.elide.truffledata.buffa.BuffaFeature",
         "-H:+UnlockExperimentalVMOptions",
     ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
@@ -630,7 +642,7 @@ java_test(
             "--parallelism=4",
             "-march=compatibility",
             "--initialize-at-build-time=dev.elide.truffledata",
-            "--initialize-at-build-time=com.google.protobuf.ByteString$$BoundedByteString,com.google.protobuf.ByteString$$LiteralByteString,com.google.protobuf.RopeByteString,com.google.protobuf.Timestamp",
+            STOCK_PROTOBUF_INIT,
             "--features=dev.elide.truffledata.buffa.BuffaFeature,dev.elide.truffledata.comparison.StockInteropFeature",
             "-H:+UnlockExperimentalVMOptions",
         ] + TRUFFLE_JIT_CHECKS + ([
