@@ -11,12 +11,12 @@ load(":native_consumer.bzl", "native_consumers")
 
 release_version(
     name = "version",
-    build_setting_default = "0.21.0-SNAPSHOT",
+    build_setting_default = "0.22.0-SNAPSHOT",
     visibility = ["//visibility:public"],
 )
 
 COMMON = [
-    "org.graalvm.truffle:truffle-api:25.5.5-elide.33",
+    "org.graalvm.truffle:truffle-api:25.6.0-elide.6",
     "org.jspecify:jspecify:1.0.1",
 ]
 
@@ -442,8 +442,8 @@ test_suite(
     ] if module == "rkyv" else []) + ([
         "org.capnproto:runtime:0.1.16",
     ] if module == "capnp" else []) + ([
-        "com.google.protobuf:protobuf-java:4.36.1",
-        "com.google.protobuf:protobuf-java-util:4.36.1",
+        "com.google.protobuf:protobuf-java:4.36.2",
+        "com.google.protobuf:protobuf-java-util:4.36.2",
         "dev.elide:truffledata-protobuf-runtime:{version}",
     ] if module == "protobuf" else []) + ([
         "com.google.code.gson:gson:2.8.9",
@@ -499,8 +499,8 @@ test_suite(
         "csv-native",
         "csv-jvm",
     ] else []) + ([
-        "org.graalvm.sdk:nativeimage:25.5.5-elide.33",
-        "org.graalvm.sdk:word:25.5.5-elide.33",
+        "org.graalvm.sdk:nativeimage:25.6.0-elide.6",
+        "org.graalvm.sdk:word:25.6.0-elide.6",
     ] if module in [
         "cells",
         "rkyv",
@@ -517,13 +517,13 @@ test_suite(
         "csv-native",
     ] or module in CELLS_ROUTES else []) + ([
         "dev.elide:truffledata-jdbc:{version}",
-        "org.xerial:sqlite-jdbc:3.53.4.0",
+        "org.xerial:sqlite-jdbc:3.54.1.0",
     ] if module == "jdbc-sqlite" else []) + ([
         "dev.elide:truffledata-jdbc:{version}",
         "com.mysql:mysql-connector-j:26.10.0",
     ] if module == "jdbc-mysql" else []) + ([
         "dev.elide:truffledata-jdbc:{version}",
-        "org.postgresql:postgresql:42.7.14",
+        "org.postgresql:postgresql:42.7.15",
     ] if module == "jdbc-postgresql" else []),
     extra_licenses = ["@kdl4j//:license"] if module == "kdl" else [],
     library = LIBRARIES.get(
@@ -538,12 +538,12 @@ maven_bom(
     managed = COMMON + ["dev.elide:truffledata-" + module + ":{version}" for module in MODULES] + [
         "com.mysql:mysql-connector-j:26.10.0",
         "org.capnproto:runtime:0.1.16",
-        "org.postgresql:postgresql:42.7.14",
-        "org.xerial:sqlite-jdbc:3.53.4.0",
-        "com.google.protobuf:protobuf-java:4.36.1",
-        "com.google.protobuf:protobuf-java-util:4.36.1",
+        "org.postgresql:postgresql:42.7.15",
+        "org.xerial:sqlite-jdbc:3.54.1.0",
+        "com.google.protobuf:protobuf-java:4.36.2",
+        "com.google.protobuf:protobuf-java-util:4.36.2",
         "org.snakeyaml:snakeyaml-engine:3.2",
-    ] + [coordinate + ":25.5.5-elide.33" for coordinate in [
+    ] + [coordinate + ":25.6.0-elide.6" for coordinate in [
         "org.graalvm.truffle:truffle-runtime",
         "org.graalvm.polyglot:polyglot",
         "org.graalvm.js:js-language",
