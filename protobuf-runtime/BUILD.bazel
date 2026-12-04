@@ -35,6 +35,7 @@ data_java_library(
         "src/main/java/dev/elide/truffledata/protobuf/SlabVerifier.java",
         "src/main/java/dev/elide/truffledata/protobuf/package-info.java",
     ],
+    resources = ["src/main/resources/META-INF/native-image/dev.elide.truffledata/truffledata-protobuf-runtime/native-image.properties"],
     deps = [
         "//core",
         "@maven//:com_google_code_gson_gson",

@@ -75,7 +75,7 @@ def main():
     element(element(pom, 'properties'), 'maven.compiler.release', '25')
     repositories = element(pom, 'repositories')
     for name, url in [('staged', (work / 'repository').as_uri()),
-                      ('elide-graalvm', 'https://maven.elide.dev/gvm-elide/25.5.5-elide.33')]:
+                      ('elide-graalvm', 'https://maven.elide.dev/gvm-elide/25.6.0-elide.6')]:
         repository = element(repositories, 'repository')
         element(repository, 'id', name)
         element(repository, 'url', url)
@@ -112,7 +112,7 @@ def main():
     subprocess.run(command + ['org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath',
                              '-Dmdep.outputFile=override-classpath.txt'], env=environment, check=True)
     jars = {Path(p).name for p in (work / 'consumer/override-classpath.txt').read_text().strip().split(os.pathsep)}
-    if 'postgresql-42.7.13.jar' not in jars or 'postgresql-42.7.14.jar' in jars:
+    if 'postgresql-42.7.13.jar' not in jars or 'postgresql-42.7.15.jar' in jars:
         raise RuntimeError('Explicit driver dependency management did not override the BOM')
     reports = root / 'build/reports'
     reports.mkdir(parents=True, exist_ok=True)

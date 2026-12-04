@@ -519,8 +519,8 @@ void documents_and_hints() {
 // class, over a block arena) and with a one-element hint over a resource that sends every request
 // upstream, so each growth of the compact writer's words, pool, directory and pending keys (and the
 // validate-only key stack) is its own upstream allocation.
-class owning_memory final : public std::pmr::memory_resource {
-  std::pmr::memory_resource* upstream_;
+class owning_memory final : public memory::memory_resource {
+  memory::resource_ref upstream_;
   struct block { void* p; size_t bytes, alignment; };
   std::vector<block> live_;
   void* do_allocate(size_t bytes, size_t alignment) override {
@@ -533,9 +533,9 @@ class owning_memory final : public std::pmr::memory_resource {
       if (b.p == p) { b = live_.back(); live_.pop_back(); break; }
     upstream_->deallocate(p, bytes, alignment);
   }
-  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override { return this == &other; }
+  bool do_is_equal(const memory::memory_resource& other) const noexcept override { return this == &other; }
  public:
-  explicit owning_memory(std::pmr::memory_resource* upstream) : upstream_(upstream) {}
+  explicit owning_memory(memory::resource_ref upstream) : upstream_(upstream) {}
   ~owning_memory() override {
     for (auto& b : live_) upstream_->deallocate(b.p, b.bytes, b.alignment);
   }
@@ -546,7 +546,7 @@ template<class Writer> void decode_with(std::pmr::memory_resource* upstream, con
   tape::block_arena blocks(&memory);
   owning_memory each(&memory);
   simdjson::padded_string padded(source);
-  json::testing::ondemand_decoder<Writer> decoder(arena ? static_cast<std::pmr::memory_resource*>(&blocks) : &each, {});
+  json::testing::ondemand_decoder<Writer> decoder(arena ? static_cast<memory::memory_resource*>(&blocks) : &each, {});
   decoder.start(std::string_view(padded.data(), padded.size()), hint);
   simdjson::ondemand::parser parser;
   auto root = parser.iterate(padded).value();

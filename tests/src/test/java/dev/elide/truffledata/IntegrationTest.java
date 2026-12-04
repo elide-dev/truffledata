@@ -215,7 +215,7 @@ class IntegrationTest {
         statement.execute("insert into people values (7, 'Anne', 1, X'00FF')");
         try (ResultSet version = statement.executeQuery("select sqlite_version()")) {
           assertTrue(version.next());
-          assertEquals("3.53.4", version.getString(1));
+          assertEquals("3.54.1", version.getString(1));
         }
       }
       context.enter();

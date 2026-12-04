@@ -23,7 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <memory_resource>
+#include "tape/native/memory_resource.h"
 #include <optional>
 
 namespace truffledata::yaml {
@@ -31,7 +31,7 @@ namespace truffledata::yaml {
 class stream final {
  public:
   stream(session& owner, size_t max_document_bytes, size_t buffer_bytes,
-         std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+         memory::resource_ref upstream = memory::get_default_resource())
       : session_(owner),
         upstream_(upstream),
         max_document_(max_document_bytes ? max_document_bytes : 1),
@@ -254,7 +254,7 @@ class stream final {
   }
 
   session& session_;
-  std::pmr::memory_resource* upstream_;
+  memory::resource_ref upstream_;
   size_t max_document_;
   size_t buffer_bytes_;
   char* data_ = nullptr;
