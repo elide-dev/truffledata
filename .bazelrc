@@ -6,7 +6,7 @@ common --enable_bzlmod
 common --repo_env=ANDROID_HOME=
 common --repo_env=ANDROID_SDK_ROOT=
 common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
-build --macos_minimum_os=12.0
+build --macos_minimum_os=11.0
 build:macos --features=-macos_minimum_os
 build:macos --host_features=-macos_minimum_os
 # Optimize linked native dependencies as well as adapter sources (not just leaf rustc flags).
