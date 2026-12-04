@@ -355,6 +355,8 @@ data_java_library(
             # fastjson2's own native-image.properties initializes its core classes at build time,
             # which puts instances of its other classes in the image heap: initialize all of it.
             "--initialize-at-build-time=com.alibaba.fastjson2",
+            # Host interop runtime-compiles this reflection type, which has no static initializer.
+            "--initialize-at-build-time=com.jsoniter.spi.GenericsHelper$$GenericArrayTypeImpl",
             "--add-exports=org.graalvm.truffle.runtime/com.oracle.truffle.runtime=ALL-UNNAMED",
             "-H:+UnlockExperimentalVMOptions",
         ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
@@ -398,6 +400,8 @@ data_java_library(
             "--initialize-at-build-time=dev.elide.truffledata",
             "--initialize-at-run-time=dev.elide.truffledata.comparison.JsonCompetitors",
             "--initialize-at-build-time=com.alibaba.fastjson2",
+            # Host interop runtime-compiles this reflection type, which has no static initializer.
+            "--initialize-at-build-time=com.jsoniter.spi.GenericsHelper$$GenericArrayTypeImpl",
             "--add-exports=org.graalvm.truffle.runtime/com.oracle.truffle.runtime=ALL-UNNAMED",
             "-H:+UnlockExperimentalVMOptions",
         ] + TRUFFLE_JIT_CHECKS + [
@@ -513,6 +517,8 @@ native_image(
         # fastjson2's own native-image.properties initializes its core classes at build time, which
         # puts instances of its other classes in the image heap: initialize the whole library then.
         "--initialize-at-build-time=com.alibaba.fastjson2",
+        # Host interop runtime-compiles this reflection type, which has no static initializer.
+        "--initialize-at-build-time=com.jsoniter.spi.GenericsHelper$$GenericArrayTypeImpl",
         "--add-exports=org.graalvm.truffle.runtime/com.oracle.truffle.runtime=ALL-UNNAMED",
         "-H:+UnlockExperimentalVMOptions",
         "-H:-DeleteLocalSymbols",
