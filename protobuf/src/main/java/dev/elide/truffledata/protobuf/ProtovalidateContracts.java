@@ -33,7 +33,7 @@ final class ProtovalidateContracts {
                 : source.getType().name().toLowerCase(java.util.Locale.ROOT);
     Object typed = get(rules, kind);
     if (!(typed instanceof Message values)) return result;
-    if (result.kind() == Field.Kind.INT64) return integer(result, values);
+    if (result.kind() == Field.Kind.INT64) return integer(result, values, kind);
     if (kind.equals("string"))
       return length(
           result, values, "len", "min_len", "max_len", Constraints.LengthUnit.CODE_POINTS);
@@ -46,23 +46,24 @@ final class ProtovalidateContracts {
     return result;
   }
 
-  private static Field integer(Field field, Message rules) {
+  private static Field integer(Field field, Message rules, String kind) {
+    boolean unsigned32 = kind.equals("uint32") || kind.equals("fixed32");
     BigInteger min = BigInteger.valueOf(Long.MIN_VALUE);
     BigInteger max = BigInteger.valueOf(Long.MAX_VALUE);
     Object gt = get(rules, "gt");
     Object gte = get(rules, "gte");
     Object lt = get(rules, "lt");
     Object lte = get(rules, "lte");
-    if (gt instanceof Number n) min = BigInteger.valueOf(n.longValue()).add(BigInteger.ONE);
-    if (gte instanceof Number n) min = min.max(BigInteger.valueOf(n.longValue()));
-    if (lt instanceof Number n) max = BigInteger.valueOf(n.longValue()).subtract(BigInteger.ONE);
-    if (lte instanceof Number n) max = max.min(BigInteger.valueOf(n.longValue()));
+    if (gt instanceof Number n) min = ruleValue(n, unsigned32).add(BigInteger.ONE);
+    if (gte instanceof Number n) min = min.max(ruleValue(n, unsigned32));
+    if (lt instanceof Number n) max = ruleValue(n, unsigned32).subtract(BigInteger.ONE);
+    if (lte instanceof Number n) max = max.min(ruleValue(n, unsigned32));
     // Reversed Protovalidate bounds express an excluded interval, not an empty range.
     if (min.compareTo(max) > 0) return field;
     Object constant = get(rules, "const");
     if (constant instanceof Number n) {
-      min = min.max(BigInteger.valueOf(n.longValue()));
-      max = max.min(BigInteger.valueOf(n.longValue()));
+      min = min.max(ruleValue(n, unsigned32));
+      max = max.min(ruleValue(n, unsigned32));
     }
     var width = field.constraints().integer();
     if (width != null) {
@@ -119,6 +120,10 @@ final class ProtovalidateContracts {
 
   private static BigInteger unsigned(long value) {
     return new BigInteger(Long.toUnsignedString(value));
+  }
+
+  private static BigInteger ruleValue(Number n, boolean unsigned32) {
+    return BigInteger.valueOf(unsigned32 ? Integer.toUnsignedLong(n.intValue()) : n.longValue());
   }
 
   private static @Nullable Object get(Message message, String name) {

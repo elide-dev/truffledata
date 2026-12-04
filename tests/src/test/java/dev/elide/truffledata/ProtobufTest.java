@@ -53,6 +53,34 @@ class ProtobufTest {
         assertNull(
             schema.field(6).constraints().integerRange(),
             "Conditional rules cannot become unconditional facts");
+        assertEquals(
+            new Constraints.IntegerRange(3000000000L, 4294967295L),
+            schema.field(10).constraints().integerRange(),
+            "uint32 gte above 2^31 is zero-extended, not dropped by the unsigned width clamp");
+        assertEquals(
+            new Constraints.IntegerRange(0L, 3999999999L),
+            schema.field(11).constraints().integerRange(),
+            "uint32 lt above 2^31 compiles instead of reporting a contradictory contract");
+        assertEquals(
+            new Constraints.IntegerRange(3000000000L, 3000000000L),
+            schema.field(12).constraints().integerRange(),
+            "fixed32 const above 2^31 pins the value without sign-extension");
+        assertEquals(
+            new Constraints.IntegerRange(3000000001L, 4000000000L),
+            schema.field(13).constraints().integerRange(),
+            "uint32 gt/lte bounds above 2^31 are interpreted as unsigned");
+        assertEquals(
+            new Constraints.IntegerRange(100L, 200L),
+            schema.field(14).constraints().integerRange(),
+            "small uint32 ranges below 2^31 are unchanged");
+        assertEquals(
+            new Constraints.IntegerRange(-5L, 2147483647L),
+            schema.field(15).constraints().integerRange(),
+            "Signed int32 negative bounds are not masked by the unsigned fix-up");
+        assertEquals(
+            new Constraints.IntegerRange(3000000000L, 9223372036854775807L),
+            schema.field(16).constraints().integerRange(),
+            "Signed int64 thresholds are unchanged by the unsigned-32 fix");
         assertTrue(schema.field(7).optional());
         assertEquals(
             10,
@@ -130,6 +158,16 @@ class ProtobufTest {
             0, java.util.Objects.requireNonNull(schema.field(4).constraints().length()).min());
         adapter.snapshot(
             valid.toBuilder().addRepeatedField(map, entry).addRepeatedField(map, entry).build());
+        adapter.snapshot(
+            valid.toBuilder()
+                .setField(descriptor.findFieldByName("epoch"), (int) 3000000000L)
+                .setField(descriptor.findFieldByName("pinned"), (int) 3000000000L)
+                .setField(descriptor.findFieldByName("above_half"), (int) 4000000000L)
+                .build());
+        adapter.snapshot(
+            valid.toBuilder()
+                .setField(descriptor.findFieldByName("above_half"), (int) 3000000001L)
+                .build());
         assertInstanceOf(StaticLayout.Record.class, row);
         assertEquals("😀a", DataLibrary.factory().getUncached().read(row, 0));
         assertThrows(
@@ -144,7 +182,14 @@ class ProtobufTest {
               {"small", -1},
               {"small", 128},
               {"present", 0},
-              {"blob", com.google.protobuf.ByteString.EMPTY}
+              {"blob", com.google.protobuf.ByteString.EMPTY},
+              {"epoch", 0},
+              {"epoch", (int) 2999999999L},
+              {"above_half", (int) 3000000000L},
+              {"below_top", (int) 4000000000L},
+              {"pinned", 0},
+              {"small_unsigned", 99},
+              {"small_unsigned", 201}
             }) {
           assertThrows(
               ContractViolation.class,
