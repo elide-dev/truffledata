@@ -14,9 +14,9 @@ The pinned GraalVM fork version is shared by the SDK toolchains and Maven artifa
 
 ## Native optimization
 
-The Elide toolchain is pinned to v2026.11.8. Rust target compilation, host Cargo tooling, rustfmt, and rust-analyzer use its `rustversion` recommendation, `nightly-2026-10-09` (Rust LLVM 23.1.3). `rust-toolchain.toml` gives local tools the same dated pin; Bazel downloads have explicit SHA256 checksums.
+The Elide toolchain is pinned to v2026.12.0, which builds macOS natives for macOS 11.0 or later. Rust target compilation, host Cargo tooling, rustfmt, and rust-analyzer use `nightly-2026-10-09` (Rust LLVM 23.1.3), the `rustversion` recommendation of toolchain v2026.11.8; v2026.12.0 recommends `beta-2026-11-28`, and the nightly stays because its bitcode is readable by the toolchain's LLVM 23.1.6 ThinLTO linkers. `rust-toolchain.toml` gives local tools the same dated pin; Bazel downloads have explicit SHA256 checksums.
 
-The 2026.11.8 bundle also ships Cargo and rustc in `rust/bin`. To test the standalone
+The 2026.12.0 bundle also ships Cargo and rustc (`beta-2026-11-28`) in `rust/bin`. To test the standalone
 CSV and JSON crates with the release compiler, set `ELIDE_TOOLCHAIN_ROOT` to the
 extracted host bundle and run these commands from the checkout.
 
