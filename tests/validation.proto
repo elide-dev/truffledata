@@ -17,4 +17,11 @@ message Sample {
   optional string disabled = 9 [(buf.validate.field).ignore = IGNORE_ALWAYS,
     (buf.validate.field).required = true, (buf.validate.field).string.min_len = 10];
   bool nondefault = 10 [(buf.validate.field).required = true];
+  optional uint32 epoch = 11 [(buf.validate.field).uint32 = { gte: 3000000000 }];
+  optional uint32 below_top = 12 [(buf.validate.field).uint32 = { lt: 4000000000 }];
+  optional fixed32 pinned = 13 [(buf.validate.field).fixed32 = { const: 3000000000 }];
+  optional uint32 above_half = 14 [(buf.validate.field).uint32 = { gt: 3000000000, lte: 4000000000 }];
+  optional uint32 small_unsigned = 15 [(buf.validate.field).uint32 = { gte: 100, lte: 200 }];
+  optional int32 signed_neg = 16 [(buf.validate.field).int32 = { gte: -5 }];
+  optional int64 big_gte = 17 [(buf.validate.field).int64 = { gte: 3000000000 }];
 }
