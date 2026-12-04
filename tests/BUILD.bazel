@@ -13,6 +13,7 @@ data_java_library(
         "src/test/java/dev/elide/truffledata/AllocationTest.java",
         "src/test/java/dev/elide/truffledata/ContractsTest.java",
         "src/test/java/dev/elide/truffledata/CoreTest.java",
+        "src/test/java/dev/elide/truffledata/ExactNumberTest.java",
         "src/test/java/dev/elide/truffledata/GeneratedCodecTest.java",
         "src/test/java/dev/elide/truffledata/GeneratedGraphTest.java",
         "src/test/java/dev/elide/truffledata/IntegrationTest.java",
@@ -61,7 +62,7 @@ java_test(
         "--package",
         "dev.elide.truffledata",
         "--include-class",
-        "dev.elide.truffledata.(Accessor|Core|GeneratedCodec|GeneratedGraph|ProtoDescriptors|ProtoExplicitSource|ProtoNative|Jdbc|JdbcLifecycle|OwnedArray|SlabAccess|Protobuf|Polyglot|Policy|Contracts|Integration|JitMatrix|TargetAbi)Test",
+        "dev.elide.truffledata.(Accessor|Core|ExactNumber|GeneratedCodec|GeneratedGraph|ProtoDescriptors|ProtoExplicitSource|ProtoNative|Jdbc|JdbcLifecycle|OwnedArray|SlabAccess|Protobuf|Polyglot|Policy|Contracts|Integration|JitMatrix|TargetAbi)Test",
     ],
     data = [
         ":native_descriptors",
