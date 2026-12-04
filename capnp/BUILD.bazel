@@ -3,6 +3,7 @@ load("//bazel:java.bzl", "data_java_library")
 data_java_library(
     name = "capnp",
     srcs = glob(["src/main/java/**/*.java"]),
+    resources = ["src/main/resources/META-INF/native-image/dev.elide.truffledata/truffledata-capnp/native-image.properties"],
     visibility = ["//visibility:public"],
     exports = ["@maven//:org_capnproto_runtime"],
     deps = [
