@@ -69,21 +69,13 @@ java_test(
     runtime_deps = [":comparison"],
 )
 
-# The compiled stock roots call ByteString.size and Timestamp.getDefaultInstance.
-# ByteString retains its array copier and comparator, and Timestamp retains its parser.
+# The compiled retained-bytes reader calls ByteString.size. ByteString holds its copier and comparator.
 STOCK_PROTOBUF_INIT = "--initialize-at-build-time=" + ",".join([
     "com.google.protobuf.ByteString$$BoundedByteString",
     "com.google.protobuf.ByteString$$LiteralByteString",
     "com.google.protobuf.ByteString$$ArraysByteArrayCopier",
     "com.google.protobuf.ByteString$$2",
     "com.google.protobuf.RopeByteString",
-    "com.google.protobuf.Timestamp",
-    "com.google.protobuf.Timestamp$$1",
-    "com.google.protobuf.UnknownFieldSet",
-    "com.google.protobuf.UnknownFieldSet$$Parser",
-    # AbstractParser retains the immutable empty registry when Timestamp is initialized.
-    "com.google.protobuf.ExtensionRegistry",
-    "com.google.protobuf.ExtensionRegistryLite$$LazyExtensionMode",
 ])
 
 native_image(
