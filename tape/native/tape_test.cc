@@ -2,6 +2,7 @@
 // pinned by //json/native:test; these cover what the YAML producer adds: non-finite F64 nodes, owned
 // DECIMAL text, node rewriting (erase/append/truncate) and failure injection on the arena.
 #include "tape/native/arena.h"
+#include "tape/native/builder_writer.h"
 #include "tape/native/index_memory.h"
 #include "tape/native/key_table.h"
 #include "tape/native/tape_writer.h"
@@ -60,13 +61,14 @@ void nonfinite_and_decimal() {
   require(view.flags == MYNA_VALUE_ALLOW_NON_FINITE && tape_writer::nonfinite_flag == 1u);
   // Myna's own builder accepts the same values only under the flag (Myna 0.10.0).
   {
-    myna::value_builder builder(&arena, myna::value_limits{}, MYNA_VALUE_ALLOW_NON_FINITE);
+    testing::pmr_bridge bridge(&arena);
+    myna::value_builder builder(&bridge, myna::value_limits{}, MYNA_VALUE_ALLOW_NON_FINITE);
     builder.begin_array();
     builder.floating(-std::numeric_limits<double>::infinity());
     builder.floating(std::numeric_limits<double>::quiet_NaN());
     builder.end();
     require(builder.view().flags == MYNA_VALUE_ALLOW_NON_FINITE);
-    myna::value_builder strict(&arena);
+    myna::value_builder strict(&bridge);
     bool rejected = false;
     try { strict.floating(std::numeric_limits<double>::infinity()); } catch (const std::invalid_argument&) { rejected = true; }
     require(rejected);

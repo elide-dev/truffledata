@@ -38,7 +38,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <memory_resource>
+#include "tape/native/memory_resource.h"
 #include <optional>
 
 namespace truffledata::json_stream_baseline {
@@ -258,7 +258,7 @@ class stream final {
   }
 
   session& session_;
-  std::pmr::memory_resource* upstream_;
+  memory::resource_ref upstream_;
   size_t max_document_;
   size_t batch_;
   simdjson::ondemand::parser parser_;  // The stream's own: the session may drop its parser between decodes.

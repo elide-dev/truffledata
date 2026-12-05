@@ -675,7 +675,7 @@ void validate_rejects_corruption() {
 void allocation_failure_at_every_growth() {
   std::string input;
   for (int i = 0; i < 300; ++i) input += "\"key-" + std::to_string(i) + "-padded-beyond-the-inline-limit\"";
-  auto write = [&](std::pmr::memory_resource* memory) {
+  auto write = [&](truffledata::memory::resource_ref memory) {
     block_arena arena(memory);
     ctape_writer w(&arena, {});
     w.input(input);

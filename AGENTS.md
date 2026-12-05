@@ -251,3 +251,10 @@ classifiers through Elide Maven and GitHub. Central stays deferred under #28.
 Sam requested shipping the KDL integration to Maven like the other readers. Version
 0.21.0 adds the experimental KDL 2 reader to the BOM and the signed Elide Maven
 release. Serialize publication after 0.20.0. Central remains deferred under #28.
+
+# 0.22.0 release authorization
+
+Sam requested the GraalVM 25.6.0-elide.6, Myna and Elide toolchain 2026.12.1
+dependency refresh and selected “Merge after green CI and publish to Elide Maven
+and GitHub”. This authorizes the release PR, green CI, merge, signed tag,
+publication and public artifact verification. Central remains deferred under #28.

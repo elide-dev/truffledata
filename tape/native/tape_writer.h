@@ -41,7 +41,7 @@ namespace truffledata::tape {
 // keeps refusing them, so JSON tapes stay finite-only with flags 0.
 class tape_writer final {
   static constexpr size_t max_regions = 4;
-  std::pmr::memory_resource* memory_;
+  memory::resource_ref memory_;
   arena_vec<myna_value_node> nodes_;
   arena_vec<uint8_t> bytes_;
   myna_value_region* regions_ = nullptr;
@@ -146,7 +146,7 @@ public:
   // Descriptor flag for tapes holding non-finite F64 nodes (Myna 0.10.0).
   static constexpr uint32_t nonfinite_flag = MYNA_VALUE_ALLOW_NON_FINITE;
 
-  tape_writer(std::pmr::memory_resource* memory, myna::value_limits limits)
+  tape_writer(memory::resource_ref memory, myna::value_limits limits)
       : memory_(memory), limits_(limits) {
     if (!memory) throw std::invalid_argument("null Myna allocator");
   }
@@ -304,48 +304,6 @@ private:
   }
 };
 
-// Adapter running the decoder against myna::value_builder; used to prove tape_writer parity.
-class builder_writer final {
-  myna::value_builder builder_;
-  myna::value_limits limits_;
-public:
-  builder_writer(std::pmr::memory_resource* memory, myna::value_limits limits)
-      : builder_(memory, limits), limits_(limits) {}
-  // Myna 0.11.0's reserve (elide-dev/myna#46): total nodes and bytes, one region and the full
-  // depth, clamped to the limits (the builder rejects reservations above them).
-  void reserve(size_t nodes, size_t bytes) {
-    builder_.reserve(std::min<uint64_t>(nodes, limits_.nodes), std::min<uint64_t>(bytes, limits_.text_bytes), 1,
-                     limits_.depth);
-  }
-  void enable_v4(uint32_t threshold) {
-    builder_.enable_v4(threshold);
-    v4_ = true;
-  }
-  bool v4() const { return v4_; }
-  // The builder hashes each object's keys itself when the object closes.
-  void member_key(size_t, uint32_t) {}
-  uint32_t region(std::string_view value) { return builder_.region(value); }
-  size_t begin(uint32_t kind, uint32_t) {
-    if (kind == MYNA_VALUE_OBJECT) builder_.begin_object();
-    else builder_.begin_array();
-    return 0;
-  }
-  void end(size_t, uint64_t) { builder_.end(); }
-  void null() { builder_.null(); }
-  void boolean(bool value) { builder_.boolean(value); }
-  void integer(int64_t value) { builder_.integer(value); }
-  void unsigned_integer(uint64_t value) { builder_.unsigned_integer(value); }
-  void floating(double value) { builder_.floating(value); }
-  void string(std::string_view utf8) { builder_.string(utf8); }
-  void string_ref(uint32_t region, uint32_t offset, uint32_t length) { builder_.string_ref(region, offset, length); }
-  void number_ref(uint32_t region, uint32_t offset, uint32_t length) {
-    builder_.validated_number_ref(region, offset, length);
-  }
-  myna_value_view view() const { return builder_.view(); }
-  myna_value_view_v4 view_v4() const { return builder_.view_v4(); }
-private:
-  bool v4_ = false;
-};
 } // namespace truffledata::tape
 
 #endif

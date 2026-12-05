@@ -5,7 +5,7 @@ import compare
 
 
 class ComparisonTest(unittest.TestCase):
-    def dataset(self, schema=12):
+    def dataset(self, schema=13):
         rows = []
         for cell, fork in itertools.product(compare.cells(schema), range(3)):
             workload, engine, stage = cell
@@ -21,6 +21,7 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(len(list(compare.cells(2))), 37)
         self.assertEqual(len(list(compare.cells(3))), 47)
         self.assertEqual(len(list(compare.cells(4))), 59)
+        compare.validate(self.dataset(12))
         compare.validate(self.dataset(11))
         compare.validate(self.dataset(10))
         compare.validate(self.dataset(9))

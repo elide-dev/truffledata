@@ -53,6 +53,41 @@ lto_witness = rule(
     fragments = ["cpp"],
 )
 
+def _macos_pmr_check_impl(ctx):
+    cc = find_cc_toolchain(ctx)
+    output = ctx.actions.declare_file(ctx.label.name + ".txt")
+    ctx.actions.run_shell(
+        command = """
+set -euo pipefail
+bin=$1 output=$2 runner=$3
+shift 3
+python3 "$runner" --llvm-bin "$bin" "$@" > "$output"
+""",
+        arguments = [
+            cc.ar_executable.rpartition("/")[0],
+            output.path,
+            ctx.file._runner.path,
+        ] + [artifact.path for artifact in ctx.files.artifacts],
+        inputs = ctx.files.artifacts + [ctx.file._runner, ctx.file._checker, ctx.file._maven_repo],
+        tools = cc.all_files,
+        outputs = [output],
+        mnemonic = "MacosPmrCheck",
+        progress_message = "Checking macOS PMR imports of %{label}",
+    )
+    return [DefaultInfo(files = depset([output]))]
+
+macos_pmr_check = rule(
+    implementation = _macos_pmr_check_impl,
+    attrs = {
+        "artifacts": attr.label_list(allow_files = True, mandatory = True),
+        "_runner": attr.label(default = Label("//tools/release:macos_pmr_check.py"), allow_single_file = True),
+        "_checker": attr.label(default = Label("//tools/release:check_natives.py"), allow_single_file = True),
+        "_maven_repo": attr.label(default = Label("//tools/release:maven_repo.py"), allow_single_file = True),
+    },
+    toolchains = use_cc_toolchain(),
+    fragments = ["cpp"],
+)
+
 def native_consumers(name, archive, shared, fingerprint, probe = None, tags = ["native-consumer"]):
     """`<name>_static_test` (LTO off) and `<name>_thinlto_test` (ThinLTO): link `archive` into native_consumer.c, check
     the LTO witness, run it, and load `shared` with dlopen.

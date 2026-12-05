@@ -19,7 +19,7 @@ CHECKSUMS = {'proto-scalar': 54400032992, 'proto-bytes': 2097648, 'timestamp-jso
              'mysql-int4': 35472, 'postgres-int4': 35472, 'proto-mixed': 563, 'proto-mixed-full': 4866}
 
 
-def cells(schema=12):
+def cells(schema=13):
     for workload in WORKLOADS:
         if schema < 5 and workload == 'proto-mixed-full':
             continue
@@ -58,7 +58,8 @@ def cells(schema=12):
                                 or schema >= 11 and workload == 'proto-mixed'):
                 stages += ('serialize',)
             if schema >= 8 and workload == 'proto-scalar' and engine == 'stock':
-                stages += ('project-aot', 'project-interpret', 'project-peak')
+                project = ('project-aot', 'project-interpret', 'project-peak')
+                stages += tuple(s + '-boundary' for s in project) if schema >= 13 else project
             if schema >= 12 and workload == 'proto-mixed-full' and engine in ('owned', 'buffa'):
                 stages += ('ingest-generated',)
             for stage in stages:
@@ -82,7 +83,7 @@ def validate_row(row, cell, metric):
 
 
 def validate(data):
-    if data['schema'] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) or data['forks'] != 3:
+    if data['schema'] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13) or data['forks'] != 3:
         raise ValueError('Expected three isolated processes per cell')
     expected = set(itertools.product(cells(data['schema']), range(3)))
     seen = set()
@@ -116,7 +117,7 @@ def render(data, path):
              'ingest-typed uses primitive readLong projections; ingest retains generic read projections.',
              'Generated stages use schema-bound generated getters; read-generated-aot excludes guest calls. Original library-dispatch stages remain.',
              'Schema 7 adds generated-owned concrete scalar/bytes records and serialization. Serialization emits a fresh byte array; Buffa binary views forward the validated original wire, while owned and stock messages encode fields. These operations have equivalent wire semantics, but differ in work performed.',
-             ('Schema 9 measures parse-and-project with both parsers eligible for guest compilation (no explicit parser boundary); only invalid-input exception construction crosses a boundary. Both engines use a 10,000 graph-size budget. AOT and interpreter measurements use the same operation.' if data['schema'] >= 9 else 'Schema 8 adds parse-and-project without retaining messages: generated code can fuse in guest compilation; stock parsing stays behind an explicit boundary. AOT and interpreter measurements use the same operation.'),
+             ('Schema 13 keeps stock Timestamp.parseFrom behind a boundary. Field reads and the generated parser remain eligible for guest compilation.' if data['schema'] >= 13 else 'Schema 9 measures parse-and-project with both parsers eligible for guest compilation (no explicit parser boundary); only invalid-input exception construction crosses a boundary. Both engines use a 10,000 graph-size budget. AOT and interpreter measurements use the same operation.' if data['schema'] >= 9 else 'Schema 8 adds parse-and-project without retaining messages: generated code can fuse in guest compilation; stock parsing stays behind an explicit boundary. AOT and interpreter measurements use the same operation.'),
              ('Schema 10 uses direct concrete generated getter loops matching the stock retained-read harness, without the generic projection adapter.' if data['schema'] >= 10 else 'Earlier generated-record reads use the shared projection adapter.'),
              ('Schema 11 adds concrete generated nested/repeated decoding, full consumption, and matched mixed-message serialization.' if data['schema'] >= 11 else 'Concrete generated nested decoding is not measured in this schema.'),
              ('Schema 12 adds full nested/repeated consumption through generated schema getters, retaining the uncached-interop full-consumption case.' if data['schema'] >= 12 else 'Full borrowed consumption uses uncached interop in earlier schemas.'),
@@ -137,14 +138,14 @@ def measure(args):
     args.output.mkdir(parents=True, exist_ok=True)
     cpu = next((line.split(':', 1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines()
                 if line.startswith('model name')), platform.processor())
-    data = {'schema': 12, 'forks': 3, 'captured_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    data = {'schema': 13, 'forks': 3, 'captured_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
             'revision': args.revision, 'binary_sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
             'native_views': False,
             'host': {'system': platform.system(), 'machine': platform.machine(), 'cpu': cpu,
                      'kernel': platform.release(), 'logical_cpus': os.cpu_count()},
             'allocation_scope': 'current-thread Java heap; excludes native heap and compiler/background threads',
-            'versions': {'graalvm': '25.5.5-elide.33', 'protobuf-java': '4.36.1',
-                         'mysql-connector-j': '26.10.0', 'postgresql': '42.7.14'},
+            'versions': {'graalvm': '25.6.0-elide.6', 'protobuf-java': '4.36.2',
+                         'mysql-connector-j': '26.10.0', 'postgresql': '42.7.15'},
             'results': []}
     jobs = list(itertools.product(cells(data['schema']), range(3)))
     random.Random(20261103).shuffle(jobs)

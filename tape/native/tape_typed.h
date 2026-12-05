@@ -98,7 +98,7 @@ class tape_typed final : public typed_slots<Slot, Record> {
 
  public:
   tape_typed(const typed_plan& plan, Source& source, size_t index_limit, uint64_t expansion_limit,
-             std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+             memory::resource_ref upstream = memory::get_default_resource())
       : base(index_limit, upstream), scratch_(&memory_), plan_(&plan), source_(&source),
         remaining_(expansion_limit) {
     grow_slots(plan.root().size());

@@ -69,7 +69,7 @@ def render(data, output, label):
                 medians.append(statistics.median(forks))
                 lows.append(min(forks))
                 highs.append(max(forks))
-                boundary = base in ('interpret', 'peak') and workload == 'proto-mixed' and engine == 'stock'
+                boundary = any(r['engine'] == engine and r['stage'].endswith('-boundary') for r in rows)
                 names.append(ENGINES[engine] + (' *' if boundary else ''))
             ax.barh(names, medians, color=[COLORS[e] for e in engines], height=0.58,
                     xerr=[[m - lo for m, lo in zip(medians, lows)],
@@ -97,7 +97,8 @@ def render(data, output, label):
         if base == 'ingest':
             footer += 'Generic ingestion projection. '
         elif base.startswith('project-'):
-            footer += 'Both parsers can inline; no stock parser boundary. '
+            footer += ('* Stock parsing crosses a Truffle boundary. Generated parsing can inline. '
+                       if data['schema'] >= 13 else 'Both parsers can inline; no stock parser boundary. ')
         elif base == 'serialize':
             footer += 'Buffa forwards borrowed binary input; owned engines serialize retained messages. '
         else:

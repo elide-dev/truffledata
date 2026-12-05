@@ -21,7 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <memory_resource>
+#include "tape/native/memory_resource.h"
 #include <new>
 
 namespace truffledata::yaml {
@@ -89,7 +89,7 @@ class session final {
   };
 
   class retained final : public result_owner {
-    std::pmr::memory_resource* upstream_;
+    memory::resource_ref upstream_;
     tape::block_arena::storage storage_;
     char* input_;
     size_t input_capacity_;
@@ -97,7 +97,7 @@ class session final {
 
    public:
     td_tape_view view;
-    retained(std::pmr::memory_resource* upstream, tape::block_arena::storage storage, size_t bytes, char* input,
+    retained(memory::resource_ref upstream, tape::block_arena::storage storage, size_t bytes, char* input,
              size_t input_capacity, td_tape_view view)
         : upstream_(upstream), storage_(std::move(storage)), input_(input), input_capacity_(input_capacity),
           bytes_(bytes), view(view) {}
@@ -107,7 +107,7 @@ class session final {
       if (input_) upstream_->deallocate(input_, input_capacity_, alignof(std::max_align_t));
     }
     void destroy() noexcept override {
-      auto* upstream = upstream_;
+      auto upstream = upstream_;
       this->~retained();
       upstream->deallocate(this, sizeof(retained), alignof(retained));
     }
@@ -118,7 +118,7 @@ class session final {
   static constexpr uint32_t retain_source = 1u << 1;
   static constexpr uint32_t want_directories = 1u << 2;
 
-  session(const session_options& options, std::pmr::memory_resource* upstream = std::pmr::get_default_resource())
+  session(const session_options& options, memory::resource_ref upstream = memory::get_default_resource())
       : upstream_(upstream),
         options_(options),
         memory_(options.storage.index_bytes, upstream),
@@ -359,7 +359,7 @@ class session final {
     if (input_capacity_ > retained_input_limit) free_input();
   }
 
-  std::pmr::memory_resource* upstream_;
+  memory::resource_ref upstream_;
   session_options options_;
   index_memory memory_;
   tape::block_arena arena_;
