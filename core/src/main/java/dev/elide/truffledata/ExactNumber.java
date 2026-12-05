@@ -4,11 +4,18 @@ import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.*;
 import java.math.*;
+import org.jspecify.annotations.Nullable;
 
 /** Lossless representation for SQL DECIMAL and unsigned 64-bit Protobuf integers. */
 @ExportLibrary(InteropLibrary.class)
 public final class ExactNumber implements TruffleObject {
   private final BigDecimal value;
+
+  /**
+   * Integral decimals longer than this fit no {@link BigInteger}; huge exponents such as {@code
+   * 1e999999999} are never expanded. Matches {@code dev.elide.truffledata.tape.TapeValue}.
+   */
+  static final int MAX_INTEGER_DIGITS = 4096;
 
   public ExactNumber(BigDecimal value) {
     this.value = value;
@@ -16,6 +23,18 @@ public final class ExactNumber implements TruffleObject {
 
   public BigDecimal decimal() {
     return value;
+  }
+
+  /**
+   * Exact integer of an integral decimal within the digit bound; {@code null} (never expanded) for
+   * non-integral values and huge exponents. Cost follows significant digits, not the exponent.
+   */
+  private @Nullable BigInteger boundedInteger(BigDecimal decimal) {
+    if (decimal.signum() == 0) return BigInteger.ZERO;
+    BigDecimal stripped = decimal.stripTrailingZeros();
+    if (stripped.scale() > 0) return null;
+    if ((long) stripped.precision() - stripped.scale() > MAX_INTEGER_DIGITS) return null;
+    return stripped.toBigIntegerExact();
   }
 
   @ExportMessage
@@ -26,7 +45,7 @@ public final class ExactNumber implements TruffleObject {
   @ExportMessage
   @TruffleBoundary
   boolean fitsInBigInteger() {
-    return value.stripTrailingZeros().scale() <= 0;
+    return boundedInteger(value) != null;
   }
 
   @TruffleBoundary
@@ -115,13 +134,26 @@ public final class ExactNumber implements TruffleObject {
   @ExportMessage
   @TruffleBoundary
   BigInteger asBigInteger() throws UnsupportedMessageException {
-    if (!fitsInBigInteger()) throw UnsupportedMessageException.create();
-    return value.toBigIntegerExact();
+    BigInteger exact = boundedInteger(value);
+    if (exact == null) throw UnsupportedMessageException.create();
+    return exact;
+  }
+
+  // toPlainString expands the exponent (e.g. 1e999999999 -> ~1B chars); fall back to the compact
+  // scientific form of the BigDecimal, which stays proportional to significant digits, when that
+  // expansion would exceed the bound.
+  private boolean plainStringBounded(BigDecimal decimal) {
+    if (decimal.signum() == 0) return true;
+    BigDecimal stripped = decimal.stripTrailingZeros();
+    int scale = stripped.scale();
+    int precision = stripped.precision();
+    if (scale <= 0) return (long) precision - scale <= MAX_INTEGER_DIGITS;
+    return (long) scale <= MAX_INTEGER_DIGITS;
   }
 
   @ExportMessage
   @TruffleBoundary
   Object toDisplayString(boolean allowSideEffects) {
-    return value.toPlainString();
+    return plainStringBounded(value) ? value.toPlainString() : value.toString();
   }
 }
