@@ -548,6 +548,12 @@ that specific graph-size bailout as an unsupported capability; it does not subst
 boundary score. Other failures still fail the test, and SVM does not permit this exception.
 Do not interpret schema 8 results as stock's best fused JIT result.
 
+Schema 13 calls stock `Timestamp.parseFrom` across a Truffle boundary because its
+unknown-field handling reaches blocklisted collection methods. Stock scalar
+`project-*-boundary` cells include the full parse cost. The field reads and
+guest loop remain eligible for compilation, as does the generated-owned parser.
+Historical fused stock measurements use the earlier stage names.
+
 Generated records and generic owned rows are separate engines. Buffa's binary scalar path
 uses a fixed native output slot and has a dedicated zero-native-allocation test. Benchmark
 Java allocation counters still exclude native allocations in other workloads; they do not

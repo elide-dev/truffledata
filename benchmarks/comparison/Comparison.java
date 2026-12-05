@@ -51,17 +51,7 @@ public final class Comparison {
       for (String workload : WORKLOADS) {
         for (String engine : engines(workload)) {
           for (String stage : stages(workload, engine)) {
-            try {
-              run(workload, engine, stage, true, false);
-            } catch (com.oracle.truffle.api.OptimizationFailedException failure) {
-              // A capability result for HotSpot only. Every SVM comparison must compile.
-              if (ImageInfo.inImageRuntimeCode()
-                  || !engine.equals("stock")
-                  || !stage.equals("project-peak")
-                  || !failure.toString().contains("GraphTooBigBailoutException")) throw failure;
-              System.out.println(
-                  "JVM_CAPABILITY stock/project-peak supported=false graph-budget=10000");
-            }
+            run(workload, engine, stage, true, false);
           }
         }
       }
@@ -92,7 +82,7 @@ public final class Comparison {
     }
     List<String> result = new ArrayList<>(baseStages(workload, engine));
     if (engine.equals("stock") && workload.equals("proto-scalar"))
-      result.addAll(List.of("project-aot", "project-interpret", "project-peak"));
+      result.addAll(List.of("project-aot-boundary", "project-interpret-boundary", "project-peak-boundary"));
     if (engine.equals("owned") || engine.equals("buffa")) {
       result.add("ingest-generated");
       if (!workload.equals("timestamp-json") && !workload.equals("proto-mixed-full"))
@@ -850,13 +840,19 @@ public final class Comparison {
 
     private static long stockProject(byte[] wire) {
       try {
-        var row = Timestamp.parseFrom(wire);
+        var row = parseStockTimestamp(wire);
         return row.getSeconds() + row.getNanos();
       } catch (com.google.protobuf.InvalidProtocolBufferException invalid) {
         // The corpus is valid; invalid input is a fatal benchmark error, so leave without invalidating.
         CompilerDirectives.transferToInterpreter();
         throw invalidStockInput(invalid);
       }
+    }
+
+    @TruffleBoundary
+    private static Timestamp parseStockTimestamp(byte[] wire)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return Timestamp.parseFrom(wire);
     }
 
     @TruffleBoundary
