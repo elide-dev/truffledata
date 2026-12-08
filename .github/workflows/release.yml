@@ -24,7 +24,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      # GitHub exposes draft releases only to credentials with push access.
+      contents: write
     steps:
       - name: Verify the signed release tag and draft
         env:
