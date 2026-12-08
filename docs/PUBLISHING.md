@@ -416,7 +416,7 @@ Actual deployment validation remains a release gate, including namespace access.
 
 Release Please opens version PRs after main CI succeeds. Merging one creates
 an annotated elidebot tag and draft. Stage the qualified downloads and their
-SHA256SUMS on that draft, then run the shared default signer from main:
+SHA256SUMS on that draft, then start signing and publication from main:
 
 ```bash
 gh workflow run release.yml --ref main -f tag="v$version" -f checksum="$(shasum -a 256 SHA256SUMS | cut -d' ' -f1)"
@@ -425,4 +425,4 @@ gh workflow run release.yml --ref main -f tag="v$version" -f checksum="$(shasum 
 The job checks the local manifest digest against the draft and signs each
 download with OpenPGP and Sigstore. The default OpenPGP asset key has primary
 fingerprint `12B8007E85461C7EA428671B0FE294584DFBBB97`. Verify the published
-certificate against that fingerprint before using it. Review the completed draft before publishing.
+certificate against that fingerprint before using it. The workflow checks the complete remote inventory and digests after upload, then publishes the draft.

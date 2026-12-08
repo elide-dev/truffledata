@@ -1,4 +1,4 @@
-name: Sign qualified release downloads
+name: Sign and publish qualified release downloads
 on:
   workflow_dispatch:
     inputs:
@@ -86,22 +86,42 @@ jobs:
         with:
           name: release-assets
           path: originals
-      - name: Attach signatures to the staged draft
+      - name: Verify the complete signed asset set and publish the draft
         env:
           TAG: ${{ inputs.tag }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          gh release view "$TAG" --json assets > remote.json
-          python3 - <<'PYTHON'
-          import hashlib, json
-          from pathlib import Path
-          files = {p.name: 'sha256:' + hashlib.file_digest(p.open('rb'), 'sha256').hexdigest()
-                   for p in Path('originals').iterdir()}
-          remote = {a['name']: a['digest'] for a in json.loads(Path('remote.json').read_text())['assets']}
-          sidecars = {p.name for p in Path('signed/signatures').iterdir()} | {'release-key.asc'}
-          if {k: v for k, v in remote.items() if k not in sidecars} != files:
-              raise SystemExit('Draft downloads changed after qualification')
-          PYTHON
+          id=$(gh release view "$TAG" --json isDraft,databaseId --jq 'select(.isDraft) | .databaseId')
+          test -n "$id"
+          inventory() {
+            gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" \
+              --jq '.[] | [.name,.digest] | @tsv' | LC_ALL=C sort
+          }
+          digest() {
+            local file=$1 hash
+            hash=$(sha256sum -- "$file")
+            printf '%s\tsha256:%s\n' "${file##*/}" "${hash%% *}"
+          }
+          for file in originals/*; do
+            digest "$file"
+          done | LC_ALL=C sort > originals.tsv
+          for file in originals/*; do
+            for suffix in asc sigstore.json; do
+              sidecar="signed/signatures/${file##*/}.$suffix"
+              test -s "$sidecar"
+              digest "$sidecar"
+            done
+          done > signatures.tsv
+          test -s signed/release-key.asc
+          digest signed/release-key.asc >> signatures.tsv
+          cat originals.tsv signatures.tsv | LC_ALL=C sort > expected.tsv
+          inventory > remote.tsv
+          # On retry, existing sidecars may be replaced only on this draft.
+          awk -F '\t' 'NR==FNR {sig[$1]; next} !($1 in sig)' signatures.tsv remote.tsv > remote-originals.tsv
+          diff -u originals.tsv remote-originals.tsv
           gh release upload "$TAG" signed/release-key.asc signed/signatures/* --clobber
+          inventory > remote.tsv
+          diff -u expected.tsv remote.tsv
+          gh release edit "$TAG" --draft=false
+          gh api "repos/$GH_REPO/releases/$id" --jq .draft | grep -qx false
