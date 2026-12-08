@@ -258,3 +258,12 @@ Sam requested the GraalVM 25.6.0-elide.6, Myna and Elide toolchain 2026.12.1
 dependency refresh and selected “Merge after green CI and publish to Elide Maven
 and GitHub”. This authorizes the release PR, green CI, merge, signed tag,
 publication and public artifact verification. Central remains deferred under #28.
+
+# 0.23.0 release authorization
+
+Sam requested GraalVM 25.6.0-elide.10, the latest Elide toolchain and Myna,
+and updates to the Rust and Maven dependencies touched by the refresh. Release
+0.23.0 uses toolchain 2026.12.2 and Myna 0.25.0. Use the shared release signer
+for the tag, Maven payloads and GitHub downloads. Publish to Elide Maven and
+GitHub after green CI and verify the public files. Central remains deferred
+under #28.

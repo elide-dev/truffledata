@@ -128,7 +128,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-rkyv-bindings` | Generated native bindings, pulled in by the rkyv reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-The runtime baseline is **Java 25** and **Elide GraalVM `25.6.0-elide.6`**.
+The runtime baseline is **Java 25** and **Elide GraalVM `25.6.0-elide.10`**.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -136,10 +136,10 @@ Driver-specific artifacts bring their upstream drivers transitively.
 repositories {
     mavenCentral()
     maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.6.0-elide.6")
+    maven("https://maven.elide.dev/gvm-elide/25.6.0-elide.10")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.22.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.23.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
@@ -151,7 +151,7 @@ source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
 Buffa, JSON, YAML, CSV and rkyv native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
 
-Release candidate **0.22.0** updates the GraalVM repository URL, Myna bindings and native toolchain. [Dependency changes](docs/RELEASE_0_22_0.md).
+Release **0.23.0** uses GraalVM 25.6.0-elide.10, Myna 0.25.0 and Elide toolchain 2026.12.2. [Dependency changes](docs/RELEASE_0_23_0.md).
 
 Release **0.21.0** packages the KDL 2 reader for Maven and Gradle. [KDL usage](docs/STATIC_PLANS.md#kdl) · [0.21.0 notes](docs/RELEASE_0_21_0.md).
 

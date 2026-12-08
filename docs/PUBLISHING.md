@@ -40,7 +40,7 @@ The release publishes thirty-four libraries and a dependency-management BOM, wit
 | `dev.elide:truffledata-protobuf-runtime:<version>` | Stock-free plans, codecs, runtime descriptor compilation and generated-record support; core, Gson and Truffle dependencies |
 | `dev.elide:truffledata-protobuf:<version>` | Optional Message/descriptor compatibility bridge and build-time contract generator; depends on protobuf-runtime, protobuf-java and protobuf-java-util |
 
-All artifacts require Java 25 and currently target Elide GraalVM `25.6.0-elide.6`. They do not bundle GraalVM, guest languages, JDBC drivers, annotation processors, or test libraries. Select the runtime and guest languages in the embedding application. The driver integration artifacts declare their upstream drivers transitively; generic JDBC remains driver independent. JSpecify annotations and the Truffle API are compile dependencies. Release dependencies are checked against `maven_install.json` by `//tools/release:test`.
+All artifacts require Java 25 and currently target Elide GraalVM `25.6.0-elide.10`. They do not bundle GraalVM, guest languages, JDBC drivers, annotation processors, or test libraries. Select the runtime and guest languages in the embedding application. The driver integration artifacts declare their upstream drivers transitively; generic JDBC remains driver independent. JSpecify annotations and the Truffle API are compile dependencies. Release dependencies are checked against `maven_install.json` by `//tools/release:test`.
 
 ## 0.10.0 publication status
 
@@ -57,21 +57,21 @@ Central deployment and exact ZIP hash for a later authorized retry. Do not rerun
 
 ```sh
 # Build publication outputs only, with the normal remote execution/cache configuration:
-bazel build //tools/release:publications --//tools/release:version=0.22.0
+bazel build //tools/release:publications --//tools/release:version=0.23.0
 
 # Run all checks and stage jars, POMs, metadata and checksums without network writes:
-tools/release/publish.sh 0.22.0
+tools/release/publish.sh 0.23.0
 ```
 
-The staging command builds the prebuilt natives for Linux amd64 and arm64 GNU, CSV and YAML static musl on both Linux architectures, and macOS Arm64 (Linux on BuildBuddy RBE, macOS locally, so run it on an Apple silicon Mac; see [Prebuilt natives](#prebuilt-natives)), gates them with `tools/release/check_natives.py`, and prints a unique directory under `build/release-repo.*`; the collected per-platform build outputs and member manifests stay beside it in `build/release-repo.*.natives`. Each library artifact includes its binary jar (including generated Truffle implementations), source jar, POM, and MD5/SHA-1/SHA-256/SHA-512 checksums. Source jars come from the library's JavaInfo, rather than an independently maintained source list. The default Bazel version is `0.22.0-SNAPSHOT` for checks; the release script requires an explicit immutable version and refuses snapshots.
+The staging command builds the prebuilt natives for Linux amd64 and arm64 GNU, CSV and YAML static musl on both Linux architectures, and macOS Arm64 (Linux on BuildBuddy RBE, macOS locally, so run it on an Apple silicon Mac; see [Prebuilt natives](#prebuilt-natives)), gates them with `tools/release/check_natives.py`, and prints a unique directory under `build/release-repo.*`; the collected per-platform build outputs and member manifests stay beside it in `build/release-repo.*.natives`. Each library artifact includes its binary jar (including generated Truffle implementations), source jar, POM, and MD5/SHA-1/SHA-256/SHA-512 checksums. Source jars come from the library's JavaInfo, rather than an independently maintained source list. The default Bazel version is `0.23.0-SNAPSHOT` for checks; the release script requires an explicit immutable version and refuses snapshots.
 
 ## Upload
 
-The publisher follows Komodo's deployment: `rclone` remote `elide:`, bucket `elide-maven`, public URL `https://maven.elide.dev`. Provision rclone credentials outside the repository. If your configured remote has a different name, set `MAVEN_BUCKET`, for example `MAVEN_BUCKET=r2:elide-maven tools/release/publish.sh 0.22.0 --publish`. The publishing host needs Bash, Python 3, curl, rclone and Bazelisk; compilation and tests retain the normal hermetic Bazel toolchains and RBE settings. The small repository-layout check runs with Python 3 from the pinned remote executor image.
+The publisher follows Komodo's deployment: `rclone` remote `elide:`, bucket `elide-maven`, public URL `https://maven.elide.dev`. Provision rclone credentials outside the repository. If your configured remote has a different name, set `MAVEN_BUCKET`, for example `MAVEN_BUCKET=r2:elide-maven tools/release/publish.sh 0.23.0 --publish`. The publishing host needs Bash, Python 3, curl, rclone and Bazelisk; compilation and tests retain the normal hermetic Bazel toolchains and RBE settings. The small repository-layout check runs with Python 3 from the pinned remote executor image.
 
 ```sh
 # Run from a clean, committed checkout. This command writes to the public repository.
-tools/release/publish.sh 0.22.0 --publish
+tools/release/publish.sh 0.23.0 --publish
 ```
 
 The command runs the full test suite, the explicit native JIT smoke target, and both expected-failure native safety controls before staging artifacts. Native checks use the normal Linux RBE platform; the per-platform native gates and the native release check are described under [Prebuilt natives](#prebuilt-natives). It then merges existing metadata, uploads immutable payloads, verifies bucket contents and public payload bytes, and uploads metadata and checksums. Missing credentials, failed listings and malformed existing metadata fail the release; they are never interpreted as an empty repository. It neither tags nor pushes Git history. CI already exercises publication validation through `bazel test //...`; uploading is an explicit release operation, not a pull-request action.
@@ -80,16 +80,16 @@ The command runs the full test suite, the explicit native JIT smoke target, and 
 
 ## Consume
 
-For version `0.22.0`, Gradle consumers can use:
+For version `0.23.0`, Gradle consumers can use:
 
 ```kotlin
 repositories {
     mavenCentral()
     maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.6.0-elide.6")
+    maven("https://maven.elide.dev/gvm-elide/25.6.0-elide.10")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.22.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.23.0"))
     implementation("dev.elide:truffledata-jdbc-sqlite")
     implementation("dev.elide:truffledata-protobuf")
     // Select truffledata-jdbc-mysql or truffledata-jdbc-postgresql as needed.
@@ -134,7 +134,7 @@ The Buffa artifact publishes these additional files, each with the normal checks
 | `native` | `h` | Generated C ABI declarations |
 
 Resolve an attachment with Maven's dependency plugin using
-`dev.elide:truffledata-protobuf-buffa:0.22.0:a:linux-x86_64` (or `so`, or another platform), or use the
+`dev.elide:truffledata-protobuf-buffa:0.23.0:a:linux-x86_64` (or `so`, or another platform), or use the
 matching classifier/type in your build. For a standalone native-image build, stage the
 archive as `libtruffledata_buffa.a`, add its directory to `-H:CLibraryPath`, and enable
 `--features=dev.elide.truffledata.buffa.BuffaFeature`. Keep the release's Java jars and
@@ -426,3 +426,22 @@ The job checks the local manifest digest against the draft and signs each
 download with OpenPGP and Sigstore. The default OpenPGP asset key has primary
 fingerprint `12B8007E85461C7EA428671B0FE294584DFBBB97`. Verify the published
 certificate against that fingerprint before using it. The workflow checks the complete remote inventory and digests after upload, then publishes the draft.
+
+For Elide Maven releases with the shared signer, pack the qualified staging
+repository, upload the ZIP to the signed tag's draft and dispatch the Maven
+signing job before the downloads job.
+
+```bash
+archive="truffledata-maven-${version}-signing.zip"
+python3 tools/release/maven_signing.py pack "$repo" "$archive" "$version"
+gh release upload "v$version" "$archive"
+gh workflow run release.yml --ref main -f target=maven -f tag="v$version" \
+  -f checksum="$(shasum -a 256 "$archive" | cut -d' ' -f1)"
+```
+
+Download the successful run's `release-signatures-<run>-<attempt>` artifact.
+Run `python3 tools/release/maven_signing.py install "$repo" "$signatures" "$version"`
+with the downloaded artifact directory. This checks the full inventory and verifies
+every signature against the pinned primary key before installing the sidecars.
+Upload the signed files to Elide Maven and remove the temporary ZIP
+from the draft before dispatching the downloads job.
