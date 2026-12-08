@@ -153,7 +153,33 @@ jobs:
           # On retry, existing sidecars may be replaced only on this draft.
           awk -F '\t' 'NR==FNR {sig[$1]; next} !($1 in sig)' signatures.tsv remote.tsv > remote-originals.tsv
           diff -u originals.tsv remote-originals.tsv
-          gh release upload "$TAG" signed/release-key.asc signed/signatures/* --clobber
+          # Draft assets share GitHub's secondary write limit. Pace replacements
+          # as well as new uploads and give the API time to recover on retry.
+          upload_batch() {
+            local attempt=0
+            until gh release upload "$TAG" "$@" --clobber; do
+              attempt=$((attempt + 1))
+              if (( attempt >= 5 )); then return 1; fi
+              sleep "$((60 * attempt))"
+            done
+            sleep 10
+          }
+          declare -A remote_digests
+          while IFS=$'\t' read -r name checksum; do
+            remote_digests["$name"]=$checksum
+          done < remote.tsv
+          batch=()
+          while IFS=$'\t' read -r name checksum; do
+            if [[ ${remote_digests[$name]:-} == "$checksum" ]]; then continue; fi
+            file="signed/signatures/$name"
+            if [[ "$name" == release-key.asc ]]; then file="signed/$name"; fi
+            batch+=("$file")
+            if (( ${#batch[@]} == 4 )); then
+              upload_batch "${batch[@]}"
+              batch=()
+            fi
+          done < signatures.tsv
+          if (( ${#batch[@]} )); then upload_batch "${batch[@]}"; fi
           inventory > remote.tsv
           diff -u expected.tsv remote.tsv
           gh release edit "$TAG" --draft=false
