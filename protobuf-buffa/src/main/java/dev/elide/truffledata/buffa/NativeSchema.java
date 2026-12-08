@@ -87,8 +87,8 @@ final class NativeSchema {
                   | (f.explicitPresence() ? 4 : 0)
                   | (f.required() ? 8 : 0)
                   | (f.enumType() != null && f.enumType().open() ? 16 : 0);
-          out.putInt(at + 8, flags)
-              .putInt(at + 12, f.kind().message() ? indices.get(f.typeName()) : -1);
+          int child = f.kind().message() ? Objects.requireNonNull(indices.get(f.typeName())) : -1;
+          out.putInt(at + 8, flags).putInt(at + 12, child);
           var enumeration = f.enumType();
           // Singular string/bytes entries carry their default's logical size at +16 (UTF-16
           // bytes of a string default, cells of a bytes default), which the slab producer adds for
