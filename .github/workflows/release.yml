@@ -7,9 +7,14 @@ on:
         type: string
         required: true
       checksum:
-        description: SHA-256 of the locally qualified SHA256SUMS file
+        description: SHA-256 of the locally qualified SHA256SUMS or Maven signing ZIP
         type: string
         required: true
+      target:
+        description: Sign Maven payloads or sign and publish GitHub downloads
+        type: choice
+        options: [downloads, maven]
+        default: downloads
 permissions: {}
 concurrency:
   group: sign-downloads-${{ inputs.tag }}
@@ -21,7 +26,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Download and verify the qualified originals
+      - name: Verify the signed release tag and draft
         env:
           TAG: ${{ inputs.tag }}
           CHECKSUM: ${{ inputs.checksum }}
@@ -32,6 +37,30 @@ jobs:
           test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
           object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq 'select(.object.type == "tag") | .object.sha')
           gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg tag "$TAG" '.tag == $tag and .verification.verified and .tagger.email == "elidebot@elide.dev"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: inputs.target == 'maven'
+        with:
+          persist-credentials: false
+      - name: Unpack the qualified Maven payloads
+        if: inputs.target == 'maven'
+        env:
+          TAG: ${{ inputs.tag }}
+          CHECKSUM: ${{ inputs.checksum }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          archive="truffledata-maven-${TAG#v}-signing.zip"
+          gh release download "$TAG" --pattern "$archive"
+          echo "$CHECKSUM  $archive" | sha256sum -c -
+          python3 tools/release/maven_signing.py unpack assets "$archive" "${TAG#v}"
+      - name: Verify the qualified downloads
+        if: inputs.target == 'downloads'
+        env:
+          TAG: ${{ inputs.tag }}
+          CHECKSUM: ${{ inputs.checksum }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
           gh release download "$TAG" --dir assets
           cd assets
           echo "$CHECKSUM  SHA256SUMS" | sha256sum -c -
@@ -71,7 +100,10 @@ jobs:
       contents: read
       id-token: write
     uses: elide-dev/build-infra/.github/workflows/sign-release-assets.yml@b92090c2407487ab5571c1bf8a6e4993fa4efb12
+    with:
+      scheme: ${{ inputs.target == 'maven' && 'openpgp' || 'both' }}
   attach:
+    if: inputs.target == 'downloads'
     needs: sign
     runs-on: ubuntu-24.04
     permissions:

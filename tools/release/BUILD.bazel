@@ -11,12 +11,12 @@ load(":native_consumer.bzl", "macos_pmr_check", "native_consumers")
 
 release_version(
     name = "version",
-    build_setting_default = "0.22.0" + "-SNAPSHOT",  # x-release-please-version
+    build_setting_default = "0.23.0" + "-SNAPSHOT",  # x-release-please-version
     visibility = ["//visibility:public"],
 )
 
 COMMON = [
-    "org.graalvm.truffle:truffle-api:25.6.0-elide.6",
+    "org.graalvm.truffle:truffle-api:25.6.0-elide.10",
     "org.jspecify:jspecify:1.0.1",
 ]
 
@@ -512,8 +512,8 @@ test_suite(
         "csv-native",
         "csv-jvm",
     ] else []) + ([
-        "org.graalvm.sdk:nativeimage:25.6.0-elide.6",
-        "org.graalvm.sdk:word:25.6.0-elide.6",
+        "org.graalvm.sdk:nativeimage:25.6.0-elide.10",
+        "org.graalvm.sdk:word:25.6.0-elide.10",
     ] if module in [
         "cells",
         "rkyv",
@@ -556,7 +556,7 @@ maven_bom(
         "com.google.protobuf:protobuf-java:4.36.2",
         "com.google.protobuf:protobuf-java-util:4.36.2",
         "org.snakeyaml:snakeyaml-engine:3.2",
-    ] + [coordinate + ":25.6.0-elide.6" for coordinate in [
+    ] + [coordinate + ":25.6.0-elide.10" for coordinate in [
         "org.graalvm.truffle:truffle-runtime",
         "org.graalvm.polyglot:polyglot",
         "org.graalvm.js:js-language",
