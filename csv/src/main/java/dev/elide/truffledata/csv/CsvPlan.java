@@ -258,7 +258,7 @@ public final class CsvPlan {
     CsvMapping mapping = CsvMapping.map(path);
     try {
       return mapped(mapping, limits, true);
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | Error e) {
       mapping.close();
       throw e;
     }
@@ -323,7 +323,7 @@ public final class CsvPlan {
     CsvMapping mapping = CsvMapping.map(path);
     try {
       return new CsvReader(mapping, true, this, limits, batchBytes);
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | Error e) {
       mapping.close();
       throw e;
     }
