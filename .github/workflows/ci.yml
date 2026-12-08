@@ -46,3 +46,11 @@ jobs:
     name: Native targets
     uses: ./.github/workflows/check.natives.yml
     secrets: inherit
+
+  release:
+    needs: [bazel, benchmarks, drivers, buffa, natives]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: elide-dev/build-infra/.github/workflows/release-please.yml@b92090c2407487ab5571c1bf8a6e4993fa4efb12

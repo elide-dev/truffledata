@@ -1,0 +1,107 @@
+name: Sign qualified release downloads
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Signed version tag of the staged draft
+        type: string
+        required: true
+      checksum:
+        description: SHA-256 of the locally qualified SHA256SUMS file
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: sign-downloads-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Download and verify the qualified originals
+        env:
+          TAG: ${{ inputs.tag }}
+          CHECKSUM: ${{ inputs.checksum }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$CHECKSUM" =~ ^[0-9a-f]{64}$ ]]
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq 'select(.object.type == "tag") | .object.sha')
+          gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg tag "$TAG" '.tag == $tag and .verification.verified and .tagger.email == "elidebot@elide.dev"'
+          gh release download "$TAG" --dir assets
+          cd assets
+          echo "$CHECKSUM  SHA256SUMS" | sha256sum -c -
+          # Accept only flat, unique payload names. Compare the complete set
+          # with the draft, allowing sidecars from an interrupted signing run.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          names = set()
+          for line in Path('SHA256SUMS').read_text().splitlines():
+              m = re.fullmatch(r'[a-f0-9]{64} [ *]([A-Za-z0-9][A-Za-z0-9._-]*)', line)
+              if not m or m[1] in names or m[1] == 'SHA256SUMS':
+                  raise SystemExit('Invalid or duplicate checksum entry')
+              names.add(m[1])
+          if not names:
+              raise SystemExit('Empty manifest')
+          originals = names | {'SHA256SUMS'}
+          sidecars = {n + s for n in originals for s in ('.asc', '.sigstore.json')} | {'release-key.asc'}
+          if originals & sidecars:
+              raise SystemExit('Signature name collision')
+          for f in Path('.').iterdir():
+              if f.name in sidecars:
+                  f.unlink()
+              elif f.name not in originals:
+                  raise SystemExit(f'Unqualified asset: {f}')
+          PY
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-assets
+          path: assets
+          if-no-files-found: error
+  sign:
+    needs: stage
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: elide-dev/build-infra/.github/workflows/sign-release-assets.yml@b92090c2407487ab5571c1bf8a6e4993fa4efb12
+  attach:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ needs.sign.outputs.artifact }}
+          path: signed
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-assets
+          path: originals
+      - name: Attach signatures to the staged draft
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release view "$TAG" --json assets > remote.json
+          python3 - <<'PYTHON'
+          import hashlib, json
+          from pathlib import Path
+          files = {p.name: 'sha256:' + hashlib.file_digest(p.open('rb'), 'sha256').hexdigest()
+                   for p in Path('originals').iterdir()}
+          remote = {a['name']: a['digest'] for a in json.loads(Path('remote.json').read_text())['assets']}
+          sidecars = {p.name for p in Path('signed/signatures').iterdir()} | {'release-key.asc'}
+          if {k: v for k, v in remote.items() if k not in sidecars} != files:
+              raise SystemExit('Draft downloads changed after qualification')
+          PYTHON
+          gh release upload "$TAG" signed/release-key.asc signed/signatures/* --clobber
