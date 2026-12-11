@@ -603,6 +603,10 @@ public final class YamlWriter implements TapeSink, AutoCloseable {
       throw new IllegalStateException("YAML key outside a mapping key position");
     Style hint = pendingStyle;
     pendingStyle = null;
+    // A tag that contradicts a string key is rejected, mirroring stringScalar. A key whose kind
+    // is a non-string (written plain so it reads back as that kind) is left to its plain spelling
+    // and is not validated as a string here.
+    if (kind == null || kind == KeyKind.STRING) validateStringTag(key);
     String props = takeProps();
     String text = keyText(key, kind, hint, f.flow);
     if (!props.isEmpty()) text = props + " " + text;
@@ -705,6 +709,7 @@ public final class YamlWriter implements TapeSink, AutoCloseable {
   // ---- strings -------------------------------------------------------------------------------
 
   private void stringScalar(@Nullable Frame p, String s, @Nullable Style hint) {
+    validateStringTag(s);
     boolean flow = p != null && p.flow;
     YamlSchema schema = options.schema();
     boolean literalWanted =
@@ -734,6 +739,27 @@ public final class YamlWriter implements TapeSink, AutoCloseable {
     ScalarResolver.Tag tag = ScalarResolver.classify(uri);
     return tag == ScalarResolver.Tag.STR || tag == ScalarResolver.Tag.OTHER
         || tag == ScalarResolver.Tag.NONSPECIFIC;
+  }
+
+  /**
+   * A pending tag that contradicts a string value is rejected, mirroring {@link #typed}: a core
+   * tag whose tagged resolution is not a string ({@code !!int}, {@code !!bool}, {@code !!null},
+   * {@code !!float}, a collection tag, ...) reads back as a different kind, or fails to decode, so
+   * it is not a round-trippable spelling of the string. {@code !!binary} and {@code !!timestamp}
+   * are recorded on string nodes by the decoder and accepted when their content validates exactly
+   * as the decoder accepts it ({@link ScalarResolver#validBase64} / {@link
+   * ScalarResolver#validTimestamp}); an {@code !!str}, {@code !local} or non-specific tag is always
+   * a string. Applies to both the plain/quoted and the literal-block spellings of a string.
+   */
+  private void validateStringTag(String s) {
+    String tag = pendingTag;
+    if (tag == null) return;
+    ScalarResolver.Tag t = ScalarResolver.classify(tag);
+    if (t == ScalarResolver.Tag.STR || t == ScalarResolver.Tag.OTHER
+        || t == ScalarResolver.Tag.NONSPECIFIC) return;
+    if ((t == ScalarResolver.Tag.BINARY && ScalarResolver.validBase64(s))
+        || (t == ScalarResolver.Tag.TIMESTAMP && ScalarResolver.validTimestamp(s))) return;
+    throw new IllegalArgumentException("YAML " + YamlScalars.tag(tag) + " cannot carry " + s);
   }
 
   private void literal(@Nullable Frame p, String s) {
