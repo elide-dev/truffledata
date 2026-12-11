@@ -22,7 +22,10 @@ final class CommonsDifferentialTest {
   private static final int INPUTS_PER_FORMAT = 3_000;
   private static final int COMBINATIONS = 600;
   private static final int INPUTS_PER_COMBINATION = 60;
-  private static final String[] DELIMITERS = {",", ";", "\t", "|", "||", "::"};
+  // " \t", "\t\t" and " x" are multi-byte delimiters whose first byte is ASCII whitespace; with
+  // ignoreSurroundingSpaces the whitespace-skip loop's stateful isDelimiter consumes their tail,
+  // exercising the Commons parity fix in CommonsScanner.token (regression coverage).
+  private static final String[] DELIMITERS = {",", ";", "\t", "|", "||", "::", " \t", "\t\t", " x"};
   private static final String[] NAMES = {"a", "b", "A", "", " ", "c"};
 
   private static final String[] NULL_STRINGS = {"", "\\N", "NULL", "N", "a"};
