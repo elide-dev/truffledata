@@ -137,5 +137,84 @@ class TapeBuilderDecimalRawSpanTest {
     assertFalse(interop.fitsInLong(v));
     assertThrows(UnsupportedMessageException.class, () -> interop.asLong(v));
   }
+
+  @Test void zeroSpanHugeDecimalShortCircuitsWithoutSuperlinearParseCost() {
+    // A 0-raw-span DECIMAL with digits past MAX_DECIMAL_TOKEN_BYTES (8192) must short-circuit to
+    // null (fit nothing) without paying the superlinear BigDecimal parse cost — the same contract
+    // a retained-span huge decimal already enjoys. numberText() still returns the exact spelling:
+    // the guard only bounds the parse, not the read.
+    String huge = "9".repeat(20_000); // well past the 8192-byte bound
+    TapeValue v = zeroSpanDecimal(huge);
+    var interop = InteropLibrary.getUncached();
+    assertTrue(interop.isNumber(v));
+    long start = System.nanoTime();
+    assertFalse(interop.fitsInBigInteger(v));
+    assertFalse(interop.fitsInLong(v));
+    assertFalse(interop.fitsInInt(v));
+    assertFalse(interop.fitsInByte(v));
+    assertFalse(interop.fitsInDouble(v));
+    assertFalse(interop.fitsInFloat(v));
+    long elapsed = System.nanoTime() - start;
+    // Before the fix each fitsIn* call re-parsed the full digit string (~ms per call); after the
+    // fix the guard rejects before any BigDecimal construction. 2 s is generous for the materialized
+    // numberText read below; the interop calls themselves are sub-millisecond.
+    assertTrue(elapsed < 2_000_000_000L, "zero-span token length must bound conversion cost: " + elapsed + "ns");
+    // numberText() still returns the full spelling: the guard only bounds the parse, not the read.
+    assertEquals(huge, v.numberText());
+  }
+
+  @Test void zeroSpanHugeDecimalRejectsAsBigIntegerWithoutParsing() {
+    // Conversions that would expand the BigDecimal (asBigInteger, asLong) must signal "no fit"
+    // through UnsupportedMessageException, never throw an unchecked exception or hang.
+    String huge = "9".repeat(20_000);
+    TapeValue v = zeroSpanDecimal(huge);
+    var interop = InteropLibrary.getUncached();
+    assertFalse(interop.fitsInBigInteger(v));
+    assertThrows(UnsupportedMessageException.class, () -> interop.asBigInteger(v));
+    assertThrows(UnsupportedMessageException.class, () -> interop.asLong(v));
+    assertThrows(UnsupportedMessageException.class, () -> interop.asInt(v));
+    assertThrows(UnsupportedMessageException.class, () -> interop.asDouble(v));
+  }
+
+  @Test void retainedSpanHugeDecimalAlsoShortCircuits() {
+    // Control: a retained-span huge DECIMAL already short-circuits via the lexical-span guard;
+    // the fix must not regress this path. Both spans and pooled text exceed the bound here.
+    String huge = "9".repeat(20_000);
+    TapeValue v = retainedDecimal(huge);
+    var interop = InteropLibrary.getUncached();
+    long start = System.nanoTime();
+    assertFalse(interop.fitsInBigInteger(v));
+    assertFalse(interop.fitsInLong(v));
+    assertFalse(interop.fitsInDouble(v));
+    long elapsed = System.nanoTime() - start;
+    assertTrue(elapsed < 2_000_000_000L, "retained-span token length must bound conversion cost: " + elapsed + "ns");
+    assertEquals(huge, v.numberText());
+  }
+
+  @Test void zeroSpanDecimalAtBoundaryStillParses() {
+    // A 0-span DECIMAL exactly at MAX_DECIMAL_TOKEN_BYTES must still be parsed by interop (the
+    // guard is strictly greater-than, so the boundary is inclusive). A short integral value
+    // within the bound fits BigInteger; a huge-exponent value stays cheap.
+    String boundary = "9".repeat(TapeValue.MAX_DECIMAL_TOKEN_BYTES);
+    TapeValue v = zeroSpanDecimal(boundary);
+    var interop = InteropLibrary.getUncached();
+    assertTrue(interop.isNumber(v));
+    long start = System.nanoTime();
+    // 8192 integral digits is far past MAX_INTEGER_DIGITS (4096), so it fits no BigInteger.
+    assertFalse(interop.fitsInBigInteger(v));
+    long elapsed = System.nanoTime() - start;
+    assertTrue(elapsed < 2_000_000_000L, "boundary-length decimal must stay cheap: " + elapsed + "ns");
+    assertEquals(boundary, v.numberText());
+  }
+
+  @Test void zeroSpanShortDecimalStillParsesAfterFix() throws Exception {
+    // Control: a 0-span DECIMAL within the bound must still be parsed and answer interop as
+    // before the fix (regression guard against the guard becoming too aggressive).
+    TapeValue v = zeroSpanDecimal(BIG);
+    var interop = InteropLibrary.getUncached();
+    assertTrue(interop.fitsInBigInteger(v));
+    assertEquals(BIG_INT, interop.asBigInteger(v));
+    assertEquals(BIG, v.numberText());
+  }
 }
 
