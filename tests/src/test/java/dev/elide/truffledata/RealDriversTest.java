@@ -67,6 +67,65 @@ class RealDriversTest {
     scopedContract(url("TRUFFLEDATA_POSTGRESQL_URL"), PostgresqlAdapter.INSTANCE);
   }
 
+  @Test
+  void postgresqlBitStringColumnsIngestAsAny() throws Exception {
+    String url = url("TRUFFLEDATA_POSTGRESQL_URL");
+    try (Connection connection = DriverManager.getConnection(url);
+        Context context = Context.newBuilder("td-test", "js", "python")
+            .allowExperimentalOptions(true)
+            .allowHostAccess(HostAccess.NONE)
+            .build()) {
+      context.initialize("td-test");
+      context.enter();
+      try {
+        connection.setAutoCommit(false);
+        try (Statement statement = connection.createStatement()) {
+          statement.execute(
+              "create temporary table td_bitbug(b1 bit(1), b6 bit(6), vb varbit(6))");
+          try (PreparedStatement insert =
+              connection.prepareStatement(
+                  "insert into td_bitbug values (B'1', B'101010', B'101010')")) {
+            assertEquals(1, insert.executeUpdate());
+          }
+        }
+        // Schema inference: bit(1) is BOOLEAN; bit(n>1) and varbit are ANY.
+        try (PreparedStatement statement =
+            connection.prepareStatement("select b1, b6, vb from td_bitbug")) {
+          try (ResultSet result = statement.executeQuery()) {
+            ResultSetMetaData md = result.getMetaData();
+            Schema schema = PostgresqlAdapter.INSTANCE.describe(md, Limits.DEFAULT);
+            assertEquals(Field.Kind.BOOLEAN, schema.field(0).kind());
+            assertEquals(Field.Kind.ANY, schema.field(1).kind());
+            assertEquals(Field.Kind.ANY, schema.field(2).kind());
+          }
+        }
+        // Full ingestion through the adapter decoder and cursor validation.
+        try (var cursor =
+            JdbcSource.execute(
+                connection,
+                "select b1, b6, vb from td_bitbug",
+                List.of(),
+                null,
+                null,
+                Limits.DEFAULT,
+                PostgresqlAdapter.INSTANCE,
+                JdbcQueryOptions.DEFAULT)) {
+          var data = DataLibrary.factory().getUncached();
+          AbstractRow row = Objects.requireNonNull(cursor.nextRecord());
+          assertEquals(true, data.read(row, 0));
+          assertEquals("101010", data.read(row, 1));
+          assertEquals("101010", data.read(row, 2));
+          assertNull(cursor.nextRecord());
+          assertTrue(cursor.isClosed());
+        }
+        assertFalse(connection.isClosed());
+        connection.rollback();
+      } finally {
+        context.leave();
+      }
+    }
+  }
+
   private static void scopedContract(String url, JdbcAdapter adapter) throws Exception {
     try (var connection = DriverManager.getConnection(url);
         var scope = new JdbcContract.Scope(connection, "fixture-schema-v1");
