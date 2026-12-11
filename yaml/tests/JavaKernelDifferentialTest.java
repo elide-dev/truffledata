@@ -170,15 +170,31 @@ final class JavaKernelDifferentialTest {
    * a policy failure (JSON schema, complex key) can be reached before or after the other parser's
    * syntax error. Rejection itself must agree; when both sides report a policy failure, the
    * messages must still be equal. Applied to the suite only; every other corpus is compared exactly.
+   *
+   * <p>This is a joint decision over both outcomes, not an independent rewrite of each: a parser
+   * failure ("syntax"/"truncated") always collapses to "syntax", smoothing the line/phase skew
+   * between parsers, and a policy failure ("YAML JSON schema|..."/"YAML complex key|...") collapses
+   * to "syntax" only when the other side reported a parser failure first. When both sides report a
+   * policy failure the outcomes are compared as-is, so a complex-key vs JSON-schema mismatch fails
+   * the test (and must be fixed or pinned in java_kernel_excluded.txt) instead of being swallowed.
    */
-  static String normalize(String outcome) {
+  static String normalize(String outcome, String otherReason) {
     int at = outcome.lastIndexOf("reject IllegalArgumentException: ");
     if (at < 0) return outcome;
     String reason = outcome.substring(at + 33);
-    if (reason.equals("truncated") || reason.equals("syntax")
-        || reason.startsWith("YAML JSON schema|") || reason.startsWith("YAML complex key|"))
+    if (reason.equals("truncated") || reason.equals("syntax"))
+      return outcome.substring(0, at) + "reject IllegalArgumentException: syntax";
+    if ((reason.startsWith("YAML JSON schema|") || reason.startsWith("YAML complex key|"))
+        && otherReason != null
+        && (otherReason.equals("truncated") || otherReason.equals("syntax")))
       return outcome.substring(0, at) + "reject IllegalArgumentException: syntax";
     return outcome;
+  }
+
+  /** The reason following the last "reject IllegalArgumentException: ", or null when absent. */
+  static String rejectionReason(String outcome) {
+    int at = outcome.lastIndexOf("reject IllegalArgumentException: ");
+    return at < 0 ? null : outcome.substring(at + 33);
   }
 
   /** Compares one input under every mode: mode (and form) to the mismatch, empty when equal. */
@@ -189,8 +205,9 @@ final class JavaKernelDifferentialTest {
       Sessions s = mode.getValue();
       String expected = stream(s.nativeSession, input), actual = stream(s.java, input);
       if (suite) {
-        expected = normalize(expected);
-        actual = normalize(actual);
+        String expectedReason = rejectionReason(expected), actualReason = rejectionReason(actual);
+        expected = normalize(expected, actualReason);
+        actual = normalize(actual, expectedReason);
       }
       if (!expected.equals(actual))
         mismatches.put(mode.getKey(), name + " [" + mode.getKey() + " stream]\n  native: " + expected + "\n  java:   " + actual);
@@ -198,8 +215,9 @@ final class JavaKernelDifferentialTest {
         expected = single(s.nativeSession, input);
         actual = single(s.java, input);
         if (suite) {
-          expected = normalize(expected);
-          actual = normalize(actual);
+          String expectedReason = rejectionReason(expected), actualReason = rejectionReason(actual);
+          expected = normalize(expected, actualReason);
+          actual = normalize(actual, expectedReason);
         }
         if (!expected.equals(actual))
           mismatches.put(mode.getKey(), name + " [" + mode.getKey() + " decode]\n  native: " + expected + "\n  java:   " + actual);
@@ -250,6 +268,54 @@ final class JavaKernelDifferentialTest {
   private static Path suite() {
     String override = System.getProperty("yaml.suite");
     return override != null ? Path.of(override) : Path.of(System.getenv("TEST_SRCDIR"), "+http_archive+yaml_test_suite");
+  }
+
+  /**
+   * Pins {@link #normalize(String, String)} as a joint decision, not an independent rewrite:
+   * parser errors collapse to "syntax" (line/phase skew), a policy failure collapses only against
+   * the other side's parser error, and two different policy failures on the same input must not
+   * compare equal. Pure (no kernels), so it does not depend on the yaml-test-suite or native lib.
+   */
+  @Test
+  void normalizeContract() {
+    // Parser errors always collapse to "syntax", in either order: truncation-vs-syntax is the
+    // ordering skew the leniency is intended to smooth.
+    assertEquals(
+        normalize("reject IllegalArgumentException: truncated", "syntax"),
+        normalize("reject IllegalArgumentException: syntax", "truncated"));
+    // A policy failure against the other side's parser error collapses to "syntax" on both
+    // sides (the policy was reached before/after the other parser's syntax error).
+    assertEquals(
+        normalize("reject IllegalArgumentException: YAML complex key|YAML complex key", "syntax"),
+        normalize("reject IllegalArgumentException: syntax", "YAML complex key|YAML complex key"));
+    assertEquals(
+        normalize("reject IllegalArgumentException: YAML JSON schema|YAML JSON schema: x", "truncated"),
+        normalize("reject IllegalArgumentException: truncated", "YAML JSON schema|YAML JSON schema: x"));
+    // Both sides report the same policy failure: equal (no collapse, identical messages).
+    assertEquals(
+        normalize("reject IllegalArgumentException: YAML complex key|YAML complex key", "YAML complex key|YAML complex key"),
+        normalize("reject IllegalArgumentException: YAML complex key|YAML complex key", "YAML complex key|YAML complex key"));
+    // Documents emitted before a rejection are preserved; only the reason is normalized.
+    assertEquals(
+        "doc {0 s:a } reject IllegalArgumentException: syntax",
+        normalize("doc {0 s:a } reject IllegalArgumentException: YAML complex key|YAML complex key", "syntax"));
+    // The bug: complex-key vs JSON-schema on the same input must NOT compare equal.
+    assertNotEquals(
+        normalize("reject IllegalArgumentException: YAML complex key|YAML complex key", "YAML JSON schema|YAML JSON schema: x"),
+        normalize("reject IllegalArgumentException: YAML JSON schema|YAML JSON schema: x", "YAML complex key|YAML complex key"));
+    // Two different detail messages within one policy family are not collapsed either.
+    assertNotEquals(
+        normalize("reject IllegalArgumentException: YAML complex key|YAML complex key", "YAML complex key|YAML complex key: detail"),
+        normalize("reject IllegalArgumentException: YAML complex key|YAML complex key: detail", "YAML complex key|YAML complex key"));
+    // A policy failure against an accepted document (no rejection) stays unequal.
+    assertNotEquals(
+        normalize("reject IllegalArgumentException: YAML complex key|YAML complex key", null),
+        normalize("doc {0 s:a } ", null));
+    // rejectionReason extracts the reason or returns null when no such rejection is present.
+    assertEquals("syntax", rejectionReason("reject IllegalArgumentException: syntax"));
+    assertEquals("YAML complex key|YAML complex key",
+        rejectionReason("doc {0 s:a } reject IllegalArgumentException: YAML complex key|YAML complex key"));
+    assertNull(rejectionReason("doc {0 s:a } "));
   }
 
   @Test
