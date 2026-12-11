@@ -140,6 +140,51 @@ final class CommonsScannerTest {
     assertEquals(rows(row("a", "")), both("a||", pipes));
   }
 
+  /**
+   * At token start with {@code ignoreSurroundingSpaces}, the whitespace-skip loop's stateful {@code
+   * isDelimiter} consumes the tail of a multi-byte delimiter whose first byte is itself whitespace.
+   * Commons then re-evaluates {@code isDelimiter} (which fails), treats the first byte as content,
+   * and drops the consumed tail; the port must match, not retain the tail in the span.
+   */
+  @Test
+  void whitespaceLeadingMultiByteDelimiters() {
+    // The exact divergences from the report: each first byte is ASCII whitespace.
+    CsvFormat spaceTab =
+        DEFAULT.toBuilder().setDelimiter(" \t").setIgnoreSurroundingSpaces(true).build();
+    CsvFormat tabTab =
+        DEFAULT.toBuilder().setDelimiter("\t\t").setIgnoreSurroundingSpaces(true).build();
+    CsvFormat spaceX =
+        DEFAULT.toBuilder().setDelimiter(" x").setIgnoreSurroundingSpaces(true).build();
+    assertEquals(rows(row(" a")), both(" \ta\n", spaceTab));
+    assertEquals(rows(row("\ta")), both("\t\ta\n", tabTab));
+    assertEquals(rows(row(" a")), both(" xa\n", spaceX));
+    // Delimiters whose first byte is not whitespace are unaffected (control case).
+    CsvFormat pipes =
+        DEFAULT.toBuilder().setDelimiter("||").setIgnoreSurroundingSpaces(true).build();
+    assertEquals(rows(row("", "a")), both("||a\n", pipes));
+    // Leading whitespace before the delimiter's first byte is skipped first.
+    assertEquals(rows(row(" a")), both("  \ta\n", spaceTab));
+    // Multiple fields: the consumed tail is dropped, but mid-field delimiters still split.
+    assertEquals(rows(row(" a", "b")), both(" \ta \tb\n", spaceTab));
+    assertEquals(rows(row(" ab", "cd")), both(" \tab \tcd\n", spaceTab));
+    assertEquals(rows(row(" a", "b")), both(" \ta \tb\r\n", spaceTab));
+    // Two consecutive whitespace-leading delimiters: empty fields, tails dropped.
+    assertEquals(rows(row("", "a")), both(" \t\ta\n", spaceTab));
+    assertEquals(rows(row("", "a")), both(" \t \ta\n", spaceTab));
+    // No trailing newline (end of input mid-record).
+    assertEquals(rows(row(" a")), both(" \ta", spaceTab));
+    // The consumed tail may itself be non-whitespace (here 'x'); it must still be dropped.
+    assertEquals(rows(row(" axa")), both(" xaxa\n", spaceX));
+    // Single-byte whitespace delimiter is unaffected by the consumption side effect.
+    CsvFormat tab = DEFAULT.toBuilder().setDelimiter("\t").setIgnoreSurroundingSpaces(true).build();
+    assertEquals(rows(row("", "a")), both(" \ta\n", tab));
+    // Streaming at every cut equals the whole parse (the bug also reproduces streaming).
+    String text = " \ta \t \tb\n";
+    List<List<@Nullable String>> whole = both(text, spaceTab);
+    for (int cut = 1; cut <= text.length() + 2; cut++)
+      assertEquals(whole, Differential.streamed(utf8(text), spaceTab, cut).records(), "cut " + cut);
+  }
+
   @Test
   void maxRowsCountsDataRecords() {
     CsvFormat header = DEFAULT.toBuilder().setHeader().setMaxRows(1).build();

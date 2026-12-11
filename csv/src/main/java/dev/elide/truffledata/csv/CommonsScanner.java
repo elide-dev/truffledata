@@ -419,7 +419,20 @@ final class CommonsScanner {
     quoted = false;
     complex = false;
     if (ignoreSurroundingSpaces) {
-      while (whitespace(c) && !isDelimiter(c) && !eol) {
+      while (whitespace(c) && !eol) {
+        if (isDelimiter(c)) {
+          // isDelimiter consumed the multi-byte delimiter's trailing bytes when it matched a
+          // delimiter whose first byte is itself whitespace (so whitespace(c) let it run).
+          // Commons re-evaluates isDelimiter on this c (which now fails, pos having moved
+          // past the tail) and treats c as token content with the consumed tail dropped,
+          // because its parseSimpleToken appends char-by-char from the reader. Our scanner
+          // represents the field as a contiguous span, which would otherwise still contain
+          // those consumed tail bytes; mark the token complex so its value is decoded
+          // byte-by-byte (the decode path re-lexes the span and skips the consumed tail),
+          // matching Commons.
+          if (dlen > 1) complex = true;
+          break;
+        }
         cPos = pos;
         c = read();
         eol = readEndOfLine(c);
