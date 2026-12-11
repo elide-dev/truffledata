@@ -118,18 +118,21 @@ public final class Schema {
 
   @com.oracle.truffle.api.dsl.Idempotent
   public boolean requiredDouble(int index) {
+    if (index < 0 || index >= fields.length) return false;
     Field field = fields[index];
     return field.kind() == Field.Kind.FLOAT64 && !field.nullable() && !field.optional();
   }
 
   @com.oracle.truffle.api.dsl.Idempotent
   public boolean requiredBoolean(int index) {
+    if (index < 0 || index >= fields.length) return false;
     Field field = fields[index];
     return field.kind() == Field.Kind.BOOLEAN && !field.nullable() && !field.optional();
   }
 
   @com.oracle.truffle.api.dsl.Idempotent
   public boolean requiredLong(int index) {
+    if (index < 0 || index >= fields.length) return false;
     Field field = fields[index];
     return field.kind() == Field.Kind.INT64 && !field.nullable() && !field.optional();
   }
