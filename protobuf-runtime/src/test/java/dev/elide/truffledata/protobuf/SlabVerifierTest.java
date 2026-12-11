@@ -427,4 +427,66 @@ class SlabVerifierTest {
     assertTrue(copied(legacy, slab, new SlabLimits(4, 1 << 20)).startsWith("accepted"));
     assertAgree(legacy, slab, new SlabLimits(31, slab.length - 8), "extent");
   }
+
+  /** Field "e" (field 5, BOOL, oneof 1) of the Choice plan — a singular BOOL scalar slot. */
+  private static int boolSlot(ProtoPlan plan) {
+    return ROOT + plan.layout().slot(0, 4);
+  }
+
+  @Test
+  void nonCanonicalBoolSlotIsRejectedByEveryAcceptancePath() {
+    var plan = LayoutTest.choice();
+    int boolSlot = boolSlot(plan);
+    byte[] slab = SlabCodec.decode(plan.layout(), LayoutTest.wire().field(5, 1).bytes());
+    assertEquals(1, getInt(slab, boolSlot), "canonical true encoding");
+
+    // Overwrite the 4-byte BOOL slot with 0x00000100 (low byte 0, full word nonzero):
+    // the divergence that was previously accepted and read inconsistently.
+    byte[] mutated = slab.clone();
+    putInt(mutated, boolSlot, 0x00000100);
+    assertEquals(0x00000100, getInt(mutated, boolSlot));
+    assertEquals("rejected: Invalid slab structure", copied(plan, mutated, LIMITS), "copyOf");
+    assertAgree(plan, mutated, LIMITS, "non-canonical bool");
+    assertEquals(
+        "Invalid slab structure",
+        assertThrows(
+                ContractViolation.class,
+                () -> SlabMessage.takeOwnership(plan, mutated.clone(), mutated.length, LIMITS))
+            .getMessage(),
+        "takeOwnership");
+  }
+
+  @Test
+  void boolReadersAgreeOnCanonicalAndRejectedAfterFix() {
+    var plan = LayoutTest.choice();
+    int ordinal = 4;
+    int boolSlot = boolSlot(plan);
+    for (int bits : new int[] {0, 1}) {
+      byte[] slab = SlabCodec.decode(
+          plan.layout(), LayoutTest.wire().field(5, bits).bytes());
+      assertEquals(bits, getInt(slab, boolSlot));
+      var message = SlabMessage.copyOf(plan, ByteBuffer.wrap(slab.clone()), LIMITS);
+      // The generic get() path (SlabRow.value) and the typed getBoolean() path must agree.
+      assertEquals(bits != 0, message.get(ordinal), "get " + bits);
+      assertEquals(bits != 0, message.getBoolean(ordinal), "getBoolean " + bits);
+      // The wire re-encode path (SlabMessage.scalar) must agree with getBoolean().
+      var roundtrip = SlabMessage.decode(plan, message.encode());
+      assertEquals(bits != 0, roundtrip.get(ordinal), "encode get " + bits);
+      assertEquals(bits != 0, roundtrip.getBoolean(ordinal), "encode getBoolean " + bits);
+    }
+  }
+
+  @Test
+  void boolValueCheckRejectsEveryNonCanonicalWord() {
+    var plan = LayoutTest.choice();
+    int boolSlot = boolSlot(plan);
+    byte[] slab = SlabCodec.decode(plan.layout(), LayoutTest.wire().field(5, 1).bytes());
+    for (int bad : new int[] {2, 0x100, 0x00000100, -1, Integer.MIN_VALUE, 255}) {
+      byte[] mutated = slab.clone();
+      putInt(mutated, boolSlot, bad);
+      assertEquals("rejected: Invalid slab structure", copied(plan, mutated, LIMITS),
+          "copyOf rejects 0x" + Integer.toHexString(bad));
+      assertAgree(plan, mutated, LIMITS, "non-canonical 0x" + Integer.toHexString(bad));
+    }
+  }
 }
