@@ -9,6 +9,7 @@ import dev.elide.truffledata.bebop.kernel.jvm.FfmValidator;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -190,5 +191,61 @@ final class KernelDifferentialTest {
     bad[bad.length - 1] = 0x7F;
     assertEquals(Kind.MALFORMED, assertThrows(BebopException.class, () -> table.open(bad, NATIVE)).kind());
     assertThrows(IllegalArgumentException.class, () -> FfmValidator.load(Path.of("/nonexistent/libbebop.so")));
+  }
+
+  /**
+   * The {@link FfmValidator} is documented thread-safe; its program is built once and shared
+   * immutable. A concurrent first use of a fresh codec must not hand a partially-published program
+   * to native code, so valid input is accepted by every racing reader and a known-bad mutant is
+   * rejected identically to the Java reference.
+   */
+  @Test
+  void concurrentFirstUseAgreesWithReference() throws Exception {
+    int threads = 8;
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(threads)) {
+      for (BebopType root :
+          new BebopType[] {
+            ref("Everything"),
+            ref("Table"),
+            ref("Tree"),
+            ref("Shape"),
+            ref("Strict"),
+            BebopType.array(BYTE),
+            BebopType.array(INT32),
+            STRING,
+            TIMESTAMP,
+            FLOAT16,
+            BOOL,
+            UINT128,
+          }) {
+        for (BebopProfile profile : new BebopProfile[] {BebopProfile.GENERAL, Fixtures.STRICT}) {
+          BebopCodec codec = BebopCodec.compile(Fixtures.SCHEMA, root, profile, BebopLimits.DEFAULT);
+          byte[] good = codec.encode(Gen.value(new Random(root.hashCode() ^ profile.hashCode()), root, 0));
+          byte[] mutant = Gen.mutate(new Random(profile.hashCode()), good);
+          String expectedGood = outcome(BebopValidator.JAVA, codec, good);
+          String expectedMutant = outcome(BebopValidator.JAVA, codec, mutant);
+          // The native validator must agree with the reference on the same fresh codec.
+          assertEquals(expectedGood, outcome(NATIVE, codec, good));
+          assertEquals(expectedMutant, outcome(NATIVE, codec, mutant));
+          var start = new java.util.concurrent.CountDownLatch(1);
+          var futures = new ArrayList<java.util.concurrent.Future<String>>();
+          for (int t = 0; t < threads; t++) {
+            final byte[] input = t % 2 == 0 ? good : mutant;
+            final String expected = t % 2 == 0 ? expectedGood : expectedMutant;
+            futures.add(
+                pool.submit(
+                    () -> {
+                      start.await();
+                      return outcome(NATIVE, codec, input);
+                    }));
+          }
+          start.countDown();
+          for (int t = 0; t < threads; t++) {
+            String expected = t % 2 == 0 ? expectedGood : expectedMutant;
+            assertEquals(expected, futures.get(t).get(), codec.rootType() + " " + codec.profile() + " worker " + t);
+          }
+        }
+      }
+    }
   }
 }
