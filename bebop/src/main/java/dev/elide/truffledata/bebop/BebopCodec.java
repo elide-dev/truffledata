@@ -48,7 +48,7 @@ public final class BebopCodec {
   private final BebopType rootType;
   final Node root;
   final Layouts layouts = new Layouts();
-  private byte @Nullable [] program;
+  private volatile byte @Nullable [] program;
 
   private BebopCodec(
       BebopSchema schema, BebopProfile profile, BebopLimits limits, BebopType rootType, Node root) {
