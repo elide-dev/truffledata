@@ -7,6 +7,7 @@ import com.google.protobuf.Descriptors.FileDescriptor;
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.Type;
 import dev.elide.truffledata.jdbc.*;
+import dev.elide.truffledata.jdbc.postgresql.PostgresqlAdapter;
 import dev.elide.truffledata.protobuf.ProtobufAdapter;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -15,6 +16,7 @@ import java.util.*;
 import org.graalvm.polyglot.*;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.postgresql.util.PGobject;
 
 /** Executable samples: generated protobuf and descriptor sets, JDBC fixtures, and native SQLite. */
 class IntegrationTest {
@@ -205,6 +207,62 @@ class IntegrationTest {
   }
 
   @Test
+  void postgresqlBitStringColumnsAreAnyNotBoolean() throws Exception {
+    // pgjdbc reports both bit(1) and bit(n>1) as Types.BIT, but only bit(1) returns a Boolean;
+    // bit(n>1) returns a PGobject bit string. The contract must be ANY (matching varbit), not
+    // BOOLEAN — otherwise Values.validate rejects the String on every row.
+    var metadata =
+        proxy(
+            ResultSetMetaData.class,
+            (name, args) -> {
+              if (name.equals("getColumnCount")) return 3;
+              int i = (Integer) Objects.requireNonNull(args)[0] - 1;
+              return switch (name) {
+                case "getColumnLabel" -> new String[] {"b1", "b6", "vb"}[i];
+                case "getColumnType" -> new int[] {Types.BIT, Types.BIT, Types.OTHER}[i];
+                case "getColumnTypeName" -> new String[] {"bit", "bit", "varbit"}[i];
+                case "isNullable" -> ResultSetMetaData.columnNullable;
+                case "isSigned" -> true;
+                case "getPrecision" -> new int[] {1, 6, 6}[i];
+                case "getScale" -> 0;
+                default -> throw new UnsupportedOperationException(name);
+              };
+            });
+    Schema schema =
+        JdbcContracts.describe(metadata, JdbcContracts.Dialect.POSTGRESQL, Limits.DEFAULT);
+    assertEquals(Field.Kind.BOOLEAN, schema.field(0).kind());
+    assertEquals(Field.Kind.ANY, schema.field(1).kind());
+    assertEquals(Field.Kind.ANY, schema.field(2).kind());
+    // MySQL is unaffected: Types.BIT always maps to BOOLEAN regardless of type name or precision.
+    Schema mysqlSchema =
+        JdbcContracts.describe(metadata, JdbcContracts.Dialect.MYSQL, Limits.DEFAULT);
+    assertEquals(Field.Kind.BOOLEAN, mysqlSchema.field(0).kind());
+    assertEquals(Field.Kind.BOOLEAN, mysqlSchema.field(1).kind());
+    assertEquals(Field.Kind.ANY, mysqlSchema.field(2).kind());
+    // The adapter decoder turns the PGobject pgjdbc produces for bit(n>1) into a String the ANY
+    // contract accepts; bit(1) still arrives as a Boolean.
+    var decoder = PostgresqlAdapter.INSTANCE.decoder(metadata, schema, Limits.DEFAULT);
+    var bit6 = new PGobject();
+    bit6.setType("bit");
+    bit6.setValue("101010");
+    ResultSet result =
+        proxy(
+            ResultSet.class,
+            (name, args) ->
+                switch (name) {
+                  case "getObject" -> {
+                    int col = (Integer) Objects.requireNonNull(args)[0] - 1;
+                    yield col == 0 ? Boolean.TRUE : bit6;
+                  }
+                  default -> throw new UnsupportedOperationException(name);
+                });
+    assertEquals(true, decoder.read(result, 1));
+    assertEquals("101010", decoder.read(result, 2));
+    assertEquals("101010", decoder.read(result, 3));
+    Values.validate(schema.field(1), "101010");
+  }
+
+  @Test
   void nativeSqliteContractAndGuestExample() throws Exception {
     Class.forName("org.sqlite.JDBC");
     try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:");
@@ -303,6 +361,8 @@ class IntegrationTest {
                             Types.INTEGER, Types.VARCHAR, Types.BIGINT, Types.DECIMAL, Types.BIT
                           }
                           [i];
+                  case "getColumnTypeName" ->
+                      new String[] {"int4", "varchar", "int8", "numeric", "bool"}[i];
                   case "isNullable" ->
                       i == 2 ? ResultSetMetaData.columnNullable : ResultSetMetaData.columnNoNulls;
                   case "isSigned" -> !mysql || i != 0;
