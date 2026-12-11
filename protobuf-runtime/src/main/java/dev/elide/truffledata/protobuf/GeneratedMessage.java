@@ -220,6 +220,8 @@ public abstract class GeneratedMessage extends AbstractRow implements ProtoAcces
 
   @ExportMessage
   static long readLong(GeneratedMessage row, int index) throws UnexpectedResultException {
+    if (index < 0 || index >= row.descriptor.size())
+      throw new ContractViolation("Invalid generated field/type");
     if (row.descriptor.field(index).kind() == Field.Kind.INT64) return row.getLong(index);
     Object value = row.get(index);
     if (value instanceof Long number) return number;
@@ -228,12 +230,16 @@ public abstract class GeneratedMessage extends AbstractRow implements ProtoAcces
 
   @ExportMessage
   static double readDouble(GeneratedMessage row, int index) throws UnexpectedResultException {
+    if (index < 0 || index >= row.descriptor.size())
+      throw new ContractViolation("Invalid generated field/type");
     if (row.descriptor.field(index).kind() == Field.Kind.FLOAT64) return row.getDouble(index);
     throw new UnexpectedResultException(row.get(index));
   }
 
   @ExportMessage
   static boolean readBoolean(GeneratedMessage row, int index) throws UnexpectedResultException {
+    if (index < 0 || index >= row.descriptor.size())
+      throw new ContractViolation("Invalid generated field/type");
     if (row.descriptor.field(index).kind() == Field.Kind.BOOLEAN) return row.getBoolean(index);
     throw new UnexpectedResultException(row.get(index));
   }
