@@ -959,6 +959,176 @@ final class YamlEmitterTest {
     });
   }
 
+  /** A pending core tag that contradicts a string value is rejected; string tags round-trip. */
+  @Test
+  void taggedStringScalarsRejectContradictingTags() {
+    // A core tag that contradicts a string reads back as a different kind, or fails to decode.
+    // !!int on "123" would otherwise emit !!int 123, which reads back as the integer 123.
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:int");
+        w.value("123");
+      }
+    });
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:int");
+        w.value("not a number");
+      }
+    });
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:bool");
+        w.value("true");
+      }
+    });
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:null");
+        w.value("x");
+      }
+    });
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:float");
+        w.value("1.5");
+      }
+    });
+    // A collection tag is never a scalar.
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:seq");
+        w.value("x");
+      }
+    });
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:map");
+        w.value("x");
+      }
+    });
+    // The literal-block spelling of a string is guarded before it is chosen.
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:int");
+        w.style(Style.LITERAL);
+        w.value("line one\nline two");
+      }
+    });
+    // !!binary / !!timestamp reject content the decoder would reject.
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:binary");
+        w.value("not base64!");
+      }
+    });
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.tag("tag:yaml.org,2002:timestamp");
+        w.value("not a date");
+      }
+    });
+
+    // String-compatible tags are accepted and round-trip as strings.
+    // !!str forces string resolution: a numeric-looking string reads back as the string.
+    assertEquals("!!str 123\n", writePlain(w -> {
+      w.tag("tag:yaml.org,2002:str");
+      w.value("123");
+    }));
+    List<String> strEvents = reparse(YamlSchema.CORE, "!!str 123\n", false);
+    assertTrue(strEvents.contains("string:123"));
+    assertFalse(strEvents.contains("i64:123"));
+    // A local tag and the non-specific tag are strings.
+    assertEquals("!local x\n", writePlain(w -> {
+      w.tag("!local");
+      w.value("x");
+    }));
+    assertEquals("! x\n", writePlain(w -> {
+      w.tag("!");
+      w.value("x");
+    }));
+    assertDoesNotThrow(() -> reparse(YamlSchema.CORE, "!local x\n", false));
+    // !!binary and !!timestamp are accepted when their content validates as the decoder does.
+    assertEquals("!!binary SGVsbG8=\n", writePlain(w -> {
+      w.tag("tag:yaml.org,2002:binary");
+      w.value("SGVsbG8=");
+    }));
+    assertDoesNotThrow(() -> reparse(YamlSchema.CORE, "!!binary SGVsbG8=\n", true));
+    assertEquals("!!timestamp 2001-12-15\n", writePlain(w -> {
+      w.tag("tag:yaml.org,2002:timestamp");
+      w.value("2001-12-15");
+    }));
+    assertDoesNotThrow(() -> reparse(YamlSchema.CORE, "!!timestamp 2001-12-15\n", true));
+    // A valid !!str literal block still emits.
+    String literal = writePlain(w -> {
+      w.tag("tag:yaml.org,2002:str");
+      w.style(Style.LITERAL);
+      w.value("line one\nline two\n");
+    });
+    assertTrue(literal.startsWith("!!str |"));
+
+    // A contradicting tag on a string key is rejected on the key path too.
+    assertThrows(IllegalArgumentException.class, () -> {
+      try (YamlWriter w = new YamlWriter(new StringBuilder())) {
+        w.beginMapping();
+        w.tag("tag:yaml.org,2002:int");
+        w.key("123");
+        w.end();
+      }
+    });
+    // A string key under !!str is accepted and round-trips as a string key.
+    StringBuilder strKey = new StringBuilder();
+    try (YamlWriter w = new YamlWriter(strKey)) {
+      w.beginMapping();
+      w.tag("tag:yaml.org,2002:str");
+      w.key("123");
+      w.value("v");
+      w.end();
+    }
+    assertEquals("!!str \"123\": v\n", strKey.toString());
+    // A typed (non-string) key is not validated as a string: !!int on an integer key is fine.
+    StringBuilder intKey = new StringBuilder();
+    try (YamlWriter w = new YamlWriter(intKey)) {
+      w.beginMapping();
+      w.tag("tag:yaml.org,2002:int");
+      w.key("123", KeyKind.INT);
+      w.value("v");
+      w.end();
+    }
+    assertEquals("!!int 123: v\n", intKey.toString());
+
+    // The buffered sort-keys replay path validates recorded TAG + STRING events too.
+    assertThrows(IllegalArgumentException.class, () -> {
+      StringBuilder o = new StringBuilder();
+      try (YamlWriter w = new YamlWriter(o, YamlEmitOptions.DEFAULT.withSortKeys(true))) {
+        w.beginMapping();
+        w.key("a");
+        w.tag("tag:yaml.org,2002:int");
+        w.value("123");
+        w.end();
+      }
+    });
+    StringBuilder sorted = new StringBuilder();
+    try (YamlWriter w = new YamlWriter(sorted, YamlEmitOptions.DEFAULT.withSortKeys(true))) {
+      w.beginMapping();
+      w.key("a");
+      w.tag("tag:yaml.org,2002:str");
+      w.value("123");
+      w.key("b");
+      w.value("x");
+      w.end();
+    }
+    assertEquals("a: !!str 123\nb: x\n", sorted.toString());
+  }
+
+  static String writePlain(java.util.function.Consumer<YamlWriter> body) {
+    StringBuilder out = new StringBuilder();
+    try (YamlWriter w = new YamlWriter(out, YamlEmitOptions.DEFAULT)) {
+      body.accept(w);
+    }
+    return out.toString();
+  }
+
   @Test
   void keys() {
     StringBuilder out = new StringBuilder();
