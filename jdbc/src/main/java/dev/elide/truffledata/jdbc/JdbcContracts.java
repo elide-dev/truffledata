@@ -44,7 +44,16 @@ public final class JdbcContracts {
                 new Field(
                     name, Field.Kind.FLOAT64, nullable, false, Constraints.NONE.withFloatBits(32));
             case Types.FLOAT, Types.DOUBLE -> new Field(name, Field.Kind.FLOAT64, nullable, false);
-            case Types.BIT, Types.BOOLEAN -> new Field(name, Field.Kind.BOOLEAN, nullable, false);
+            // pgjdbc reports both bit(1) and bit(n>1) as Types.BIT, but only bit(1) returns a
+            // Boolean; bit(n>1) returns a PGobject bit string. The type name ("bool" vs "bit")
+            // and precision distinguish genuine booleans from bit strings.
+            case Types.BIT ->
+                dialect == Dialect.POSTGRESQL
+                        && !"bool".equals(metadata.getColumnTypeName(i))
+                        && metadata.getPrecision(i) != 1
+                    ? new Field(name, Field.Kind.ANY, nullable, false)
+                    : new Field(name, Field.Kind.BOOLEAN, nullable, false);
+            case Types.BOOLEAN -> new Field(name, Field.Kind.BOOLEAN, nullable, false);
             case Types.NUMERIC, Types.DECIMAL -> new Field(name, Field.Kind.EXACT, nullable, false);
             case Types.CHAR,
                 Types.NCHAR,
