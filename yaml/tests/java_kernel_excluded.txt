@@ -66,3 +66,10 @@ HMQ5@retain	native omits the raw span of a quoted implicit block key; the Java k
 HMQ5@yaml11	native omits the raw span of a quoted implicit block key; the Java kernel keeps it
 LQZ7@retain	native omits the raw span of a quoted implicit block key; the Java kernel keeps it
 LQZ7@yaml11	native omits the raw span of a quoted implicit block key; the Java kernel keeps it
+#
+# 3. Policy ordering of an implicit complex key: with more than one pending anchor, rapidyaml
+#    classifies the flow collection as a complex key at the `[` token and raises YAML complex key
+#    before emitting any scalar event; the Java kernel streams the key's contents first, resolves the
+#    implicit scalars, and raises YAML JSON schema. The two kernels reject the same input under
+#    different policies, so the differential must surface it rather than collapse it to "syntax".
+6BFJ@json	native raises YAML complex key at the flow-seq start (two pending anchors) before resolving the implicit key's scalars; the Java kernel resolves them first and raises YAML JSON schema (json mode only: the other five modes agree on YAML complex key)
