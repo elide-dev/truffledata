@@ -120,4 +120,43 @@ final class YamlDecimalZeroSpanTest {
       probe(session);
     }
   }
+
+  private static void probeHuge(YamlSession session) throws Exception {
+    // A tagged quoted scalar (!!int "999...9") with 20k digits is published as a DECIMAL with a
+    // 0 raw span under retainSource=false. Its digit spelling is far past the 8192-byte parse
+    // guard, so every number interop read must short-circuit to "fits nothing" without paying
+    // the superlinear BigDecimal parse cost. numberText() still returns the full spelling.
+    String huge = "9".repeat(20_000);
+    try (YamlMessage message = session.decode(bytes("h: !!int \"" + huge + "\"\n"))) {
+      TapeValue h = message.root().member("h");
+      assertEquals(TapeValue.Kind.NUMBER, h.kind());
+      var interop = InteropLibrary.getUncached();
+      assertTrue(interop.isNumber(h));
+      long start = System.nanoTime();
+      assertFalse(interop.fitsInBigInteger(h));
+      assertFalse(interop.fitsInLong(h));
+      assertFalse(interop.fitsInInt(h));
+      assertFalse(interop.fitsInDouble(h));
+      long elapsed = System.nanoTime() - start;
+      assertTrue(
+          elapsed < 2_000_000_000L,
+          "zero-span huge decimal must stay cheap: " + elapsed + "ns");
+      assertThrows(UnsupportedMessageException.class, () -> interop.asBigInteger(h));
+      assertThrows(UnsupportedMessageException.class, () -> interop.asLong(h));
+      assertThrows(UnsupportedMessageException.class, () -> interop.asDouble(h));
+      assertEquals(huge, h.numberText());
+    }
+  }
+
+  @Test void javaKernelHugeZeroSpanDecimalStaysCheap() throws Exception {
+    try (YamlSession session = YamlJava.openSession()) {
+      probeHuge(session);
+    }
+  }
+
+  @Test void nativeKernelHugeZeroSpanDecimalStaysCheap() throws Exception {
+    try (YamlSession session = YamlJvm.openSession(library())) {
+      probeHuge(session);
+    }
+  }
 }

@@ -606,8 +606,11 @@ public class TapeValue implements TruffleObject {
   @TruffleBoundary
   private static @org.jspecify.annotations.Nullable BigDecimal decimal(TapeOwner owner, long node) {
     // BigDecimal parsing is superlinear in digits: tokens past the bound fit no type and are never
-    // parsed here (numberText still returns them exactly).
-    if ((int) owner.lexical(node) > MAX_DECIMAL_TOKEN_BYTES) return null;
+    // parsed here (numberText still returns them exactly). A 0 raw span DECIMAL has no source
+    // token but can still carry arbitrarily long pooled digits, so bound the parsed spelling by
+    // the larger of the lexical span and the pooled/owned text length.
+    int spelling = Math.max((int) owner.lexical(node), (int) owner.tape.length(node));
+    if (spelling > MAX_DECIMAL_TOKEN_BYTES) return null;
     try {
       return new BigDecimal(owner.numberText(node));
     } catch (NumberFormatException | ArithmeticException overflow) {
