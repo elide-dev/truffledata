@@ -137,7 +137,7 @@ public class SlabRow extends AbstractRow implements ProtoAccess {
     long bits =
         switch (kind) {
           case DOUBLE, INT64, UINT64, FIXED64, SFIXED64, SINT64 -> SlabFormat.getLong(slab, at);
-          case BOOL -> getUnsignedByte(slab, at);
+          case BOOL -> getInt(slab, at);
           default -> getInt(slab, at);
         };
     return switch (kind) {

@@ -383,6 +383,16 @@ final class SlabVerifier {
         }
         return used;
       }
+      case BOOL -> {
+        // Scalar BOOL slots occupy 4 bytes and must hold exactly 0 or 1 (docs/SLAB.md,
+        // SlabReference); LIST_BOOL elements are 1 byte each and read as != 0, so only the
+        // singular slot kind is range-checked.
+        if (layout.kind(type, ordinal) == Layout.SlotKind.BOOL) {
+          int bits = getInt(bytes, at);
+          if (bits != 0 && bits != 1) throw bad();
+        }
+        return used;
+      }
       default -> {
         return used;
       }
@@ -515,6 +525,15 @@ final class SlabVerifier {
               && SlabCodec.utf16(bytes, payload(bytes, header), length) != utf16Length(bytes, header))
             throw bad();
         } else if (ascii(bytes, header) || getInt(bytes, header + STRING_UTF16) != 0) throw bad();
+      }
+      case BOOL -> {
+        // Scalar BOOL slots occupy 4 bytes and must hold exactly 0 or 1 (docs/SLAB.md,
+        // SlabReference); LIST_BOOL elements are 1 byte each and read as != 0, so only the
+        // singular slot kind is range-checked.
+        if (layout.kind(type, ordinal) == Layout.SlotKind.BOOL) {
+          int bits = getInt(bytes, at);
+          if (bits != 0 && bits != 1) throw bad();
+        }
       }
       default -> {}
     }
