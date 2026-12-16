@@ -1,5 +1,6 @@
 actions:
   - name: TruffleData main
+    timeout: 2h
     container_image: ubuntu-24.04
     resource_requests: {cpu: 8, memory: 16GB, disk: 50GB}
     triggers:
@@ -8,6 +9,7 @@ actions:
       - run: bazel run //bazel/gazelle:check --config=workflows
       - run: bazel test //... --config=workflows
   - name: TruffleData pull request
+    timeout: 2h
     container_image: ubuntu-24.04
     resource_requests: {cpu: 8, memory: 16GB, disk: 50GB}
     triggers:
