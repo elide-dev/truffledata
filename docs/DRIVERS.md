@@ -10,7 +10,7 @@ provide a different adapter through the same opt-in API.
 | --- | --- | --- |
 | `truffledata-jdbc-mysql` | Connector/J 26.10.0 | MySQL 8.4.13 |
 | `truffledata-jdbc-postgresql` | pgJDBC 42.7.15 | PostgreSQL 18.6 |
-| `truffledata-jdbc-sqlite` | Xerial 3.55.0.0 | Pending acceptance |
+| `truffledata-jdbc-sqlite` | Xerial 3.55.0.0 | SQLite 3.55.0 |
 
 Observed versions reflect completed acceptance runs. The BOM also manages Protobuf 4.37.0 and the Elide GraalVM
 25.7.0-elide.7 API/runtime/language versions. Driver versions remain overridable;
