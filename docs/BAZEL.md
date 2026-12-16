@@ -2,6 +2,20 @@
 
 The workspace follows Komodo's Bazel/BuildBuddy configuration, with an independent `elide-dev/truffledata/v1` cache namespace. It does not share Komodo's application cache namespace or invent a repository hosting URL.
 
+## Bazelisk and Java compilation
+
+Run `bazel --version` through Bazelisk. The workspace pins Bazel 9.3.3 in
+`.bazelversion` and selects [Banda Preview 4](https://github.com/elide-dev/banda/releases/tag/v9.3.3-trufflestar.4)
+in `.bazeliskrc`. Expect `bazel 9.3.3-trufflestar.4`. Banda runs the Bazel server
+with TruffleStar. Java targets still use the pinned Java 25 toolchain.
+
+The [rules_elide JavaBuilder adapter](https://github.com/elide-dev/rules_elide/blob/a4ed40d092d21f8f4aaafa2eecba60398bbaf817/elide/java/toolchain.bzl)
+routes supported compile actions to Elide 1.6.4 and forwards the GraalVM system modules.
+The stock JavaBuilder bootstraps the adapter and handles unsupported requests such as
+native header generation. Look for `[elide-javabuilder]` in the build log to see which
+compiler handled an action. Keep the Truffle processors, Error Prone, NullAway and
+Trufflecheck settings in `bazel/java.bzl` on both paths.
+
 ## Execution and caches
 
 `bazel build` and `bazel test` default to `--config=remote`: Linux amd64 targets and execution platform, BuildBuddy RBE, Firecracker isolation, a digest-pinned executor image, and no network inside build actions. All compilation/test toolchains are declared Bazel inputs. Remote execution failure does not silently fall back to a local compiler.

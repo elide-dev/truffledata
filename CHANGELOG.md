@@ -5,7 +5,8 @@
 
 ### Features
 
-* **deps:** adopt GraalVM 25.7.0-elide.7, toolchain 2026.12.3 and Myna 0.26.0 ([b9bcc5f](https://github.com/elide-dev/truffledata/commit/b9bcc5f4e75dcf880f2783cc6c1da42de2204272))
+* **build:** use Banda Preview 4 through Bazelisk and the rules_elide JavaBuilder adapter for Java 25.
+* **deps:** adopt GraalVM 25.7.0-elide.7, toolchain 2026.12.3 and Myna 0.28.0.
 
 
 ### Bug Fixes

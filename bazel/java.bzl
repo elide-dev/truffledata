@@ -9,7 +9,8 @@ NULLAWAY_OPTS = [
     "-XepOpt:NullAway:OnlyNullMarked=true",
     "-XepOpt:NullAway:JSpecifyMode=true",
     "-XepOpt:NullAway:TreatGeneratedAsUnannotated=true",
-    "-XepExcludedPaths:.*/_javac/.*",
+    # Only processor output directories from stock and Elide JavaBuilder.
+    "-XepExcludedPaths:.*/(_javac|elide-javabuilder-gensrc[0-9]+)/.*",
 ]
 
 # trufflecheck (third_party/trufflecheck, profiles/jvm/errorprone.args): every Truffle rule at the

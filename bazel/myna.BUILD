@@ -5,6 +5,7 @@ java_binary(
     name = "generator",
     srcs = glob(["src/main/java/**/*.java"]),
     main_class = "dev.elide.myna.cli.Main",
+    deps = ["@maven//:org_jspecify_jspecify"],
     visibility = ["//visibility:public"],
 )
 
@@ -22,6 +23,7 @@ java_library(
     deps = [
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_jspecify_jspecify",
     ],
 )
 
@@ -52,6 +54,7 @@ java_library(
         "@//bazel:truffle_processor",
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_jspecify_jspecify",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )

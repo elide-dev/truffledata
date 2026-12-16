@@ -267,3 +267,11 @@ and updates to the Rust and Maven dependencies touched by the refresh. Release
 for the tag, Maven payloads and GitHub downloads. Publish to Elide Maven and
 GitHub after green CI and verify the public files. Central remains deferred
 under #28.
+
+# 0.24.0 release authorization (2026-12-16)
+
+Sam requested the integration fixes, Myna 0.28.0, Banda via Bazelisk and rules_elide
+for Java compilation, then instructed “no benchmarks right now here please, just
+ship a release and let CI verify”. Land #182 after green CI, use the shared signer
+for the tag, Maven payloads and GitHub downloads, publish to Elide Maven and
+GitHub, and verify the public artifacts. Leave Central deferred under #28.
