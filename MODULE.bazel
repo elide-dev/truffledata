@@ -22,12 +22,12 @@ git_override(
     remote = "https://github.com/sgammon/rules_graalvm.git",
 )
 
-GRAALVM = "25.6.0-elide.10"
+GRAALVM = "25.7.0-elide.7"
 
 GRAALVM_DISTS = {
-    "macos-aarch64": "5a68238596f8195c4b1694e47301e045b93fddfaead64e1243c3726ba78834f7",
-    "linux-x64": "c5ee8a6c4b6e0fbac61ac7769fd18f400fbe070b26ffbf2b3a85daebd67b7663",
-    "linux-aarch64": "61a3803778ed522ce927448f0df6c0407434fe778ae31c6a79f75461d7a1c8b9",
+    "macos-aarch64": "b8bf071109c1e90bf999604c97677cddbe53f8e8c77a7d4dbb0cc9f1dd5394b9",
+    "linux-x64": "751439052d4c55031f19978d4b1a50e5cf659cd1e807d705e10f3d6181be9815",
+    "linux-aarch64": "395741704886f9ed655efce4aa495ae6d0b7f46f3d3510f8c00570edc61c93ff",
 }
 
 # The fork names its archives macos-aarch64, linux-amd64 and linux-aarch64.
@@ -36,9 +36,9 @@ GRAALVM_ARCHIVES = {key: key.replace("x64", "amd64") for key in GRAALVM_DISTS}
 # The EE toolchain profile (docs/NATIVE_BENCHMARKS.md): the fork's Oracle GraalVM overlay of the same release, the test and
 # run runtime under --config=ee (compilation stays on CE). Its budgets and graph expectations are tracked separately.
 GRAALVM_EE_DISTS = {
-    "macos-aarch64": "e33ad544000547165b689d78ed32be4b57eb4c0a24d8157be23e06be9f71a36c",
-    "linux-x64": "e02b0184c1250a0bd2345169d7d416985fba59ccc82b2b6e3abb28bade7561ef",
-    "linux-aarch64": "d29c1a52949c5775ab48eb2a04ae831a69c1f8aeacdd3bdc73a342693db71305",
+    "macos-aarch64": "d09e825b8451ab8282bd7d3c9bd5f81b1a99f45d1086410b2777db34f1993de7",
+    "linux-x64": "cfbf2aaaa4824da62c408f8842812dd73a36cbe76a37c8a33be3ab155cf4ee49",
+    "linux-aarch64": "de12abc20516b59779ae44a9b512109e169bd498e196d5bd1c1d77e030d9f896",
 }
 
 # One repository per platform and edition (graalvm_<os>_<cpu>, graalvm_ee_<os>_<cpu>), its toolchains constrained to that
@@ -135,21 +135,22 @@ maven.install(
     ]] + [
         "org.jspecify:jspecify:1.0.1",
         "com.uber.nullaway:nullaway:0.14.4",
-        "com.google.errorprone:error_prone_core:2.53.0",
-        "com.google.errorprone:error_prone_type_annotations:2.53.0",
+        "com.google.errorprone:error_prone_core:2.54.0",
+        "com.google.errorprone:error_prone_type_annotations:2.54.0",
         # Truffle/Native Image Error Prone rules (//bazel:trufflecheck); same release as the
         # third_party/trufflecheck submodule, which carries the agent skill and profiles.
         "dev.elide:trufflecheck-errorprone:0.2.0",
-        "com.google.protobuf:protobuf-java:4.36.2",
-        "com.google.protobuf:protobuf-java-util:4.36.2",
+        "com.google.code.gson:gson:2.15.0",
+        "com.google.protobuf:protobuf-java:4.37.0",
+        "com.google.protobuf:protobuf-java-util:4.37.0",
         "com.h2database:h2:2.5.252",
-        "org.xerial:sqlite-jdbc:3.54.1.0",
+        "org.xerial:sqlite-jdbc:3.55.0.0",
         "org.postgresql:postgresql:42.7.15",
         "com.mysql:mysql-connector-j:26.10.0",
-        "org.junit.jupiter:junit-jupiter:5.11.4",
-        "org.junit.platform:junit-platform-console:1.11.4",
-        "org.junit.platform:junit-platform-launcher:1.11.4",
-        "org.junit.platform:junit-platform-reporting:1.11.4",
+        "org.junit.jupiter:junit-jupiter:5.14.5",
+        "org.junit.platform:junit-platform-console:1.14.5",
+        "org.junit.platform:junit-platform-launcher:1.14.5",
+        "org.junit.platform:junit-platform-reporting:1.14.5",
         "org.openjdk.jmh:jmh-core:1.37",
         "org.openjdk.jmh:jmh-generator-annprocess:1.37",
         "com.google.googlejavaformat:google-java-format:2.0.0",
@@ -158,12 +159,12 @@ maven.install(
         # commons-csv is declared below as a test-only artifact (also the differential-test oracle).
         "de.siegmar:fastcsv:4.4.1",
         "com.univocity:univocity-parsers:2.9.1",
-        "com.fasterxml.jackson.dataformat:jackson-dataformat-csv:2.23.0",
+        "com.fasterxml.jackson.dataformat:jackson-dataformat-csv:2.23.1",
         # Benchmark-only JSON competitors (//benchmarks/comparison, the JSON scoreboard); no library
         # depends on them. Jackson streaming and databind share the CSV competitor's version.
-        "com.fasterxml.jackson.core:jackson-databind:2.23.0",
+        "com.fasterxml.jackson.core:jackson-databind:2.23.1",
         # Benchmark-only YAML competitors; no published module depends on them.
-        "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.0",
+        "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.1",
         "org.yaml:snakeyaml:2.7",
         "com.alibaba.fastjson2:fastjson2:2.0.66",
         "com.dslplatform:dsl-json:2.1.0",
@@ -219,12 +220,12 @@ go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk", dev_dependency 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
 # ---- C/C++: elide-dev/toolchain (LLVM 23, libc++, lld, ThinLTO bitcode sysroots).
-ELIDE_TOOLCHAIN = "2026.12.2"
+ELIDE_TOOLCHAIN = "2026.12.3"
 
 ELIDE_TOOLCHAIN_BUNDLES = {
-    "darwin_arm64": ("darwin-arm64", "7fb7ab8fcd21d6ede38f36629c1caaad06af0e66440c70b12187f6814eb14f46"),
-    "linux_amd64": ("linux-amd64", "0bd933db8c151df18629508f4a3281284ff5db5134c47dc2954292a3cea76289"),
-    "linux_arm64": ("linux-arm64", "42ec90f16c09f1a7448a4d668fe7e3cf7e2ba46ca85b9b60d6aec27c6443a476"),
+    "darwin_arm64": ("darwin-arm64", "6645ec886c0c9e044ea53348f36100d9d9813592c3a5f11ef19f0551428a5d07"),
+    "linux_amd64": ("linux-amd64", "3dd2e9193d28a5dd826adf10ee2c13d502599d781cdb465d0dfef5a425f3f30a"),
+    "linux_arm64": ("linux-arm64", "0764a8cbead7155b59b46a54f9f1d9012ad538c4d12df0d6638e5c11ed97d3f0"),
 }
 
 [http_archive(
@@ -284,7 +285,7 @@ http_file(
 # Optional Buffa backend: reproducible Rust compilation under the same RBE toolchain.
 bazel_dep(name = "rules_rust", version = "0.74.0")
 
-# Match elide-dev/toolchain v2026.12.2 rustversion.
+# Match elide-dev/toolchain v2026.12.3 rustversion.
 RUST_VERSION = "beta/2026-11-28"
 
 RUST_SHA256S = {
@@ -374,10 +375,10 @@ use_repo(crate, "crates", simdutf_src = "crates__simdutf-0.7.0")
 http_archive(
     name = "myna",
     build_file = "//bazel:myna.BUILD",
-    sha256 = "648bda474a44245267fe14ee69969853e73dc8dbdd4d398146312f6a15af659b",
-    strip_prefix = "myna-0.25.0",
+    sha256 = "0a0628b0b94dba127188911f11c474a7f792a7a567a9306dab064be54fd11f56",
+    strip_prefix = "myna-0.26.0",
     type = "tar.gz",
-    urls = ["https://github.com/elide-dev/myna/releases/download/v0.25.0/myna-source-0.25.0.tar.gz"],
+    urls = ["https://github.com/elide-dev/myna/releases/download/v0.26.0/myna-source-0.26.0.tar.gz"],
 )
 
 # Production JSON adapter: match the parser qualified by Myna's value ABI tests.

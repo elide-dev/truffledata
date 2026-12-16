@@ -16,7 +16,7 @@ release_version(
 )
 
 COMMON = [
-    "org.graalvm.truffle:truffle-api:25.6.0-elide.10",
+    "org.graalvm.truffle:truffle-api:25.7.0-elide.7",
     "org.jspecify:jspecify:1.0.1",
 ]
 
@@ -455,11 +455,11 @@ test_suite(
     ] if module == "rkyv" else []) + ([
         "org.capnproto:runtime:0.1.16",
     ] if module == "capnp" else []) + ([
-        "com.google.protobuf:protobuf-java:4.36.2",
-        "com.google.protobuf:protobuf-java-util:4.36.2",
+        "com.google.protobuf:protobuf-java:4.37.0",
+        "com.google.protobuf:protobuf-java-util:4.37.0",
         "dev.elide:truffledata-protobuf-runtime:{version}",
     ] if module == "protobuf" else []) + ([
-        "com.google.code.gson:gson:2.8.9",
+        "com.google.code.gson:gson:2.15.0",
     ] if module == "protobuf-runtime" else []) + ([
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "dev.elide:truffledata-protobuf-buffa-bindings:{version}",
@@ -512,8 +512,8 @@ test_suite(
         "csv-native",
         "csv-jvm",
     ] else []) + ([
-        "org.graalvm.sdk:nativeimage:25.6.0-elide.10",
-        "org.graalvm.sdk:word:25.6.0-elide.10",
+        "org.graalvm.sdk:nativeimage:25.7.0-elide.7",
+        "org.graalvm.sdk:word:25.7.0-elide.7",
     ] if module in [
         "cells",
         "rkyv",
@@ -530,7 +530,7 @@ test_suite(
         "csv-native",
     ] or module in CELLS_ROUTES else []) + ([
         "dev.elide:truffledata-jdbc:{version}",
-        "org.xerial:sqlite-jdbc:3.54.1.0",
+        "org.xerial:sqlite-jdbc:3.55.0.0",
     ] if module == "jdbc-sqlite" else []) + ([
         "dev.elide:truffledata-jdbc:{version}",
         "com.mysql:mysql-connector-j:26.10.0",
@@ -552,11 +552,11 @@ maven_bom(
         "com.mysql:mysql-connector-j:26.10.0",
         "org.capnproto:runtime:0.1.16",
         "org.postgresql:postgresql:42.7.15",
-        "org.xerial:sqlite-jdbc:3.54.1.0",
-        "com.google.protobuf:protobuf-java:4.36.2",
-        "com.google.protobuf:protobuf-java-util:4.36.2",
+        "org.xerial:sqlite-jdbc:3.55.0.0",
+        "com.google.protobuf:protobuf-java:4.37.0",
+        "com.google.protobuf:protobuf-java-util:4.37.0",
         "org.snakeyaml:snakeyaml-engine:3.2",
-    ] + [coordinate + ":25.6.0-elide.10" for coordinate in [
+    ] + [coordinate + ":25.7.0-elide.7" for coordinate in [
         "org.graalvm.truffle:truffle-runtime",
         "org.graalvm.polyglot:polyglot",
         "org.graalvm.js:js-language",

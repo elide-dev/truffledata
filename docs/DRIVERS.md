@@ -10,11 +10,10 @@ provide a different adapter through the same opt-in API.
 | --- | --- | --- |
 | `truffledata-jdbc-mysql` | Connector/J 26.10.0 | MySQL 8.4.13 |
 | `truffledata-jdbc-postgresql` | pgJDBC 42.7.15 | PostgreSQL 18.6 |
-| `truffledata-jdbc-sqlite` | Xerial 3.54.1.0 | SQLite 3.53.4 |
+| `truffledata-jdbc-sqlite` | Xerial 3.55.0.0 | Pending acceptance |
 
-This is the tested development combination, not a claim of compatibility with every
-server/driver version. The BOM also manages Protobuf 4.36.2 and the Elide GraalVM
-25.6.0-elide.10 API/runtime/language versions. Driver versions remain overridable;
+Observed versions reflect completed acceptance runs. The BOM also manages Protobuf 4.37.0 and the Elide GraalVM
+25.7.0-elide.7 API/runtime/language versions. Driver versions remain overridable;
 consumer override resolution does not establish functional compatibility for that override.
 
 ## Streaming prerequisites
@@ -48,7 +47,7 @@ These settings do not prove bounded driver packets, cell allocations, database e
 memory, total retained rows, or end-to-end deadlines. Statement query timeouts are
 configured. Live tests exercise MySQL/PostgreSQL timeout exceptions and connection
 reuse after caller rollback. These are statement-timeout checks, not deadlines across
-execution, fetching and cleanup. Xerial 3.54.1.0 implements its statement timeout using
+execution, fetching and cleanup. Xerial 3.55.0.0 implements its statement timeout using
 a temporary connection busy timeout (lock waiting), not a CPU/query execution deadline.
 See [Xerial's implementation](https://github.com/xerial/sqlite-jdbc/blob/master/src/main/java/org/sqlite/jdbc3/JDBC3Statement.java).
 Cross-driver deadlines and cancellation races still require implementation and acceptance. Connections must remain exclusively controlled by their caller
