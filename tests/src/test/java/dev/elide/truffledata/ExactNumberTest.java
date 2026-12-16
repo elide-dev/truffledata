@@ -104,6 +104,11 @@ class ExactNumberTest {
     assertTrue(io.fitsInBigInteger(zero));
     assertEquals(BigInteger.ZERO, io.asBigInteger(zero));
     assertEquals("0", io.toDisplayString(zero, false));
+    ExactNumber scaledZero = new ExactNumber(new BigDecimal("0e-10000"));
+    assertEquals("0E-10000", io.toDisplayString(scaledZero, false));
+    ExactNumber extreme = new ExactNumber(new BigDecimal(BigInteger.TEN, Integer.MIN_VALUE));
+    assertFalse(io.fitsInBigInteger(extreme));
+    assertEquals("1.0E+2147483649", io.toDisplayString(extreme, false));
     // BigDecimal has no signed zero; "-0" is just zero.
     ExactNumber alsoZero = new ExactNumber(new BigDecimal("-0"));
     assertTrue(io.fitsInBigInteger(alsoZero));
