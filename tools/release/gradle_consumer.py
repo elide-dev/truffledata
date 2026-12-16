@@ -24,7 +24,7 @@ repositories {
         }
         filter { includeGroup 'dev.elide' }
     }
-    maven { url = 'https://maven.elide.dev/gvm-elide/25.6.0-elide.10' }
+    maven { url = 'https://maven.elide.dev/gvm-elide/25.7.0-elide.7' }
     mavenCentral()
 }
 configurations { rkyvNative }
