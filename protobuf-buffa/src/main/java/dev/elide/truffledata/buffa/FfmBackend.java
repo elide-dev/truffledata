@@ -28,31 +28,20 @@ final class FfmBackend implements BuffaWire.Backend {
       ValueLayout.JAVA_INT_UNALIGNED.withOrder(java.nio.ByteOrder.LITTLE_ENDIAN).varHandle();
   private static final java.lang.invoke.VarHandle SLAB_LONG =
       ValueLayout.JAVA_LONG_UNALIGNED.withOrder(java.nio.ByteOrder.LITTLE_ENDIAN).varHandle();
-  private static final java.lang.invoke.VarHandle SLAB_BYTE = ValueLayout.JAVA_BYTE.varHandle();
-
-  static long nativeAddress(WireInput memory) {
-    return ((MemorySegment) Objects.requireNonNull(memory.lease.attachment)).address();
+  @CompilerDirectives.TruffleBoundary(allowInlining = true)
+  static int readRegionInt(Object region, long offset) {
+    return (int) SLAB_INT.get((MemorySegment) region, offset);
   }
 
   @CompilerDirectives.TruffleBoundary(allowInlining = true)
-  static int readAddressInt(long address) {
-    return (int) SLAB_INT.get(MemorySegment.ofAddress(address).reinterpret(4), 0L);
-  }
-
-  @CompilerDirectives.TruffleBoundary(allowInlining = true)
-  static long readAddressLong(long address) {
-    return (long) SLAB_LONG.get(MemorySegment.ofAddress(address).reinterpret(8), 0L);
+  static long readRegionLong(Object region, long offset) {
+    return (long) SLAB_LONG.get((MemorySegment) region, offset);
   }
 
   /** A byte of an adopted region, through the segment: its scope and thread checks apply. */
   @CompilerDirectives.TruffleBoundary(allowInlining = true)
   static int readRegionByte(Object region, long offset) {
     return ((MemorySegment) region).get(ValueLayout.JAVA_BYTE, offset) & 255;
-  }
-
-  @CompilerDirectives.TruffleBoundary(allowInlining = true)
-  static int readAddressByte(long address) {
-    return ((byte) SLAB_BYTE.get(MemorySegment.ofAddress(address).reinterpret(1), 0L)) & 255;
   }
 
   private final Arena libraryArena = Arena.ofConfined();

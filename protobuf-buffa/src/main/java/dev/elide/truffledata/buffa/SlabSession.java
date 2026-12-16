@@ -37,6 +37,8 @@ public final class SlabSession implements AutoCloseable {
   private @Nullable WireInput arena;
   private @Nullable ByteBuffer bytes;
   private long address;
+  // Keep the actual JVM arena segment for checked reads without creating a view per access.
+  private @Nullable Object arenaRegion;
   private long epoch;
   private int extent;
   private int pins;
@@ -192,7 +194,7 @@ public final class SlabSession implements AutoCloseable {
     long nativeAddress =
         ImageInfo.inImageCode()
             ? ((BuffaSvm.Address) Objects.requireNonNull(next.lease.attachment)).value()
-            : FfmBackend.nativeAddress(next);
+            : 0;
     if (ImageInfo.inImageCode() && nativeAddress == 0) {
       next.close();
       throw new IllegalStateException("Native Image session arena has no native address");
@@ -201,6 +203,7 @@ public final class SlabSession implements AutoCloseable {
     arena = next;
     bytes = next.lease.bytes.order(ByteOrder.LITTLE_ENDIAN);
     address = nativeAddress;
+    if (!ImageInfo.inImageCode()) arenaRegion = Objects.requireNonNull(next.lease.attachment);
     if (previous != null) previous.close();
   }
 
@@ -337,7 +340,7 @@ public final class SlabSession implements AutoCloseable {
       return LITTLE_ENDIAN ? value : Integer.reverseBytes(value);
     }
     span(at, 4);
-    int value = FfmBackend.readAddressInt(address + at);
+    int value = FfmBackend.readRegionInt(Objects.requireNonNull(arenaRegion), at);
     java.lang.ref.Reference.reachabilityFence(this);
     return value;
   }
@@ -349,7 +352,7 @@ public final class SlabSession implements AutoCloseable {
       return LITTLE_ENDIAN ? value : Long.reverseBytes(value);
     }
     span(at, 8);
-    long value = FfmBackend.readAddressLong(address + at);
+    long value = FfmBackend.readRegionLong(Objects.requireNonNull(arenaRegion), at);
     java.lang.ref.Reference.reachabilityFence(this);
     return value;
   }
@@ -360,7 +363,7 @@ public final class SlabSession implements AutoCloseable {
       return WordFactory.<Pointer>pointer(address + at).readByte(0) & 255;
     }
     span(at, 1);
-    int value = FfmBackend.readAddressByte(address + at);
+    int value = FfmBackend.readRegionByte(Objects.requireNonNull(arenaRegion), at);
     java.lang.ref.Reference.reachabilityFence(this);
     return value;
   }
