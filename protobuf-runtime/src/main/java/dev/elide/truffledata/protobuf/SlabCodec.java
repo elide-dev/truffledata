@@ -128,7 +128,7 @@ public final class SlabCodec {
     }
     int bytes = producer.aligned(producer.top, 8);
     if (bytes > producer.maxBytes) throw bad("Slab byte budget exceeded");
-    byte[] slab = Arrays.copyOf(producer.out, bytes);
+    byte[] slab = producer.out.length == bytes ? producer.out : Arrays.copyOf(producer.out, bytes);
     putInt(slab, HEADER_MAGIC, MAGIC);
     putInt(
         slab,
@@ -151,8 +151,8 @@ public final class SlabCodec {
     return constant < 0 ? layout.slot(type, ordinal) : constant;
   }
 
-  private int aligned(int value, int alignment) {
-    long result = ((long) value + alignment - 1) & -alignment;
+  private int aligned(long value, int alignment) {
+    long result = (value + alignment - 1) & -alignment;
     if (result > maxBytes) throw bad("Slab byte budget exceeded");
     return (int) result;
   }
@@ -244,7 +244,7 @@ public final class SlabCodec {
     final ProtoPlan plan;
     @Nullable Pending @Nullable [] pending;
     @Nullable List<@Nullable List<Payload>> merges;
-    @Nullable ByteArrayOutputStream unknown;
+    @Nullable Unknown unknown;
     boolean invalidMapEnum;
     int bodyEnd;
     final boolean full;
@@ -323,7 +323,7 @@ public final class SlabCodec {
           field != null && field.repeated() && field.kind().packable() && wireType == 2;
       if (field == null || (!packed && wireType != field.kind().wire)) {
         r.skip(tag, end, depth, maxDepth);
-        unknown(open).write(r.in, start, r.pos - start);
+        unknown(open).retain(r, start);
         continue;
       }
       var enumeration = field.enumType();
@@ -376,8 +376,9 @@ public final class SlabCodec {
         while (r.pos < packedEnd) {
           long bits = scalar(r, field.kind(), packedEnd);
           if (enumeration != null && !enumeration.accepts((int) bits)) {
-            writeVarint(unknown(open), (long) number << 3);
-            writeVarint(unknown(open), (int) bits);
+            var tail = unknown(open).tail();
+            writeVarint(tail, (long) number << 3);
+            writeVarint(tail, (int) bits);
           } else pending(open, ordinal).append(bits);
         }
         continue;
@@ -393,7 +394,7 @@ public final class SlabCodec {
             open.full || (omitted && Objects.requireNonNull(projection).lazyChildrenEnabled());
         if (field.repeated()) {
           Open nested = record(child, r, childEnd, isGroup ? number : 0, depth + 1, full);
-          if (field.map() && nested.invalidMapEnum) unknown(open).write(r.in, start, r.pos - start);
+          if (field.map() && nested.invalidMapEnum) unknown(open).retain(r, start);
           else pending(open, ordinal).append((long) nested.at);
           continue;
         }
@@ -424,7 +425,7 @@ public final class SlabCodec {
           && !enumeration.accepts((int) bits))
         open.invalidMapEnum = true;
       if (enumeration != null && !enumeration.accepts((int) bits)) {
-        unknown(open).write(r.in, start, r.pos - start);
+        unknown(open).retain(r, start);
         continue;
       }
       if (field.repeated()) {
@@ -512,9 +513,57 @@ public final class SlabCodec {
         && depth >= maxDepth) throw bad("Protobuf nesting budget exceeded");
   }
 
-  private ByteArrayOutputStream unknown(Open record) {
-    if (record.unknown == null) record.unknown = new BoundedOutput(maxBytes);
+  private Unknown unknown(Open record) {
+    if (record.unknown == null) record.unknown = new Unknown();
     return record.unknown;
+  }
+
+  /**
+   * Keep validated input ranges until this record closes. Merged occurrences refer to the same
+   * input array. Cap range metadata at 32 pairs per record, even for tiny interleaved fields.
+   * Rejected packed enums need a rewritten tag. From the first rewrite or excess range onward,
+   * stage the remaining bytes in order under the remaining scratch budget.
+   */
+  private final class Unknown {
+    private static final int MAX_RANGES = 32;
+    private int[] ranges = new int[4];
+    private int used;
+    private int rawBytes;
+    private @Nullable BoundedOutput tail;
+
+    void retain(Reader r, int start) {
+      int length = r.pos - start;
+      if (length > maxBytes - rawBytes) throw bad("Wire scratch byte budget exceeded");
+      if (tail == null && used > 0 && ranges[used - 1] == start) {
+        ranges[used - 1] = r.pos;
+      } else if (tail == null && used < 2 * MAX_RANGES) {
+        if (used == ranges.length) ranges = Arrays.copyOf(ranges, 2 * used);
+        ranges[used++] = start;
+        ranges[used++] = r.pos;
+      } else {
+        tail().write(r.in, start, length);
+        return;
+      }
+      rawBytes += length;
+    }
+
+    BoundedOutput tail() {
+      if (tail == null) tail = new BoundedOutput(maxBytes - rawBytes);
+      return tail;
+    }
+
+    int size() {
+      return rawBytes + (tail == null ? 0 : tail.size());
+    }
+
+    void copyTo(int at) {
+      for (int i = 0; i < used; i += 2) {
+        int length = ranges[i + 1] - ranges[i];
+        System.arraycopy(Objects.requireNonNull(input), ranges[i], out, at, length);
+        at += length;
+      }
+      if (tail != null) System.arraycopy(tail.toByteArray(), 0, out, at, tail.size());
+    }
   }
 
   private List<@Nullable List<Payload>> merges(Open record) {
@@ -634,11 +683,20 @@ public final class SlabCodec {
       setPresence(r, ordinal, true);
     }
     // 4. Unknown fields, in wire order.
-    if (r.unknown != null && r.unknown.size() > 0) {
-      byte[] bytes = r.unknown.toByteArray();
-      int span = alloc(UNKNOWN_BYTES + bytes.length, 4);
-      putInt(out, span + UNKNOWN_LENGTH, bytes.length);
-      System.arraycopy(bytes, 0, out, span + UNKNOWN_BYTES, bytes.length);
+    if (r.unknown != null) {
+      int length = r.unknown.size();
+      if (depth == 0) {
+        // Only the unknown table follows the root span. Reserve both together so a large
+        // payload goes straight into the final owned slab without a grow and trim cycle.
+        int table = aligned((long) aligned(top, 4) + UNKNOWN_BYTES + length, 8);
+        long end =
+            table + (long) UNKNOWN_TABLE_ENTRIES + (unknowns.size() + 1L) * UNKNOWN_TABLE_ENTRY_BYTES;
+        if (end > maxBytes) throw bad("Slab byte budget exceeded");
+        if (end != out.length) out = Arrays.copyOf(out, (int) end);
+      }
+      int span = alloc(UNKNOWN_BYTES + length, 4);
+      putInt(out, span + UNKNOWN_LENGTH, length);
+      r.unknown.copyTo(span + UNKNOWN_BYTES);
       unknowns.add(new int[] {r.at, span});
     }
     for (int ordinal = 0; ordinal < r.plan.size(); ordinal++)
