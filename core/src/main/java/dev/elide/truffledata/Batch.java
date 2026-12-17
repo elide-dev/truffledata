@@ -244,9 +244,14 @@ public final class Batch {
       return descriptor.accessor(Row.class, ordinal, i -> new ColumnAccessor(descriptor, i));
     }
 
+    /** Read one ordinal from this immutable row without going through library dispatch. */
+    public Object get(int field) {
+      return batch.columns[field].read(index);
+    }
+
     @ExportMessage
     Object read(int field) {
-      return batch.columns[field].read(index);
+      return get(field);
     }
 
     @ExportMessage

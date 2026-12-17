@@ -17,20 +17,33 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
   final Object storage;
   // Compact integer rows use this word for their first value; other rows use presence bits.
   private final long presence;
-  private final Object wireState;
-  // Only the checked sizing pass publishes a value. Immutable rows always produce identical
-  // counts, so a racing reader can at worst repeat that pass.
-  int wireSizeComplement;
+  // Common rows start with no wire metadata. The first sizing pass publishes just the size
+  // there, so compact integer requests need no additional field or allocation. Wide rows and
+  // rows with unknown bytes keep their metadata for their whole lifetime.
+  private volatile @Nullable Object wireState;
 
-  /** Only schemas wider than 64 fields need a separate presence object. */
-  private static final class WidePresence {
+  private static final class WireMetadata {
     final byte[] unknown;
-    final long[] spill;
+    final long @Nullable [] spill;
+    int sizeComplement;
 
-    WidePresence(byte[] unknown, long[] spill) {
+    WireMetadata(byte[] unknown, long @Nullable [] spill) {
       this.unknown = unknown;
       this.spill = spill;
     }
+  }
+
+  int cachedSize() {
+    Object state = wireState;
+    if (state instanceof Integer size) return size;
+    return state instanceof WireMetadata metadata ? ~metadata.sizeComplement : -1;
+  }
+
+  // Only a successful checked sizing pass can reach here. Racing encoders compute the same
+  // size, and a stale zero complement can at worst cause another sizing pass.
+  void cacheSize(int size) {
+    if (wireState instanceof WireMetadata metadata) metadata.sizeComplement = ~size;
+    else wireState = size;
   }
 
   private ProtoRow(
@@ -52,8 +65,8 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
       this.presence = presence;
     }
     byte[] retained = unknown.length == 0 ? NO_UNKNOWN_FIELDS : owned ? unknown : unknown.clone();
-    wireState =
-        spill == null ? retained : new WidePresence(retained, owned ? spill : spill.clone());
+    if (spill != null || retained.length != 0)
+      wireState = new WireMetadata(retained, spill == null || owned ? spill : spill.clone());
   }
 
   /** Only the bounded scalar decoder calls this constructor after validating wire values. */
@@ -62,7 +75,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
     this.plan = plan;
     storage = second;
     presence = first;
-    wireState = NO_UNKNOWN_FIELDS;
   }
 
   /**
@@ -131,7 +143,7 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
   }
 
   byte[] unknown() {
-    return wireState instanceof WidePresence wide ? wide.unknown : (byte[]) wireState;
+    return wireState instanceof WireMetadata metadata ? metadata.unknown : NO_UNKNOWN_FIELDS;
   }
 
   long scalar(int index) {
@@ -177,7 +189,7 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
     if (compact()) return scalar(ordinal) != 0;
     Objects.checkIndex(ordinal, descriptor.size());
     if (ordinal < 64) return (presence & (1L << ordinal)) != 0;
-    return present(presence, ((WidePresence) wireState).spill, ordinal);
+    return present(presence, ((WireMetadata) Objects.requireNonNull(wireState)).spill, ordinal);
   }
 
   @ExportMessage

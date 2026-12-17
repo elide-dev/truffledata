@@ -86,6 +86,39 @@ class ProjectionTest {
   }
 
   @Test
+  void simultaneousSizingPreservesWidePresenceAndUnknownFields() throws Exception {
+    var wide = LayoutTest.wide();
+    byte[] extra = LayoutTest.wire().field(160, 1200).bytes();
+    var plain = plan().decode(input());
+    var withMetadata = wide.decode(LayoutTest.wire().field(130, 7).field(160, 1200).bytes());
+    var start = new CountDownLatch(1);
+    try (var pool = Executors.newFixedThreadPool(4)) {
+      var tasks = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+      for (int i = 0; i < 4; i++) {
+        tasks.add(
+            pool.submit(() -> {
+              start.await();
+              for (var row : List.of(plain, withMetadata)) {
+                byte[] expected = row.plan().encode(row);
+                var out = ByteBuffer.allocateDirect(expected.length);
+                for (int j = 0; j < 100; j++) {
+                  assertEquals(expected.length, row.plan().encodedSize(row));
+                  assertEquals(expected.length, row.plan().encodeInto(row, out.clear()));
+                  assertEquals(ByteBuffer.wrap(expected), out.flip());
+                }
+              }
+              return null;
+            }));
+      }
+      start.countDown();
+      for (var task : tasks) task.get();
+    }
+    assertTrue(withMetadata.has(129));
+    assertArrayEquals(extra, withMetadata.unknownFieldBytes());
+    assertEquals(0, plain.unknownFieldBytes().length);
+  }
+
+  @Test
   void callerOwnedOutputMatchesWireAndHonorsWindow() {
     var plan = plan();
     var wire = Arrays.copyOf(input(), input().length + 2);

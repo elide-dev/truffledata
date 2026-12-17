@@ -555,12 +555,12 @@ final class ProtoCodec {
 
   static int encodedSize(ProtoAccess row) {
     if (row instanceof ProtoRow owned) {
-      int cached = owned.wireSizeComplement;
-      if (cached != 0) return ~cached;
+      int cached = owned.cachedSize();
+      if (cached >= 0) return cached;
     }
     Writer sizing = new Writer(null, row.plan().maxWireBytes());
     sizing.message(row);
-    if (row instanceof ProtoRow owned) owned.wireSizeComplement = ~sizing.position;
+    if (row instanceof ProtoRow owned) owned.cacheSize(sizing.position);
     return sizing.position;
   }
 
@@ -568,11 +568,15 @@ final class ProtoCodec {
     if (destination.isReadOnly()) throw new java.nio.ReadOnlyBufferException();
     int size = encodedSize(row);
     if (size > destination.remaining()) throw new java.nio.BufferOverflowException();
-    var region = destination.slice(destination.position(), size);
-    new Writer(region).message(row);
-    if (region.position() != size) throw bad("Encoded size mismatch");
-    destination.position(destination.position() + size);
-    return size;
+    int start = destination.position();
+    try {
+      new Writer(size, destination).message(row);
+      if (destination.position() - start != size) throw bad("Encoded size mismatch");
+      return size;
+    } catch (RuntimeException | Error failure) {
+      destination.position(start);
+      throw failure;
+    }
   }
 
   private static byte[] encodeScalars(ProtoRow row) {
@@ -613,10 +617,10 @@ final class ProtoCodec {
       this.limit = limit;
     }
 
-    Writer(ByteBuffer region) {
+    Writer(int size, ByteBuffer region) {
       this.target = null;
       this.region = region;
-      this.limit = region.remaining();
+      this.limit = size;
     }
 
     void octet(int value) {
@@ -692,6 +696,7 @@ final class ProtoCodec {
     }
 
     void raw(byte[] bytes) {
+      if (bytes.length == 0) return;
       if (bytes.length > limit - position) throw bad("Encoded wire budget exceeded");
       if (target != null) System.arraycopy(bytes, 0, target, position, bytes.length);
       else if (region != null) region.put(bytes);

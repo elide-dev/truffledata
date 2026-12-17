@@ -655,7 +655,7 @@ public final class ProtoPlan {
 
   Object directValue(Object storage, int ordinal) {
     if (layout != null) return layout.get((StaticLayout.Record) storage, ordinal);
-    return DataLibrary.factory().getUncached().read(storage, ordinal);
+    return ((Batch.Row) storage).get(ordinal);
   }
 
   long directLong(Object storage, int ordinal) {
