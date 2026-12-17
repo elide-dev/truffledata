@@ -453,6 +453,19 @@ void validate_only_rejects_everything_decode_rejects() {
   require(status_of([&] { document d(doc, {7, 4, 2}); }) == json::status_ok);
   require(status_of([&] { document d(doc, {7, 3, 10}); }) == json::status_limit);
   require(status_of([&] { document d(doc, {7, 4, 1}); }) == json::status_limit);
+
+  // Keep the first escaped key pending while a large nested escaped key
+  // relocates the pool. Duplicate equality is over decoded bytes.
+  std::string nested = R"({"\u0061":1,"b":{"\u0030)" + std::string(40000, 'x') +
+                       R"(":1,"\u0031)" + std::string(60000, 'y') + R"(":2})";
+  for (auto suffix : {R"(,"a":2})", R"(,"c":2})"}) {
+    std::string input = nested + suffix;
+    int32_t decoded = status_of([&] { document d(input); });
+    int32_t validated = status_of([&] {
+      s.decode(input.data(), input.size(), json::session::encoding::utf8, true);
+    });
+    require(decoded == validated && decoded == (suffix[2] == 'a' ? json::status_syntax : json::status_ok));
+  }
 }
 
 // ---- documents, hints and allocation --------------------------------------------------------------

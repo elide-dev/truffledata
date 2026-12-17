@@ -7,6 +7,8 @@ import com.oracle.truffle.api.interop.UnsupportedMessageException;
 import dev.elide.truffledata.json.JsonDecoder;
 import dev.elide.truffledata.json.JsonJvm;
 import dev.elide.truffledata.json.JsonMessage;
+import dev.elide.truffledata.tape.TapeKey;
+import dev.elide.truffledata.tape.TapeMember;
 import dev.elide.truffledata.tape.TapeValue;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -233,7 +235,7 @@ final class JsonInteropTest {
     }
   }
 
-  private static InteropLibrary site() {
+  static InteropLibrary site() {
     Site root = new Site();
     root.adoptChildren();
     return root.library;
@@ -241,6 +243,55 @@ final class JsonInteropTest {
 
   private static JsonMessage message(JsonDecoder decoder, String source) {
     return decoder.decode(source.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void preparedMembersValidateHintsAndLifetimes() {
+    var id = new TapeMember(TapeKey.of("id"));
+    var width = new TapeMember("box", "width");
+    var enabled = new TapeMember("enabled");
+    var tags = new TapeMember("tags");
+    var optional = new TapeMember("parent");
+    var longName = new TapeMember("member_longer_than_sixteen");
+    try (var session = JsonJvm.openSession(JvmScopedTest.library(), dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
+      byte[] input = JvmScopedTest.utf8("{\"id\":7,\"enabled\":true,\"box\":{\"width\":1.5,\"other\":3},"
+          + "\"tags\":[1,2,3],\"parent\":null,\"member_longer_than_sixteen\":4}");
+      TapeValue escaped = session.with(input, root -> {
+        assertEquals(7, id.longValue(root));
+        assertEquals(1.5, width.doubleValue(root));
+        assertTrue(enabled.booleanValue(root));
+        assertEquals(3, tags.size(root));
+        assertEquals(2, new TapeMember("box").size(root));
+        assertEquals(TapeValue.Kind.NULL, optional.kind(root));
+        assertEquals(4, longName.longValue(root));
+        return root;
+      });
+      assertThrows(IllegalStateException.class, () -> id.longValue(escaped));
+      try (var message = session.decode(input)) {
+        var root = message.root();
+        assertEquals(7, id.longValue(root));
+        assertEquals(1.5, width.doubleValue(root));
+        assertEquals(4, longName.longValue(root));
+        assertThrows(IllegalStateException.class, () -> id.doubleValue(root));
+        assertThrows(IllegalStateException.class, () -> width.longValue(root));
+        assertThrows(IllegalStateException.class, () -> optional.size(root));
+        assertThrows(IllegalStateException.class, () -> id.longValue(root.member("parent")));
+        assertThrows(IllegalStateException.class, () -> id.longValue(escaped));
+        assertEquals(7, id.longValue(message.snapshot().root()));
+      }
+      for (String source : List.of("{\"id\":8}", "{\"k\":9,\"\\u0069d\":8}", "{\"k\":9,\"id\":8}")) {
+        try (var next = session.decode(JvmScopedTest.utf8(source))) {
+          assertEquals(8, id.longValue(next.root()));
+        }
+      }
+      try (var changed = session.decode(JvmScopedTest.utf8("{\"ix\":12,\"box\":null,\"x\":99}"))) {
+        var root = changed.root();
+        assertThrows(java.util.NoSuchElementException.class, () -> id.longValue(root));
+        assertThrows(IllegalStateException.class, () -> width.doubleValue(root));
+        changed.close();
+        assertThrows(IllegalStateException.class, () -> id.longValue(root));
+      }
+    }
   }
 
   // Plan Task C1: position hints are validated by hash, tag, length and bytes, never trusted.

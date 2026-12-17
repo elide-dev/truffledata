@@ -72,7 +72,11 @@ public class TapeValue implements TruffleObject {
 
   public Kind kind() {
     owner.check();
-    return switch (owner.tag(node)) {
+    return kindOf(owner.tag(node));
+  }
+
+  static Kind kindOf(int tag) {
+    return switch (tag) {
       case ValueTape.NULL -> Kind.NULL;
       case ValueTape.BOOL -> Kind.BOOLEAN;
       case ValueTape.STRING -> Kind.STRING;

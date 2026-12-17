@@ -61,6 +61,12 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     protected abstract void decode(
         byte[] data, int offset, int length, int encoding, @Nullable TapeTextArena text);
 
+    /** Validates one checked input and leaves no live document. */
+    protected void validate(byte[] utf8) {
+      decode(utf8, 0, utf8.length, UTF8, null);
+      reset();
+    }
+
     /** Decodes {@code length} bytes of a native segment the caller keeps alive for the call. */
     protected abstract void decode(MemorySegment data, long length);
 
@@ -181,9 +187,7 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     open.reset();
   }
 
-  /** Decodes into the session; the borrowed result is valid until the next session call. */
-  private Backend<M> decodeInto(
-      byte[] data, int offset, int length, int encoding, @Nullable TapeTextArena shared, boolean directories) {
+  private Backend<M> prepare(byte[] data, int offset, int length, int encoding, boolean directories) {
     Backend<M> open = check();
     Objects.checkFromIndexSize(offset, length, data.length);
     if (length == 0 && !allowsEmptyInput()) throw new IllegalArgumentException("Empty " + format + " input");
@@ -191,6 +195,13 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     if (length > (encoding == UTF16 ? 2L : 1L) * maxInputBytes)
       throw new IllegalArgumentException(format + " input limit");
     open.directories(directories);
+    return open;
+  }
+
+  /** Decodes into the session; the borrowed result is valid until the next session call. */
+  private Backend<M> decodeInto(
+      byte[] data, int offset, int length, int encoding, @Nullable TapeTextArena shared, boolean directories) {
+    Backend<M> open = prepare(data, offset, length, encoding, directories);
     open.decode(data, offset, length, encoding, shared);
     return open;
   }
@@ -399,7 +410,7 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
   /** Validates {@code utf8} under the session's limits and retains nothing. */
   @TruffleBoundary
   public final void validate(byte[] utf8) {
-    decodeInto(utf8, 0, utf8.length, UTF8, null, false).reset();
+    prepare(utf8, 0, utf8.length, UTF8, false).validate(utf8);
   }
 
   /** Diagnostic: decodes that took the JVM's bounded critical path; 0 on SVM. */

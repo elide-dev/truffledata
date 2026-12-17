@@ -13,6 +13,8 @@ int main() {
   auto* bytes = reinterpret_cast<const uint8_t*>(input.data());
   require(td_tape_utf8_to_utf16(bytes, input.size(), output.data(), 2002) == -1);
   require(output[0] == 0xffff);
+  require(td_tape_utf8_to_utf16(bytes, input.size(), output.data(), 2003) == 2003);
+  require(output[2002] == 0x4e2d && output[2003] == 0xffff);
   require(td_tape_utf8_to_utf16(bytes, input.size(), output.data(), output.size()) == 2003);
   require(output[0] == 0xd83d && output[1] == 0xde00 && output[2] == 0xe9 && output[2002] == 0x4e2d);
   require(output[2003] == 0xffff);

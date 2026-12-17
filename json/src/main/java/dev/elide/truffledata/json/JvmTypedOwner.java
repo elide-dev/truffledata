@@ -86,13 +86,22 @@ final class JvmTypedOwner extends TypedOwner {
 
   @TruffleBoundary
   private static String copyText(MemorySegment slots, long index) {
+    return new String(copyBytes(slots, index), StandardCharsets.UTF_8);
+  }
+
+  @Override
+  protected byte[] copyUtf8(long slot) {
+    return copyBytes(slots, slot);
+  }
+
+  private static byte[] copyBytes(MemorySegment slots, long index) {
     MemorySegment slot = JsonFFM.JsonTypedResult_slots_at(slots, index);
     long length = JsonFFM.JsonScalarSlot_text_count(slot);
     if (length < 0 || length > Integer.MAX_VALUE - 8)
       throw new IllegalStateException("JSON typed text length");
     // The counted view JsonScalarSlot.text/text_length.
     MemorySegment text = JsonFFM.JsonScalarSlot_text(slot);
-    return new String(text.toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8);
+    return text.toArray(ValueLayout.JAVA_BYTE);
   }
 
   @Override

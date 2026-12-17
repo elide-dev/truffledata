@@ -113,14 +113,23 @@ inline uint32_t scratch_hash(const char* p, size_t n, bool readable) {
 
 // The validate-only writer: no tape, the same limits as ctape_writer (values, decoded text bytes,
 // depth, token lengths) and the same sorted-run duplicate check, over a scratch stack of the open
-// objects' keys (hash << 32 | position, and the key text, which stays valid for the walk: clean
-// keys are input spans, escaped ones live in the retained pool or the oracle parser's string buffer).
-// A matched template holds only its count: scratch slots are materialized only after a miss. Its hash is
-// scratch_hash, not the directory FNV-1a (see directory_hash).
+// objects' keys (hash << 32 | position, and the key text). A matched template holds only its
+// count. Both writers share cached shapes so their hashes must agree.
 template<bool Structural = false> class basic_null_writer final {
+  // Clean input, cached shape and oracle text are stable. Stage 2 appends escaped
+  // keys to a growable pool. Keep offsets so a later growth cannot dangle a key.
+  struct key_ref {
+    const char* data;
+    uint32_t length;
+    uint32_t offset = 0;
+    std::string_view view(const uint8_t* pool) const {
+      if (!length) return {};
+      return {data ? data : reinterpret_cast<const char*>(pool + offset), length};
+    }
+  };
   memory::resource_ref memory_;
   tape::arena_vec<uint64_t> pending_;
-  tape::arena_vec<std::string_view> keys_;
+  tape::arena_vec<key_ref> keys_;
   tape::arena_vec<uint8_t> pool_;
   const char* input_ = nullptr;
   myna::value_limits limits_;
@@ -128,8 +137,7 @@ template<bool Structural = false> class basic_null_writer final {
   tape::key_shape_cache* shapes_ = nullptr;
 
   template<class T> [[gnu::always_inline]] T* extend(tape::arena_vec<T>& array, size_t count = 1) {
-    if constexpr (Structural) return array.extend_reserved(count);
-    else return array.extend(memory_, count);
+    return array.extend(memory_, count);
   }
   [[noreturn, gnu::noinline, gnu::cold]] static void limit(const char* what) { throw std::length_error(what); }
   [[gnu::always_inline]] void value() {
@@ -176,16 +184,16 @@ template<bool Structural = false> class basic_null_writer final {
       } else {
         std::sort(e, e + count);
       }
-      const std::string_view* k = keys_.data() + first;
+      auto key_at = [&](size_t i) { return keys_[first + i].view(pool_.data()); };
       for (size_t i = 1; i < count; ++i) {
         if ((e[i] >> 32) != (e[i - 1] >> 32)) continue;
-        std::string_view key = k[uint32_t(e[i])];
+        std::string_view key = key_at(uint32_t(e[i]));
         for (size_t j = i; j > 0 && (e[j - 1] >> 32) == (e[i] >> 32); --j)
-          if (k[uint32_t(e[j - 1])] == key) throw tape::ctape::duplicate_key();
+          if (key_at(uint32_t(e[j - 1])) == key) throw tape::ctape::duplicate_key();
       }
       if (shape && count <= tape::key_shape_cache::max_keys) {
         bool fits = true;
-        for (size_t i = 0; i < count; ++i) fits &= k[i].size() <= tape::key_shape_cache::max_bytes;
+        for (size_t i = 0; i < count; ++i) fits &= keys_[first + i].length <= tape::key_shape_cache::max_bytes;
         if (fits) {
           for (size_t rank = 0; rank < count; ++rank) {
             uint32_t ordinal = uint32_t(e[rank]);
@@ -193,7 +201,7 @@ template<bool Structural = false> class basic_null_writer final {
             shape->rank[ordinal] = uint8_t(rank);
           }
           for (size_t i = 0; i < count; ++i)
-            shape->keys[i].set(k[i], uint32_t(e[shape->rank[i]] >> 32));
+            shape->keys[i].set(key_at(i), uint32_t(e[shape->rank[i]] >> 32));
           shape->count = uint32_t(count);
         }
       }
@@ -216,10 +224,10 @@ template<bool Structural = false> class basic_null_writer final {
     pending_.reserve(memory_, pending);
     keys_.reserve(memory_, pending);
   }
-  void reserve_structural(size_t count, size_t input_bytes) {
-    pending_.reserve(memory_, count / 2 + 1);
-    keys_.reserve(memory_, count / 2 + 1);
-    pool_.reserve(memory_, input_bytes + simdjson::SIMDJSON_PADDING);
+  void reserve_structural(size_t count, size_t) {
+    // Only open objects need key scratch. A large scalar array or text value
+    // must not force a key table or an escape pool proportional to its input.
+    reserve(0, 0, std::min<size_t>(count / 2 + 1, tape::key_shape_cache::max_keys));
   }
   void clear() {
     pending_.truncate(0); keys_.truncate(0); pool_.truncate(0); values_ = text_bytes_ = 0;
@@ -261,7 +269,12 @@ template<bool Structural = false> class basic_null_writer final {
       ++frame->count;
     }
     *extend(pending_) = uint64_t(myna_value_hash(text, length)) << 32;
-    *extend(keys_) = {reinterpret_cast<const char*>(text), length};
+    if (Structural && !padded) {
+      // stage2_walk commits this key immediately before key_text().
+      *extend(keys_) = {nullptr, length, uint32_t(pool_.size() - length)};
+    } else {
+      *extend(keys_) = {reinterpret_cast<const char*>(text), length};
+    }
   }
   [[gnu::always_inline]] uint32_t cached_key_ref(size_t object, uint32_t offset, uint32_t available) {
     auto* frame = shapes_ ? shapes_->current(object) : nullptr;

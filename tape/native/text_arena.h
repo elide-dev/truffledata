@@ -53,8 +53,11 @@ inline bool write_text_entry(const char* text, size_t length, bool plain, uint8_
     }
   }
   size_t at = used + (used & 1);
-  size_t units = simdutf::utf16_length_from_utf8(text, length);
-  if (at > capacity || 2 * units > capacity - at) return false;
+  if (at > capacity) return false;
+  // One UTF-8 byte contributes at most one UTF-16 unit. Only a tight buffer
+  // needs an exact length pass before converting this already validated text.
+  size_t available = (capacity - at) / 2;
+  if (length > available && simdutf::utf16_length_from_utf8(text, length) > available) return false;
   size_t written = simdutf::convert_valid_utf8_to_utf16le(text, length, reinterpret_cast<char16_t*>(out + at));
   entry = uint64_t(at) << 32 | uint64_t(2 * written) << 1 | text_utf16_bit;
   used = at + 2 * written;

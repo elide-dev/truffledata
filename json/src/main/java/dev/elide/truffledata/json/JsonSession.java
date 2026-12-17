@@ -147,7 +147,15 @@ public final class JsonSession extends TapeSession<JsonMessage> {
     @Override
     protected void decode(
         byte[] data, int offset, int length, int encoding, @Nullable TapeTextArena shared) {
-      SvmTextArena text = (SvmTextArena) shared;
+      call(data, offset, length, inputFlag(encoding) | directoryFlag(), (SvmTextArena) shared);
+    }
+
+    @Override
+    protected void validate(byte[] utf8) {
+      call(utf8, 0, utf8.length, DecodeFlags.VALIDATE_ONLY, null);
+    }
+
+    private void call(byte[] data, int offset, int length, int flags, @Nullable SvmTextArena text) {
       byte[] textArray = text == null ? null : text.bytes();
       int status;
       try (PinnedObject pinned = PinnedObject.create(data);
@@ -157,7 +165,7 @@ public final class JsonSession extends TapeSession<JsonMessage> {
                 session,
                 pinned.addressOfArrayElement(offset),
                 length,
-                inputFlag(encoding) | directoryFlag() | (textArray == null ? 0 : DecodeFlags.WANT_TEXT),
+                flags | (textArray == null ? 0 : DecodeFlags.WANT_TEXT),
                 out == null ? WordFactory.<CCharPointer>nullPointer() : out.addressOfArrayElement(0),
                 textArray == null ? 0 : textArray.length,
                 (VoidPointer) result);

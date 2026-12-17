@@ -171,7 +171,7 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     return owner.bits(slot(index, kind));
   }
 
-  private long slot(int index, Field.Kind kind) {
+  long slot(int index, Field.Kind kind) {
     check(index);
     if (descriptor.field(index).kind() != kind)
       throw new IllegalArgumentException("Field kind mismatch");
@@ -255,6 +255,27 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
   /** Unsigned 64-bit value, materialized only when requested. */
   public BigInteger unsignedValue(int index) {
     return TypedOwner.unsigned(slotBits(index, Field.Kind.EXACT));
+  }
+
+  /** Whether a field holds a string. Missing and null fields return false without reading bytes. */
+  public boolean isString(int index) {
+    check(index);
+    long bit = 1L << index;
+    return (present & ~nulls & bit) != 0 && descriptor.field(index).kind() == Field.Kind.STRING;
+  }
+
+  /** Element count of a present, non-null ARRAY field without constructing an array view. */
+  public int arraySize(int index) {
+    return (int) slotBits(index, Field.Kind.ARRAY);
+  }
+
+  /**
+   * An interop-only view with lazy strings, including in nested records and arrays. The view and
+   * its string cells share the row's lifetime. Materialize text before closing the owner.
+   */
+  public Object guestView() {
+    owner.check();
+    return new TypedGuest(this);
   }
 
   public String stringValue(int index) {

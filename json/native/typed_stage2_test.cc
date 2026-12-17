@@ -92,6 +92,12 @@ void strings_and_shapes() {
   bounded.length_unit = 2; bounded.minimum_length = 1; bounded.maximum_length = 2; bounded.max_utf8_bytes = 6;
   typed_plan length_plan({bounded});
   for (auto& t : tokens) same(length_plan, "{\"s\":" + t + "}");
+  for (auto unit : {1, 2}) {
+    bounded.length_unit = unit;
+    typed_plan lengths({bounded});
+    for (auto t : {R"("ab")", R"("abc")", R"("\u0061b")", R"("\u0061bc")", R"("😀a")"})
+      same(lengths, std::string("{\"s\":") + t + "}");
+  }
   scalar_field f32{"v", scalar_kind::float64}; f32.float_bits = 32;
   typed_plan narrow({f32});
   for (auto token : {"-0", "1.5", "1.1", "16777216", "16777217", "1e-300", "1e40"}) same(narrow, std::string("{\"v\":") + token + "}");

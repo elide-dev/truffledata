@@ -3,10 +3,10 @@ package dev.elide.truffledata.json;
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.generated.Json;
+import dev.elide.truffledata.tape.SvmTape;
 import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TypedOwner;
 import org.graalvm.nativeimage.UnmanagedMemory;
-import org.graalvm.nativeimage.c.type.CCharPointer;
 import org.graalvm.word.WordFactory;
 
 /**
@@ -45,12 +45,19 @@ final class SvmTypedOwner extends TypedOwner {
   // Static over primitives: no view or owner escapes into the boundary.
   @TruffleBoundary
   private static String copyText(long address) {
-    Json.JsonScalarSlot slot = WordFactory.pointer(address);
+    return new String(copyBytes(WordFactory.pointer(address)), java.nio.charset.StandardCharsets.UTF_8);
+  }
+
+  @Override
+  protected byte[] copyUtf8(long slot) {
+    return copyBytes(slots.addressOf(slot));
+  }
+
+  private static byte[] copyBytes(Json.JsonScalarSlot slot) {
     int length = Math.toIntExact(slot.text_length());
-    CCharPointer text = slot.text();
     byte[] bytes = new byte[length];
-    for (int i = 0; i < length; i++) bytes[i] = text.read(i);
-    return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+    SvmTape.copyText(WordFactory.pointer(slot.text().rawValue()), length, 0, bytes, 0, length);
+    return bytes;
   }
 
   @Override
