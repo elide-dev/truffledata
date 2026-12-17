@@ -11,7 +11,7 @@ load(":native_consumer.bzl", "macos_pmr_check", "native_consumers")
 
 release_version(
     name = "version",
-    build_setting_default = "0.25.0" + "-SNAPSHOT",  # x-release-please-version
+    build_setting_default = "0.26.0" + "-SNAPSHOT",  # x-release-please-version
     visibility = ["//visibility:public"],
 )
 
@@ -461,6 +461,7 @@ test_suite(
         "dev.elide:truffledata-protobuf-runtime:{version}",
     ] if module == "protobuf" else []) + ([
         "com.google.code.gson:gson:2.15.0",
+        "org.graalvm.polyglot:polyglot:25.7.0-elide.7",
     ] if module == "protobuf-runtime" else []) + ([
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "dev.elide:truffledata-protobuf-buffa-bindings:{version}",
@@ -624,6 +625,7 @@ sh_test(
         ":protobuf-runtime_import",
     ] if module == "protobuf" else []) + ([
         "@maven//:com_google_code_gson_gson",
+        "@maven//:org_graalvm_polyglot_polyglot",
     ] if module == "protobuf-runtime" else []) + ([
         ":protobuf-runtime_import",
         ":protobuf-buffa-bindings_import",

@@ -1,5 +1,6 @@
 package dev.elide.truffledata.bench;
 
+import com.google.protobuf.DescriptorProtos.*;
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.Type;
 import com.oracle.truffle.api.CallTarget;
@@ -15,7 +16,9 @@ import dev.elide.truffledata.comparison.YamlFixture;
 import dev.elide.truffledata.jdbc.*;
 import dev.elide.truffledata.json.JsonMessage;
 import dev.elide.truffledata.json.JsonSvm;
+import dev.elide.truffledata.protobuf.ProtoAccess;
 import dev.elide.truffledata.protobuf.ProtoCompiler;
+import dev.elide.truffledata.protobuf.ProtoDescriptors;
 import dev.elide.truffledata.protobuf.ProtobufAdapter;
 import dev.elide.truffledata.tape.JavaSink;
 import dev.elide.truffledata.tape.TapeSnapshot;
@@ -96,7 +99,7 @@ public final class SimulationBenchmark {
             }
           }
         }
-        int all = ImageInfo.inImageRuntimeCode() ? 30 + PlanWorkload.FORMATS.size() * 2 : 22;
+        int all = ImageInfo.inImageRuntimeCode() ? 35 + PlanWorkload.FORMATS.size() * 2 : 27;
         if (count != (smoke ? all : 1)) throw new AssertionError("Unexpected case count " + count);
       } finally {
         context.leave();
@@ -131,6 +134,113 @@ public final class SimulationBenchmark {
             + ",\"checksum\":"
             + checksum
             + "}");
+  }
+
+  /** Fixed RPC payload work. The dispatch case enters a Truffle root, without networking. */
+  private static void rpc(List<Case> cases) {
+    var descriptor =
+        FileDescriptorSet.newBuilder()
+            .addFile(
+                FileDescriptorProto.newBuilder()
+                    .setName("echo.proto")
+                    .setSyntax("proto3")
+                    .addMessageType(
+                        DescriptorProto.newBuilder()
+                            .setName("Payload")
+                            .addField(
+                                FieldDescriptorProto.newBuilder()
+                                    .setName("id")
+                                    .setNumber(1)
+                                    .setType(FieldDescriptorProto.Type.TYPE_INT32)))
+                    .addService(
+                        ServiceDescriptorProto.newBuilder()
+                            .setName("Echo")
+                            .addMethod(
+                                MethodDescriptorProto.newBuilder()
+                                    .setName("Send")
+                                    .setInputType(".Payload")
+                                    .setOutputType(".Payload"))))
+            .build()
+            .toByteArray();
+    var rpc = ProtoDescriptors.compileService(null, descriptor, "Echo", Limits.DEFAULT, 16, 4096);
+    var method = rpc.method("Send");
+    var plan = method.request();
+    var input = java.nio.ByteBuffer.allocateDirect(2).put((byte) 8).put((byte) 42).flip();
+    var output = java.nio.ByteBuffer.allocateDirect(2);
+    var row = plan.decode(input);
+    var fields = new ProtoAccess[ROWS];
+    for (int i = 0; i < ROWS; i++) fields[i] = plan.newBuilder().set(0, i).build();
+    var target = new EchoRoot().getCallTarget();
+    java.util.function.Function<ProtoAccess, ProtoAccess> handler =
+        request -> (ProtoAccess) target.call(request);
+    cases.add(
+        new Case(
+            "rpc-service-bind",
+            ROWS,
+            () -> {
+              long sum = 0;
+              for (int i = 0; i < ROWS; i++) {
+                var bound =
+                    ProtoDescriptors.compileService(null, descriptor, "Echo", Limits.DEFAULT, 16, 4096);
+                retained = bound;
+                sum += bound.methods().size();
+              }
+              return sum;
+            }));
+    cases.add(
+        new Case(
+            "rpc-request-decode",
+            ROWS * 42,
+            () -> {
+              long sum = 0;
+              for (int i = 0; i < ROWS; i++) {
+                var request = plan.decode(input);
+                retained = request;
+                sum += request.getLong(0);
+              }
+              return sum;
+            }));
+    cases.add(
+        new Case(
+            "rpc-guest-dispatch",
+            ROWS,
+            () -> {
+              long sum = 0;
+              for (int i = 0; i < ROWS; i++) {
+                if (method.dispatch(row, handler) == row) sum++;
+              }
+              return sum;
+            }));
+    cases.add(
+        new Case(
+            "rpc-field-read",
+            SUM,
+            () -> {
+              long sum = 0;
+              for (int i = 0; i < ROWS; i++) sum += plan.getLong(fields[i], 0);
+              return sum;
+            }));
+    cases.add(
+        new Case(
+            "rpc-response-encode",
+            ROWS * 2,
+            () -> {
+              long sum = 0;
+              for (int i = 0; i < ROWS; i++) sum += plan.encodeInto(row, output.clear());
+              if (!input.equals(output.flip())) throw new AssertionError("Wire mismatch");
+              return sum;
+            }));
+  }
+
+  private static final class EchoRoot extends RootNode {
+    EchoRoot() {
+      super(BenchmarkLanguage.current().language());
+    }
+
+    @Override
+    public Object execute(VirtualFrame frame) {
+      return frame.getArguments()[0];
+    }
   }
 
   private static List<Case> cases() {
@@ -228,6 +338,7 @@ public final class SimulationBenchmark {
               for (int i = 0; i < ROWS; i++) retained = narrowBatch.row(i);
               return ROWS;
             }));
+    rpc(cases);
     Type message =
         Type.newBuilder()
             .setName("Anne")

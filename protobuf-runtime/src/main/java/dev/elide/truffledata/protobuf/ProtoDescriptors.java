@@ -34,6 +34,26 @@ public final class ProtoDescriptors {
     }
   }
 
+  /** Bind every method to one shared model from a FileDescriptorSet with imports included. */
+  @TruffleBoundary
+  public static RpcPlan compileService(
+      @Nullable TruffleLanguage<?> language,
+      byte[] descriptors,
+      String service,
+      Limits limits,
+      int maxDepth,
+      int maxWireBytes) {
+    if (descriptors.length > maxWireBytes || maxDepth < 1 || maxDepth > 128)
+      throw bad("Descriptor byte/depth budget");
+    try {
+      var compiler = new Compiler(descriptors, limits, maxDepth, maxWireBytes);
+      compiler.registerFiles();
+      return compiler.service(language, service);
+    } catch (ArithmeticException invalid) {
+      throw bad("Descriptor integer overflow");
+    }
+  }
+
   private static ContractViolation bad(String reason) {
     return new ContractViolation(reason);
   }
@@ -83,6 +103,11 @@ public final class ProtoDescriptors {
     }
 
     ProtoPlan compile(@Nullable TruffleLanguage<?> language, String name) {
+      registerFiles();
+      return model(language, List.of(name)).type(name);
+    }
+
+    void registerFiles() {
       var root = new Node(this, 0, bytes.length, 1);
       for (var slot : root.slots(1, 2)) {
         if (files.size() >= limits.maxColumns()) throw bad("Descriptor file budget");
@@ -118,11 +143,69 @@ public final class ProtoDescriptors {
           if (index < 0 || index >= file.dependencies().size())
             throw bad("Invalid weak import index");
       }
-      if (!messages.containsKey(name)) throw bad("Unknown protobuf message: " + name);
+    }
+
+    private record Rpc(String name, String input, String output, boolean client, boolean server) {}
+
+    RpcPlan service(@Nullable TruffleLanguage<?> language, String name) {
+      List<Rpc> methods = new ArrayList<>();
+      Set<String> roots = new LinkedHashSet<>();
+      boolean found = false;
+      for (FileInfo file : files.values()) {
+        String scope = file.node().text(2, "");
+        for (Slot slot : file.node().slots(6, 2)) {
+          Node service = file.node().child(slot);
+          if (!concatenate(scope, identifier(service.text(1, ""))).equals(name)) continue;
+          if (found || messages.containsKey(name) || enums.containsKey(name))
+            throw bad("Duplicate service");
+          found = true;
+          for (Slot member : service.slots(2, 2)) {
+            if (methods.size() >= limits.maxColumns()) throw bad("RPC method budget");
+            Node method = service.child(member);
+            String input = endpoint(method.text(2, ""), name, file);
+            String output = endpoint(method.text(3, ""), name, file);
+            roots.add(input);
+            roots.add(output);
+            methods.add(
+                new Rpc(
+                    identifier(method.text(1, "")),
+                    input,
+                    output,
+                    method.number(5, 0) != 0,
+                    method.number(6, 0) != 0));
+          }
+        }
+      }
+      if (!found) throw bad("Unknown protobuf service");
+      if (methods.isEmpty()) return new RpcPlan(name, List.of());
+      ProtoPlan.Model model = model(language, roots);
+      return new RpcPlan(
+          name,
+          methods.stream()
+              .map(m ->
+                  new RpcPlan.Method(
+                      m.name(),
+                      model.type(m.input()),
+                      model.type(m.output()),
+                      m.client(),
+                      m.server()))
+              .toList());
+    }
+
+    String endpoint(String reference, String scope, FileInfo file) {
+      String resolved = resolve(reference, scope, true);
+      if (!visible(file, Objects.requireNonNull(messages.get(resolved)).file().name()))
+        throw bad("RPC type is not imported");
+      return resolved;
+    }
+
+    ProtoPlan.Model model(@Nullable TruffleLanguage<?> language, Collection<String> roots) {
+      for (String name : roots)
+        if (!messages.containsKey(name)) throw bad("Unknown protobuf message: " + name);
       List<ProtoPlan.Type> definitions = new ArrayList<>();
       Set<String> visited = new HashSet<>();
       Deque<String> pending = new ArrayDeque<>();
-      pending.add(name);
+      pending.addAll(roots);
       while (!pending.isEmpty()) {
         String next = pending.removeFirst();
         if (!visited.add(next)) continue;
@@ -227,7 +310,7 @@ public final class ProtoDescriptors {
         }
         definitions.add(new ProtoPlan.Type(info.name(), mapEntry(info.node()), fields));
       }
-      return new ProtoPlan.Model(language, definitions, limits, depth, wireLimit).type(name);
+      return new ProtoPlan.Model(language, definitions, limits, depth, wireLimit);
     }
 
     boolean visible(FileInfo source, String target) {

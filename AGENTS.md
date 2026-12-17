@@ -283,3 +283,11 @@ Sam requested grpc-java and native-buffer embedder integration and selected
 0.25.0 feature release after green CI, use the shared signer for the tag and
 both distributions, and verify public artifacts. Central remains deferred under
 #28. Socket ownership and the Rust transport belong in Bemo or Elide.
+
+# 0.26.0 release authorization
+
+Sam requested shipping and releasing TruffleData's RPC contracts, guest reply
+conversion, JVM, TypeScript and Python generation, Buffa integration and continuous
+measurements. This authorizes the PR, green CI, merge, shared signed tag, Elide
+Maven and GitHub publication and public verification. Central stays deferred
+under #28. Elide transport work is tracked in elide-dev/runtime#3958.

@@ -555,7 +555,7 @@ public final class ProtoPlan {
     return ProtoCodec.encodeInto(row, destination);
   }
 
-  private void requireEncodable(ProtoAccess row) {
+  void requireEncodable(ProtoAccess row) {
     if (row.plan() != this) throw new ContractViolation("Protobuf plan identity mismatch");
     if (!(row instanceof ProtoRow || row instanceof GeneratedMessage || row instanceof SlabRow))
       throw new ContractViolation("Encoding requires a durable protobuf row");

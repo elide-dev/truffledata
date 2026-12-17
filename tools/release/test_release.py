@@ -80,7 +80,7 @@ class PublicationTest(unittest.TestCase):
                 if module == 'protobuf':
                     expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util', 'dev.elide:truffledata-protobuf-runtime'))
                 if module == 'protobuf-runtime':
-                    expected.add('com.google.code.gson:gson')
+                    expected.update(('com.google.code.gson:gson', 'org.graalvm.polyglot:polyglot'))
                 if module in ('protobuf-buffa', 'protobuf-buffa-bindings', 'protobuf-buffa-cells'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                 if module == 'protobuf-buffa':

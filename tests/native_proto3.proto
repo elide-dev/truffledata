@@ -137,3 +137,10 @@ message WireSizing {
   repeated int32 unpacked = 1 [packed = false];
   repeated bool flags = 2;
 }
+
+service SampleRpc {
+  rpc Check(Sample) returns (Sample);
+  rpc Watch(Sample) returns (stream Sample);
+  rpc Collect(stream Sample) returns (Sample);
+  rpc Chat(stream Sample) returns (stream Sample);
+}

@@ -1304,6 +1304,10 @@ final class TypedAcceptance {
           var malformed = decoder.allocate(1).put(new byte[] {(byte) 0xff});
           var session = compiled.newSession(65536)) {
         var first = session.decode(input);
+        var rpc = new RpcPlan.Method("Echo", contract, contract, false, false);
+        var reply = rpc.dispatch(first, row -> contract.newBuilder().set(0, row.getLong(0)).build());
+        Acceptance.check(reply.getLong(0) == 42, "RPC reads live borrowed request");
+        Acceptance.rejects(() -> rpc.dispatch(first, row -> row), ContractViolation.class);
         var nested = (BorrowedSlabRow) first.get(7);
         var numbers = (BorrowedArray) first.get(8);
         var blob = (BorrowedArray) first.get(2);
