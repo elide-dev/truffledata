@@ -21,7 +21,7 @@ public enum TargetAbi {
 
   /** The class of the running JVM's host, decided once from {@code os.name} and {@code os.arch}. */
   // Read on the JVM (FFM) paths only; images select their class with Platform. Under build-time
-  // initialization the build host's value is sealed, which is the target's: native-image builds for
+  // initialization the build host's value is sealed, which is the target's: Native Image builds for
   // the platform it runs on.
   @SuppressWarnings("TruffleHostValueInImageHeap")
   public static final TargetAbi HOST =

@@ -1,18 +1,40 @@
 module(
     name = "truffledata",
-    version = "0.23.0",  # x-release-please-version
+    version = "0.24.0",  # x-release-please-version
 )
 
-bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.26")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "rules_jvm_external", version = "7.1")
 bazel_dep(name = "rules_shell", version = "0.8.0")
-bazel_dep(name = "protobuf", version = "33.4")
+bazel_dep(name = "protobuf", version = "36.2")
 
 bazel_dep(name = "gazelle", version = "0.47.0", dev_dependency = True)
 bazel_dep(name = "rules_go", version = "0.59.0", dev_dependency = True)
+
+# JavaBuilder support landed after rules_elide 0.7.0. Pin the adapter and each Elide distribution.
+bazel_dep(name = "rules_elide", version = "0.7.0")
+archive_override(
+    module_name = "rules_elide",
+    integrity = "sha256-45px5H5DlFKasbn66kMhVgE+1w/jrTOW/JrkRC3SNjY=",
+    strip_prefix = "rules_elide-a4ed40d092d21f8f4aaafa2eecba60398bbaf817",
+    urls = ["https://github.com/elide-dev/rules_elide/archive/a4ed40d092d21f8f4aaafa2eecba60398bbaf817.tar.gz"],
+)
+
+elide = use_extension("@rules_elide//elide:extensions.bzl", "elide")
+elide.use(
+    version = "1.6.4",
+    integrity = {
+        "linux_amd64": "sha256-2q8OHbWxi6C/u4GTu7LCyw9zCpROY/wZFh/PRA1DOaE=",
+        "linux_arm64": "sha256-xDOX5ThZd2hBuP00+goWrmGKYwvijqJVnJfE7H1YsTk=",
+        "macos_arm64": "sha256-fzMBYX4yTbd24RY5BJ+I1BrWqZQda3m3ecGzDQJ0yhE=",
+    },
+    url_template = "https://github.com/elide-dev/elide/releases/download/v{version}/elide.{os}-{cpu}.{ext}",
+)
+use_repo(elide, "elide_linux_amd64", "elide_linux_arm64", "elide_macos_arm64", "elide_toolchains")
+register_toolchains("@elide_toolchains//:all")
 
 bazel_dep(name = "rules_graalvm", version = "0.12.0")
 git_override(
@@ -112,6 +134,7 @@ use_repo(
 )
 
 register_toolchains(
+    "//bazel/toolchains:elide_java25_definition",
     "//bazel/toolchains:all",
     "@graalvm_linux_amd64_toolchains//:all",
     "@graalvm_linux_aarch64_toolchains//:all",
@@ -375,10 +398,10 @@ use_repo(crate, "crates", simdutf_src = "crates__simdutf-0.7.0")
 http_archive(
     name = "myna",
     build_file = "//bazel:myna.BUILD",
-    sha256 = "0a0628b0b94dba127188911f11c474a7f792a7a567a9306dab064be54fd11f56",
-    strip_prefix = "myna-0.26.0",
+    sha256 = "645493483dc6ff2b0af8c96aec7bee2290fcef690e93bf1e13805e8be0828a21",
+    strip_prefix = "myna-0.28.0",
     type = "tar.gz",
-    urls = ["https://github.com/elide-dev/myna/releases/download/v0.26.0/myna-source-0.26.0.tar.gz"],
+    urls = ["https://github.com/elide-dev/myna/releases/download/v0.28.0/myna-source-0.28.0.tar.gz"],
 )
 
 # Production JSON adapter: match the parser qualified by Myna's value ABI tests.

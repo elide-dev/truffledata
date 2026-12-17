@@ -23,7 +23,7 @@ def digest(path):
 
 def inputs():
     names = run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-                 "MODULE.bazel", "MODULE.bazel.lock", "maven_install.json", ".bazelversion", ".bazelrc",
+                 "MODULE.bazel", "MODULE.bazel.lock", "maven_install.json", ".bazelversion", ".bazeliskrc", ".bazelrc",
                  "bazel", "core", "jdbc", "json", "yaml", "csv", "bebop", "capnp", "rkyv", "tape", "Cargo.toml", "Cargo.lock", "Cargo.Bazel.lock", "protobuf", "protobuf-runtime", "benchmarks", "tools/bench"],
                 capture_output=True).stdout.split(b"\0")
     result = hashlib.sha256()

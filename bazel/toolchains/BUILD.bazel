@@ -1,3 +1,4 @@
+load("@rules_elide//elide/java:toolchain.bzl", "elide_java_toolchain")
 load("@rules_java//toolchains:default_java_toolchain.bzl", "DEFAULT_TOOLCHAIN_CONFIGURATION", "default_java_toolchain")
 
 alias(
@@ -10,8 +11,24 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# Java compilation on the fork's JDK (Gradle's toolchain): javac, JavaBuilder and the system modules all come from it,
-# so --add-modules=org.graalvm.nativeimage resolves as it does under Gradle.
+# JavaBuilder routes supported requests to elide javac. Keep the same Java 25 system
+# modules and plugin checks on both paths, including the stock compiler used to bootstrap
+# the adapter. The explicit registration in MODULE.bazel gives the adapter priority.
+elide_java_toolchain(
+    name = "elide_java25",
+    elide = select({
+        "//bazel/platforms:linux_amd64": "@elide_linux_amd64//:elide",
+        "//bazel/platforms:linux_arm64": "@elide_linux_arm64//:elide",
+        "//bazel/platforms:macos_arm64": "@elide_macos_arm64//:elide",
+    }),
+    java_runtime = ":graalvm_jdk",
+    log_routes = True,
+    pass_system = True,
+    source_version = "25",
+    stock_error_prone = True,
+    target_version = "25",
+)
+
 default_java_toolchain(
     name = "graalvm_java25",
     configuration = DEFAULT_TOOLCHAIN_CONFIGURATION,

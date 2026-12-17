@@ -59,7 +59,8 @@ def macos_output_root(cache):
 
 
 def bazel_args(args):
-    if sys.platform != "darwin":
+    # --version is a client-only option and must precede any output root.
+    if sys.platform != "darwin" or args == ["--version"]:
         return args
     options = output_options(args)
     for explicit in options.values():
