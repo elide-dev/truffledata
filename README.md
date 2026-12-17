@@ -152,9 +152,9 @@ Buffa, JSON, YAML, CSV and rkyv native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
 
 Release **0.27.0** adds [typed nested RPC views](docs/RPC.md), prepared JSON member
-paths, lazy typed guest access and [compact UTF-8 output](docs/JSON.md).
-[Native Image measurements](docs/BENCHMARKS.md#timed-rpc-and-json-comparisons) separate
-payload handling, guest reads, validation and serialization.
+paths, lazy typed guest access, [exact decimal reads](docs/JSON.md#read-exact-decimals)
+and compact UTF-8 output. The [Native Image report](benchmarks/results/perf-0.27.0/README.md)
+separates payload handling, guest reads, validation and serialization.
 
 Release **0.23.0** uses GraalVM 25.6.0-elide.10, Myna 0.25.0 and Elide toolchain 2026.12.2. [Dependency changes](docs/RELEASE_0_23_0.md).
 
@@ -238,6 +238,11 @@ show lower Java allocation for native views, but full native ingestion remains
 these results do not establish an overall performance win.
 
 ## Performance
+
+The [0.27.0 protobuf and JSON comparisons](benchmarks/results/perf-0.27.0/README.md)
+cover borrowed and owned messages, direct RPC buffers, multilingual text, exact
+numbers, fragmented streams and compact output. The cards below show the earlier
+November 30 build-time plan comparison.
 
 The four cards compare engines on the same original fixtures. **Build-time plan** marks a plan prepared in the Native Image and reused during measurement. All suites ran in sequence on one pinned Linux amd64 CPU. Each bar is the median of fresh process medians. Whiskers show the range across those processes.
 

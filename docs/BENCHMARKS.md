@@ -208,6 +208,9 @@ The replay saves one compressed profile per case and a JSON report with the bina
 
 ## Timed RPC and JSON comparisons
 
+The [0.27.0 report](../benchmarks/results/perf-0.27.0/README.md) includes the
+raw samples, controls, ownership differences and rejected experiments.
+
 The [comparison workflow](../.github/workflows/comparison.yml) runs the payload
 matrix weekly on Monday at 08:23 UTC and on manual dispatch. It keeps raw
 measurements for 30 days. These shared-runner samples help identify changes
