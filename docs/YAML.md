@@ -72,10 +72,12 @@ every TruffleData image does.
 
 `JavaKernelDifferentialTest` compares the kernel with the native decoder on the yaml-test-suite,
 the probe fixtures, fuzzed documents, the native tests' policy cases, limits, chunked streams,
-guest strings and typed plans. Known differences, all from the parsers rather than the policies,
+guest strings and typed plans. Known differences, almost all from the parsers rather than the policies,
 are listed with reasons in `yaml/tests/java_kernel_excluded.txt`: SnakeYAML Engine's grammar gaps
-(the 45 pinned Engine cases, the `\L`/`\P` escapes, NEL as a line break), and raw spans of some quoted
-implicit block keys that the native decoder omits. `maxIndexBytes` charges the kernel's published tape, a lower bound of the native arena.
+(the 45 pinned Engine cases, the `\L`/`\P` escapes, NEL as a line break), raw spans of some quoted
+implicit block keys that the native decoder omits, and one implicit complex key the two parsers
+reject under different policies (a parser-ordering quirk the test now surfaces rather than
+collapses to "syntax"). `maxIndexBytes` charges the kernel's published tape, a lower bound of the native arena.
 
 ## Writing YAML
 
