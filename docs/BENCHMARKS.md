@@ -213,6 +213,8 @@ matrix weekly on Monday at 08:23 UTC and on manual dispatch. It keeps raw
 measurements for 30 days. These shared-runner samples help identify changes
 to investigate in pinned before-and-after runs. Run `tools/bench/payloads.sh`
 after building the four images below to capture a single revision locally.
+Each run needs a fresh output directory. To change the default, pass the
+directory of built executables first and the new output directory second.
 
 On a Linux x86-64 host with GNU time, build both revisions with the same harness,
 pinned toolchain and portable Native Image flags. Save the executables separately.
@@ -251,7 +253,10 @@ candidate-only. Compare like output types and work before computing a ratio.
 
 The JSON I/O driver measures strict validation, Latin-1 and UTF-16 guest input,
 UTF-8 input, escaped and multilingual strings, exact decimal conversion, chunked
-NDJSON and compact writes. Its latency run times each document separately except
+NDJSON and compact writes. The `guest-reserved` control first validates a larger
+document outside the timer so that the session can use simdutf's single-pass
+conversion. Compare it with `guest` at the same size and encoding in the same
+image. Its latency run times each document separately except
 for NDJSON, where one observation covers the entire 32-document stream. A
 second executable with `--inputs` compares common input cases across revisions
 that differ in writer support. The ARM64 smoke target checks representative

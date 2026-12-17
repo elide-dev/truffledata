@@ -26,7 +26,7 @@ final class JsonIoInput {
   static void smoke(JsonSession session) {
     for (String name : new String[] {"latin1", "utf16"})
       for (int size : new int[] {16, 256, 4096})
-        for (String engine : new String[] {"validate", "bytes", "guest"})
+        for (String engine : new String[] {"validate", "bytes", "guest", "guest-reserved"})
           run(session, name + "-" + size, engine, Mode.SMOKE);
     for (String engine : new String[] {"tape", "direct", "jackson"})
       decimals(session, engine, Mode.SMOKE);
@@ -50,7 +50,8 @@ final class JsonIoInput {
     boolean latin = fixture.startsWith("latin1-");
     if (!latin && !fixture.startsWith("utf16-")) throw new IllegalArgumentException(fixture);
     int size = Integer.parseInt(fixture.substring(fixture.indexOf('-') + 1));
-    boolean validate = engine.equals("validate"), guest = engine.equals("guest");
+    boolean reserved = engine.equals("guest-reserved");
+    boolean validate = engine.equals("validate"), guest = reserved || engine.equals("guest");
     if (!validate && !guest && !engine.equals("bytes")) throw new IllegalArgumentException(engine);
     var bytes = new byte[ROWS][];
     var text = new TruffleString[ROWS];
@@ -72,6 +73,9 @@ final class JsonIoInput {
         throw new AssertionError("Wrong input width");
       checksum += validate ? size : 2L * expected[i].length();
     }
+    // A larger document leaves room for worst-case expansion of the next guest string.
+    // Grow outside the timer. The companion guest process starts with only this fixture.
+    if (reserved) session.validate(("\"" + "x".repeat(3 * size) + "\"").getBytes(UTF_8));
     var keys = new TruffleSink.KeyCache();
     measure(fixture, engine, size * ROWS, checksum, mode, (from, to) -> {
       long sum = 0;

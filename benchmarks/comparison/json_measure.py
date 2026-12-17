@@ -63,9 +63,15 @@ INGEST_ONLY = {'simdjson-generic-prepared', 'simdjson-generic-prepared-borrowed'
                'simdjson-session-java', 'simdjson-session-truffle', 'simdjson-generic-decode',
                'gson-stream-lines', 'simdjson-stream-java', 'simdjson-stream-interop',
                'jackson-stream', 'simdjson-java', *NUMERIC, *NUMERIC_ALL}
-# Engines this image cannot run (simdjson-java needs 256-bit vector species: the x86-64-v3 image).
-UNAVAILABLE = {engine for engines, _ in WORKLOADS.values() for engine in engines
-               if subprocess.run([str(binary), '--available', engine]).returncode != 0}
+# Only simdjson-java may report missing 256-bit vector species in the portable image.
+UNAVAILABLE = set()
+for engines, _ in WORKLOADS.values():
+    for engine in engines:
+        probe = subprocess.run([str(binary), '--available', engine])
+        if engine == 'simdjson-java' and probe.returncode == 3:
+            UNAVAILABLE.add(engine)
+        else:
+            probe.check_returncode()
 WORKLOADS = {name: (tuple(e for e in engines if e not in UNAVAILABLE), checksum)
              for name, (engines, checksum) in WORKLOADS.items()}
 workload_of = {engine: (name, checksum) for name, (engines, checksum) in WORKLOADS.items() for engine in engines}

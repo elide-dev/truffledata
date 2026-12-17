@@ -3,7 +3,9 @@
 set -euo pipefail
 images=${1:-bazel-bin/benchmarks/comparison}
 out=${2:-build/payloads}
-mkdir -p "$out"
+# Do not overwrite partial results or mix samples from two revisions.
+mkdir -p "$(dirname "$out")"
+mkdir "$out"
 export TRUFFLEDATA_BENCH_REVISION=${TRUFFLEDATA_BENCH_REVISION:-$(git rev-parse HEAD)}
 printf '%s\n' "$TRUFFLEDATA_BENCH_REVISION" > "$out/revision"
 cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')

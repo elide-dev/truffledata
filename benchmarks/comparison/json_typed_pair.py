@@ -1,6 +1,5 @@
 """Same-host, fresh-process paired SVM measurements for the structural typed tranche."""
 import hashlib
-import itertools
 import json
 import math
 import os
@@ -22,6 +21,12 @@ if os.environ.get('TEST_SHARD_STATUS_FILE'):
 # therefore shares its host and CPU; different shards are intentionally separate experiments.
 affinity = sorted(os.sched_getaffinity(0))
 os.sched_setaffinity(0, {affinity[shard % len(affinity)]})
+
+
+def point(n):
+    return 2 * n + 2 + (1 if n % 2 == 0 else 0)
+
+
 def numeric_checksum(i, all_points=False):
     """JsonFixture.numericChecksum(i), derived independently from the generator's formulas."""
     mask = (1 << 64) - 1
@@ -51,7 +56,6 @@ for mode, engine in enumerate(structural):
     total = 0
     for i in range(32):
         count = 0 if mode == 0 else 16 if mode == 1 else 4 if mode == 2 else i % 9
-        point = lambda n: 2 * n + 2 + (1 if n % 2 == 0 else 0)
         total += i + point(100 + i)
         total += sum(point(1000 + i * 17 + j) + j - i for j in range(count))
     checksums[engine] = total
@@ -98,12 +102,26 @@ if selected and str(shard) not in selected.split(','):
 # JSON_PAIR_CANDIDATE_ONLY names engines the baseline image does not have (a new harness cell):
 # they run on the candidate alone and are reported unpaired, never as a ratio.
 candidate_only = set(filter(None, os.environ.get('JSON_PAIR_CANDIDATE_ONLY', '').split(',')))
+
+
+def has_version(path, option, marker):
+    probe = subprocess.run([str(path), option], capture_output=True, text=True)
+    # Historical JsonComparison images reject a single unknown argument with this usage error.
+    if probe.returncode == 1 and 'java.lang.IllegalArgumentException: engine stage time|memory' in probe.stderr:
+        return False
+    if probe.returncode:
+        print(probe.stderr, end='', file=sys.stderr)
+        probe.check_returncode()
+    if probe.stdout.strip() != marker:
+        raise ValueError(f'Unexpected {option} response from {path}: {probe.stdout!r}')
+    return True
+
+
 # Older preserved images have no generated-plan engine. Probe once, outside measurements.
 if shard in (4, 5):
     def has_static_plan(path):
         option, marker = ('--static-plan-version', 'scalar-plan-v1') if shard == 4 else ('--mixed-plan-version', 'mixed-plan-v1')
-        probe = subprocess.run([str(path), option], capture_output=True, text=True)
-        return probe.returncode == 0 and probe.stdout.strip() == marker
+        return has_version(path, option, marker)
 
     if has_static_plan(binary['candidate']):
         additions = {'simdjson-static': ('ingest', 'peak'), 'simdjson-typed-open': ('ingest',),
@@ -120,8 +138,7 @@ if shard in (4, 5):
 # retained tape, owned decode, and sparse numeric cells on both images.
 if shard in (5, 6, 8):
     def has_controls(path):
-        probe = subprocess.run([str(path), '--json-controls-version'], capture_output=True, text=True)
-        return probe.returncode == 0 and probe.stdout.strip() == 'json-controls-v1'
+        return has_version(path, '--json-controls-version', 'json-controls-v1')
 
     if has_controls(binary['candidate']):
         if shard == 5:
@@ -141,8 +158,7 @@ if shard in (5, 6, 8):
             candidate_only.update(controls)
 if shard == 6:
     def has_prepared(path):
-        probe = subprocess.run([str(path), '--member-controls-version'], capture_output=True, text=True)
-        return probe.returncode == 0 and probe.stdout.strip() == 'member-controls-v1'
+        return has_version(path, '--member-controls-version', 'member-controls-v1')
 
     if has_prepared(binary['candidate']):
         members = ('simdjson-generic-prepared', 'simdjson-generic-prepared-borrowed')

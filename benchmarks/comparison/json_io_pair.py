@@ -57,7 +57,7 @@ if args.baseline:
     images['baseline'] = args.baseline.resolve()
 cpu = min(os.sched_getaffinity(0))
 os.sched_setaffinity(0, {cpu})
-pairs = [(f'{name}-{size}', ('validate', 'bytes', 'guest'))
+pairs = [(f'{name}-{size}', ('validate', 'bytes', 'guest', 'guest-reserved'))
          for name in ('latin1', 'utf16') for size in (16, 256, 4096)]
 pairs.append(('decimal', ('tape', 'direct', 'jackson')))
 if not args.inputs:
@@ -72,7 +72,7 @@ for image in images.values():
 for fork in range(3):
     for fixture, engines in pairs:
         jobs = [(engine, role) for engine in engines for role in images
-                if not (args.inputs and role == 'baseline' and engine == 'direct')]
+                if not (args.inputs and role == 'baseline' and engine in ('direct', 'guest-reserved'))]
         for engine, role in (reversed(jobs) if fork % 2 else jobs):
             row = observe([images[role], fixture, engine], args.latency)
             label = 'stream-' + engine if fixture == 'ndjson' else engine

@@ -41,9 +41,13 @@ def compare(binary, engines, *args):
         checksums.add(row['checksum'])
     if len(checksums) != 1:
         raise ValueError(f'Checksum mismatch for {engines}')
+    return checksums.pop()
 
 
-compare(consumer, ['stock', 'generated-owned', 'slab-session'], 'full', 'decode')
+# Decode reports the source checksum. Resident consumes and validates the decoded rows.
+full = ['stock', 'generated-owned', 'slab-session']
+if compare(consumer, full, 'full', 'decode') != compare(consumer, full, 'full', 'resident'):
+    raise ValueError('Different full fixtures for decode and resident')
 compare(consumer, ['stock', 'slab-session'], 'text-utf8-4096', 'resident')
 compare(document, ['jackson-tree', 'simdjson-generic-interop', 'simdjson-generic-projected'], 'ingest')
 compare(document, ['fastjson2-numeric-double-all', 'simdjson-numeric-all'], 'ingest')
