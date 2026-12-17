@@ -6,18 +6,19 @@ import com.oracle.truffle.api.Truffle;
 import dev.elide.truffledata.tape.TapeReader;
 import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TapeOwner;
-import java.nio.charset.StandardCharsets;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 import org.jspecify.annotations.Nullable;
 
 /** Thread-confined owner of a validated JSON index. Closing invalidates every derived view. */
 public abstract class JsonMessage extends TapeOwner implements AutoCloseable {
   /** JSON tapes hold no alias nodes: one shared format, without alias tables. */
   static final TapeFormat FORMAT = TapeFormat.of("JSON");
-  private static final byte[][] LITERALS = {
-    "null".getBytes(StandardCharsets.US_ASCII),
-    "false".getBytes(StandardCharsets.US_ASCII),
-    "true".getBytes(StandardCharsets.US_ASCII)
-  };
+  private static final VarHandle WORD =
+      MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+  private static final long ONES = 0x0101010101010101L;
+  private static final long LOW = ONES * 0x7f;
 
   /**
    * Write compact UTF-8 JSON into a caller-owned array, preserving key order, string escapes
@@ -29,46 +30,44 @@ public abstract class JsonMessage extends TapeOwner implements AutoCloseable {
     check();
     java.util.Objects.checkFromIndexSize(offset, 0, output.length);
     int available = output.length - offset;
-    if (available < tape.inputSize() && compact(0, null, 0) > available)
+    if (available < tape.inputSize() && compact(null, 0) > available)
       throw new java.nio.BufferOverflowException();
-    return compact(0, output, offset) - offset;
+    return compact(output, offset) - offset;
   }
 
-  // Containers have validated subtree ends. Numbers and strings retain source spans.
-  // Keywords are encoded by their kind alone. JSON caps recursion at MAX_DEPTH (128).
-  private int compact(long node, byte @Nullable [] output, int at) {
-    long word = tape.word(node);
-    int kind = TapeReader.kind(word);
-    if (kind < LITERALS.length) {
-      byte[] literal = LITERALS[kind];
-      if (output != null) System.arraycopy(literal, 0, output, at, literal.length);
-      return Math.addExact(at, literal.length);
-    }
-    if (kind < 8) {
-      long span = tape.span(node);
-      int length = Math.toIntExact(TapeReader.low(span));
-      if (output != null) tape.copyText(false, span >>> 32, output, at, length);
-      return Math.addExact(at, length);
-    }
-    boolean object = kind == 9;
-    if (output != null) output[at] = (byte) (object ? '{' : '[');
-    at = Math.incrementExact(at);
-    long first = tape.first(node), end = TapeReader.low(word);
-    for (long child = first; child < end; child = tape.next(child)) {
-      if (child != first) {
-        if (output != null) output[at] = ',';
-        at = Math.incrementExact(at);
+  // The owner retains validated UTF-8. Only whitespace outside quoted strings can disappear.
+  // Count unescaped quotes in full words. A backslash or possible whitespace needs the byte
+  // path, including the byte following an escape that ends a word.
+  private int compact(byte @Nullable [] output, int at) {
+    long end = tape.inputSize();
+    boolean quoted = false;
+    boolean escaped = false;
+    for (long i = 0; i < end; ) {
+      if (ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN && !escaped && i <= end - 8) {
+        long word = tape.textWord(false, i, 8);
+        long slash = word ^ (ONES * '\\');
+        // A byte below 0x21 or a zero lane in 'slash' sets a high bit. Cross-lane borrow
+        // can add a false positive here, which only selects the checked single-byte path.
+        if ((((word - ONES * 0x21) & ~word | (slash - ONES) & ~slash) & ~LOW) == 0) {
+          long q = word ^ (ONES * '"');
+          // Carry-free seven-bit addition gives an exact zero-byte mask for parity.
+          long quotes = ~(((q & LOW) + LOW) | q | LOW);
+          quoted ^= (Long.bitCount(quotes) & 1) != 0;
+          if (output != null) WORD.set(output, at, word);
+          at = Math.addExact(at, 8);
+          i += 8;
+          continue;
+        }
       }
-      if (object) {
-        at = compact(child, output, at);
-        if (output != null) output[at] = ':';
-        at = Math.incrementExact(at);
-        child = tape.next(child);
-      }
-      at = compact(child, output, at);
+      byte b = tape.textByte(false, i++);
+      if (escaped) escaped = false;
+      else if (b == '"') quoted = !quoted;
+      else if (b == '\\') escaped = true;
+      else if (!quoted && (b & 255) <= 32) continue;
+      if (output != null) output[at] = b;
+      at = Math.incrementExact(at);
     }
-    if (output != null) output[at] = (byte) (object ? '}' : ']');
-    return Math.incrementExact(at);
+    return at;
   }
 
   /**

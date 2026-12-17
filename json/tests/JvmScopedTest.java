@@ -56,6 +56,29 @@ final class JvmScopedTest {
   }
 
   @Test
+  void compactWordEdgesPreserveEscapedAndQuotedWhitespace() {
+    try (var session = JsonJvm.openSession(library(), dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
+      for (int align = 0; align < 16; align++) {
+        for (int count = 0; count < 18; count++) {
+          String quoted = "\"" + "x".repeat(align) + "\\\\".repeat(count)
+              + "\\\" space\\t🍇  ! \\\\\"";
+          String fields = quoted + " , 0.001e+3 , " + quoted;
+          byte[] input = utf8(" \n" + " ".repeat(align) + "[ \t" + fields + "  \r]");
+          byte[] expected = utf8("[" + quoted + ",0.001e+3," + quoted + "]");
+          try (var document = session.decode(input)) {
+            byte[] output = new byte[expected.length + 9];
+            Arrays.fill(output, (byte) 77);
+            assertEquals(expected.length, document.writeCompact(output, 7));
+            assertEquals(77, output[6]);
+            assertEquals(77, output[7 + expected.length]);
+            assertArrayEquals(expected, Arrays.copyOfRange(output, 7, 7 + expected.length));
+          }
+        }
+      }
+    }
+  }
+
+  @Test
   void compactUtf8PreservesLexicalTokensAndBounds() {
     try (var session = JsonJvm.openSession(library(), dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
       for (String value : List.of("null", "false", "true", "{}", "[]", "-0", "1e999",
