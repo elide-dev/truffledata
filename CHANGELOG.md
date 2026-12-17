@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.23.0](https://github.com/elide-dev/truffledata/compare/v0.25.0...v0.23.0) (2026-12-17)
+
+
+### Features
+
+* **deps:** adopt GraalVM 25.7.0-elide.7, toolchain 2026.12.3 and Myna 0.26.0 ([b9bcc5f](https://github.com/elide-dev/truffledata/commit/b9bcc5f4e75dcf880f2783cc6c1da42de2204272))
+* **deps:** update GraalVM, Myna and the native toolchain for 0.23.0 ([97d041a](https://github.com/elide-dev/truffledata/commit/97d041a64ca17a179fb46ee92e0f030cb95d9797))
+* **deps:** update the GraalVM and native release baseline ([7520cc4](https://github.com/elide-dev/truffledata/commit/7520cc46ed204cfad06e7133c64088f7d36f1e51))
+* **protobuf:** support caller-owned transport buffers and gRPC row handlers ([521bebd](https://github.com/elide-dev/truffledata/commit/521bebd60e725ee78b2dc37ad8b08ef969404d4f))
+
+
+### Bug Fixes
+
+* **bebop:** publish the native validator program safely with volatile ([331305a](https://github.com/elide-dev/truffledata/commit/331305a1d83a7f3904dc0bb512e93d4f45f0fe9f))
+* **buffa:** check the nested schema index before unboxing ([d0bb1a6](https://github.com/elide-dev/truffledata/commit/d0bb1a6230d1bb3c4f59405224f51d30bd18946b))
+* **buffa:** reuse the scoped JVM slab segment for session reads ([898d454](https://github.com/elide-dev/truffledata/commit/898d4549a5473192d1848aec9e8edc195cdc1391))
+* close private CSV mapping on Error in Path overloads ([40494a7](https://github.com/elide-dev/truffledata/commit/40494a7d25b4f4e0d987a2cf7d7880ef93d847b0))
+* **core:** bound ExactNumber integer conversion and keep huge exponents from expanding ([0e02811](https://github.com/elide-dev/truffledata/commit/0e028113cbd5609d77ce42b71170e594a818683a))
+* **core:** bound scaled zero display and guard extreme integer scales ([b761c2a](https://github.com/elide-dev/truffledata/commit/b761c2a0e1d79bb018f9fed52c630d49545d94d2))
+* **csv:** drop consumed tail of whitespace-leading multi-byte delimiters ([6d92b06](https://github.com/elide-dev/truffledata/commit/6d92b068f3450f9c710ca416267467f0b670cdeb))
+* **jdbc:** map PostgreSQL bit(n&gt;1) to ANY in JdbcContracts.describe ([9cbedd7](https://github.com/elide-dev/truffledata/commit/9cbedd7a7588d799798ca5803f7476362b3d4179))
+* **protobuf:** reject invalid ordinals in typed DataLibrary reads ([22ad947](https://github.com/elide-dev/truffledata/commit/22ad9476221b6931be104b217ccc18accb72a838))
+* **protobuf:** validate BOOL slot encoding and read full word in SlabRow.value() ([645d518](https://github.com/elide-dev/truffledata/commit/645d518bcdb4c1ef2f114d553dd777e0e5669196))
+* **protobuf:** zero-extend uint32/fixed32 protovalidate rule thresholds &gt;= 2^31 ([e651f6c](https://github.com/elide-dev/truffledata/commit/e651f6c1cb93b777834d5080ca97907d84035f80))
+* **tape:** bound DECIMAL parse guard on pooled text length to block 0 raw span bypass ([0130bb3](https://github.com/elide-dev/truffledata/commit/0130bb3b37d79388cb236745ee139f7a523ab927))
+* **yaml:** reject core tags that contradict a string scalar ([8bcf5bd](https://github.com/elide-dev/truffledata/commit/8bcf5bdbe4ec5075e4d67740c38b10478fe15b3c))
+* **yaml:** surface policy-vs-policy divergences in kernel differential test ([3c0e97c](https://github.com/elide-dev/truffledata/commit/3c0e97c2a2dda3285f71261f5072f009e31dbdf9))
+
 ## [0.25.0](https://github.com/elide-dev/truffledata/compare/v0.24.0...v0.25.0) (2026-12-16)
 
 ### Features
