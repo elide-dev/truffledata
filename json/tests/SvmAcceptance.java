@@ -980,6 +980,11 @@ public final class SvmAcceptance {
       "{\"café\":\"ÿété\",\"n\":[1,2]}",
       "{\"clé\":\"中文 😀\",\"esc\":\"\\u00e9\\ud83d\\ude00\",\"n\":null}",
     };
+    var bounds = new dev.elide.truffledata.json.JsonLimits(Long.MAX_VALUE, 8192, 10, 100, 4);
+    try (var session = dev.elide.truffledata.json.JsonSession.open(bounds)) {
+      Object expected = javaTree(session, sources[2].getBytes(StandardCharsets.UTF_8));
+      require(expected.equals(javaTree(session, utf16(sources[2]))));
+    }
     try (var session = dev.elide.truffledata.json.JsonSession.open()) {
       for (String source : sources) {
         Object expected = javaTree(session, source.getBytes(StandardCharsets.UTF_8));

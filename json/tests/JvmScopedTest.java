@@ -1250,6 +1250,26 @@ final class JvmScopedTest {
   // ---- JVM critical decode (performance plan Task E2) ----
 
   @Test
+  void wideGuestInputChecksTheUtf8ByteBudgetWithoutOverflow() {
+    String source = "{\"clé\":\"中 😀\"}";
+    var text = com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(
+        source, com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16);
+    int bytes = utf8(source).length;
+    for (long limit : new long[] {Long.MAX_VALUE, bytes, bytes - 1, 1}) {
+      var bounds = new dev.elide.truffledata.json.JsonLimits(limit, 8192, 10, 100, 4);
+      try (var session = JsonJvm.openSession(library(), bounds)) {
+        var sink = new dev.elide.truffledata.tape.JavaSink();
+        if (limit < bytes) {
+          assertThrows(IllegalArgumentException.class, () -> session.parse(text, sink));
+        } else {
+          session.parse(text, sink);
+          assertEquals(Map.of("clé", "中 😀"), tree(sink));
+        }
+      }
+    }
+  }
+
+  @Test
   void validateSkipsTapeAndReusesScratchAcrossModes() {
     var bounds = new dev.elide.truffledata.json.JsonLimits(8192, 8192, 2048, 10, 1);
     byte[] many = utf8("[" + "0,".repeat(1500) + "0]");

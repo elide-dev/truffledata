@@ -191,8 +191,10 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     Backend<M> open = check();
     Objects.checkFromIndexSize(offset, length, data.length);
     if (length == 0 && !allowsEmptyInput()) throw new IllegalArgumentException("Empty " + format + " input");
-    // UTF-16 input is at least half as long in UTF-8; the native side checks the exact length.
-    if (length > (encoding == UTF16 ? 2L : 1L) * maxInputBytes)
+    // Bound the input instead of doubling a potentially Long.MAX_VALUE budget. The native
+    // decoder checks the exact UTF-8 length after transcoding.
+    long minimumBytes = encoding == UTF16 ? (length + 1L) / 2 : length;
+    if (minimumBytes > maxInputBytes)
       throw new IllegalArgumentException(format + " input limit");
     open.directories(directories);
     return open;
