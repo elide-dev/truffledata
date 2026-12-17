@@ -80,14 +80,22 @@ const handlers: Service_truffledata__lossless__SampleRpc = {
 
 ```python
 from __future__ import annotations
+
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
-    from Contracts import Row_truffledata__lossless__Sample as Sample
     from Contracts import Reply_truffledata__lossless__Sample as Reply
+    from Contracts import Row_truffledata__lossless__Sample as Sample
+
 
 def rpc_Check(request: Sample) -> Reply:
     return {"count": request[0] + 1}
 ```
+
+Save the handler beside `Contracts.pyi` as `build/rpc/handler.py`. With the
+Python overlay installed on Elide 1.7.0-rc.1, check both files with
+`elide ty check build/rpc` and `elide ruff check build/rpc`. With standalone
+uv, use `uvx ty check build/rpc` and `uvx ruff check build/rpc`.
 
 Python requests support typed ordinal reads. Use them when names shadow
 sequence members such as `count`, or are Python keywords. Ordinals follow

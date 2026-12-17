@@ -119,6 +119,7 @@ class RpcTest {
             .get(1)
             .getContent()
             .contains("def rpc_Call(self, request: Row_a__Item) -> Reply_a__Item"));
+    assertTrue(files.get(1).getContent().startsWith("from typing import Protocol, TypedDict\n"));
     assertTrue(files.get(2).getContent().contains("rpc_b$Service"));
   }
 

@@ -131,13 +131,30 @@ final class RpcGenerator {
 
   static String declarations(
       List<ServiceDescriptor> services, List<ProtoPlan.Type> types, boolean python) {
-    var out =
-        new StringBuilder(
-            python
-                ? "from __future__ import annotations\n"
-                      + "from typing import Iterable, Literal, NotRequired, Protocol, Sequence,"
-                      + " TypedDict, overload\n\n"
-                : "// Generated from protobuf descriptors. Field names follow the wire schema.\n");
+    var out = new StringBuilder();
+    if (python) {
+      var abc = new TreeSet<String>();
+      var typing = new TreeSet<String>();
+      if (!services.isEmpty() || !types.isEmpty()) typing.add("Protocol");
+      if (!types.isEmpty()) typing.add("TypedDict");
+      for (var service : services)
+        for (var method : service.getMethods())
+          if (method.isClientStreaming() || method.isServerStreaming()) abc.add("Iterable");
+      for (var message : types) {
+        if (message.fields().size() > 1) typing.add("overload");
+        for (var field : message.fields()) {
+          typing.add("Literal");
+          if (!field.required()) typing.add("NotRequired");
+          if (field.repeated() || field.kind() == ProtoPlan.Kind.BYTES) abc.add("Sequence");
+        }
+      }
+      if (!abc.isEmpty())
+        out.append("from collections.abc import ").append(String.join(", ", abc)).append("\n");
+      if (!typing.isEmpty())
+        out.append("from typing import ").append(String.join(", ", typing)).append("\n\n");
+    } else {
+      out.append("// Generated from protobuf descriptors. Field names follow the wire schema.\n");
+    }
     Set<String> names = new HashSet<>();
     for (var message : types) {
       String name = symbol(message.name());
@@ -174,7 +191,7 @@ final class RpcGenerator {
           out.append("    ")
               .append(quote(field.name()))
               .append(": ")
-              .append(quote(field.required() ? result : "NotRequired[" + result + "]"))
+              .append(field.required() ? result : "NotRequired[" + result + "]")
               .append(",\n");
         }
         out.append("})\n\n");
