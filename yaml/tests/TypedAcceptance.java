@@ -17,6 +17,16 @@ final class TypedAcceptance {
   }
 
   static void verify(YamlSession session) {
+    var decimals = new dev.elide.truffledata.tape.TapeDecimals();
+    try (var message = session.decode(SvmAcceptance.bytes(
+        "[&x +1.2500, *x, 0xff, !!float \"1e400\", -0.00]\n"))) {
+      var values = new java.math.BigDecimal[5];
+      decimals.readArray(message.root(), values);
+      for (int i = 0; i < values.length; i++)
+        check(values[i].equals(new java.math.BigDecimal(message.root().element(i).numberText())));
+      check(values[0].equals(values[1]) && values[2].intValueExact() == 255);
+      check(values[3].equals(decimals.read(message.snapshot().root().element(3))));
+    }
     var member = new dev.elide.truffledata.tape.TapeMember("b", "n");
     try (var plain = session.decode(SvmAcceptance.bytes("a: 0\nb: {n: 41}\n"));
         var aliased = session.decode(SvmAcceptance.bytes("a: &a {n: 42}\nb: *a\n"))) {

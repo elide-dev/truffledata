@@ -184,6 +184,11 @@ public abstract class TapeOwner {
   /** Reads the raw UTF-8 bytes of a lexical span from the retained input region. */
   protected abstract byte lexicalByte(long offset);
 
+  /** Copy a checked extent from the pristine lexical source, which can differ from the tape. */
+  void copyLexical(long offset, byte[] destination, int length) {
+    for (int i = 0; i < length; i++) destination[i] = lexicalByte(offset + i);
+  }
+
   /**
    * The key node of {@code object} at entry {@code rank} of its Myna v4 directory when that is
    * exactly {@code key} (inline, at most 16 bytes), else -1. A directory lists only its own object's

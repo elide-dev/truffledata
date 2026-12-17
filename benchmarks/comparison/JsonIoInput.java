@@ -10,6 +10,7 @@ import com.fasterxml.jackson.core.JsonToken;
 import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.truffledata.comparison.JsonIoComparison.Mode;
 import dev.elide.truffledata.json.JsonSession;
+import dev.elide.truffledata.tape.TapeDecimals;
 import dev.elide.truffledata.tape.TruffleSink;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -27,7 +28,7 @@ final class JsonIoInput {
       for (int size : new int[] {16, 256, 4096})
         for (String engine : new String[] {"validate", "bytes", "guest"})
           run(session, name + "-" + size, engine, Mode.SMOKE);
-    for (String engine : new String[] {"tape", "jackson"})
+    for (String engine : new String[] {"tape", "direct", "jackson"})
       decimals(session, engine, Mode.SMOKE);
     for (byte[] invalid : new byte[][] {{34, -64, -128, 34}, {34, -19, -96, -128, 34}, {91, 49, 44, 93}}) {
       try {
@@ -108,8 +109,10 @@ final class JsonIoInput {
   }
 
   private static void decimals(JsonSession session, String engine, Mode mode) {
-    boolean tape = engine.equals("tape");
+    boolean direct = engine.equals("direct");
+    boolean tape = engine.equals("tape") || direct;
     if (!tape && !engine.equals("jackson")) throw new IllegalArgumentException(engine);
+    var decimals = new TapeDecimals();
     var factory = new JsonFactory();
     var input = new byte[ROWS][];
     var expected = new BigDecimal[ROWS][16];
@@ -137,9 +140,13 @@ final class JsonIoInput {
         var out = output[i];
         if (tape) {
           session.with(input[i], root -> {
-            if (root.size() != out.length) throw new AssertionError();
-            for (int j = 0; j < out.length; j++)
-              out[j] = new BigDecimal(root.element(j).numberText());
+            if (direct) {
+              decimals.readArray(root, out);
+            } else {
+              if (root.size() != out.length) throw new AssertionError();
+              for (int j = 0; j < out.length; j++)
+                out[j] = new BigDecimal(root.element(j).numberText());
+            }
             return out;
           });
         } else jackson(factory, input[i], out);

@@ -5,10 +5,10 @@ One observation covers one document, or one complete 32-document NDJSON buffer.
 GNU time reports peak RSS of the entire process including startup, setup and warmup.
 
 Run :json_io_pair, or invoke this script with a candidate and optional baseline image.
-For an older release, use --inputs before the image paths and build its benchmark with
-the same fixture sources, replacing only the body of compact() with a throw statement. "scan" takes
-validated bytes and "write" takes a retained message. "validate-scan" and "roundtrip"
-both start with unchecked input. The scanner is a local control with no JSON parser.
+For an older release, use --inputs before the image paths. Build its benchmark with the same
+fixtures, omitting the direct TapeDecimals control and replacing compact() with a throw.
+"scan" takes validated bytes and "write" takes a retained message. "validate-scan" and
+"roundtrip" both start with unchecked input. The scanner is a local control with no JSON parser.
 """
 import argparse
 import hashlib
@@ -59,7 +59,7 @@ cpu = min(os.sched_getaffinity(0))
 os.sched_setaffinity(0, {cpu})
 pairs = [(f'{name}-{size}', ('validate', 'bytes', 'guest'))
          for name in ('latin1', 'utf16') for size in (16, 256, 4096)]
-pairs.append(('decimal', ('tape', 'jackson')))
+pairs.append(('decimal', ('tape', 'direct', 'jackson')))
 if not args.inputs:
     pairs.extend((name, engines) for name in ('mixed', 'numeric')
                  for engines in (('write', 'scan'), ('roundtrip', 'validate-scan')))
@@ -71,7 +71,8 @@ for image in images.values():
     subprocess.run([image, '--input-smoke' if args.inputs else '--smoke'], check=True)
 for fork in range(3):
     for fixture, engines in pairs:
-        jobs = [(engine, role) for engine in engines for role in images]
+        jobs = [(engine, role) for engine in engines for role in images
+                if not (args.inputs and role == 'baseline' and engine == 'direct')]
         for engine, role in (reversed(jobs) if fork % 2 else jobs):
             row = observe([images[role], fixture, engine], args.latency)
             label = 'stream-' + engine if fixture == 'ndjson' else engine

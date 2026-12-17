@@ -88,6 +88,7 @@ class PolicyTest {
             // boundary
             // folded into TapeOwner.find behind the miss boundary (V1: 26 -> 25).
             Map.entry("TapeValue.java", 27), // + members(): linear member walk for the YAML emitter (#42)
+            Map.entry("TapeDecimals.java", 2), // Exact scalar and sequential decimal conversion.
             Map.entry("TapeBorrow.java", 1), // Borrowed-result assumption.
             Map.entry("TapeExportNode.java", 3), // Cold fallback; two slow-path error messages.
             // Key preparation from a String or from Myna's prepared Utf8Key (V1: 1 -> 2).

@@ -58,7 +58,7 @@ ACCESS_SOURCES = {f'core/src/main/java/dev/elide/truffledata/{name}.java' for na
     # TapeSession, TapeStream and TapeFormat hold what JsonSession and JsonStream shared.
     f'tape/src/main/java/dev/elide/truffledata/tape/{name}.java' for name in (
         'HeapTape', 'TapeReader', 'SvmTape', 'SegmentTape', 'AliasExport', 'HeapValueTape', 'JavaSink', 'OwnerStateException', 'TapeBorrow', 'TapeExportNode',
-        'TapeFormat', 'TapeKey', 'TapeLexical', 'TapeMember', 'TapeOwner', 'TapeSession', 'TapeSink', 'TapeSnapshot',
+        'TapeDecimals', 'TapeFormat', 'TapeKey', 'TapeLexical', 'TapeMember', 'TapeOwner', 'TapeSession', 'TapeSink', 'TapeSnapshot',
         'TapeStream', 'TapeText', 'TapeTextArena', 'TapeValue', 'TruffleSink',
         'TypedAccess', 'TypedArray', 'TypedGuest', 'TypedLayout', 'TypedOwner', 'TypedRecord',
         # Java producers' compact-tape writer (the Java YAML kernel, #41).

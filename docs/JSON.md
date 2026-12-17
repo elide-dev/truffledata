@@ -365,6 +365,29 @@ node value, not the token; use `numberText()` when the spelling matters.
 `JavaSink` throws `NumberFormatException` for DECIMAL exponents outside
 `BigDecimal`'s scale range.
 
+### Read exact decimals
+
+Reuse one `dev.elide.truffledata.tape.TapeDecimals` per reader thread.
+`read(value)` returns the same value and scale as
+`new BigDecimal(value.numberText())`, even for F64 nodes. For a numeric array,
+`readArray` walks the tape once and fills an equally sized caller array.
+
+```java
+var decimals = new TapeDecimals();
+var amounts = new BigDecimal[2];
+byte[] input = "[1.2300,4.50e-3]".getBytes(StandardCharsets.UTF_8);
+session.with(input, root -> {
+  decimals.readArray(root, amounts);
+  return amounts;
+});
+// Both detached values survive the callback, with scales 4 and 5.
+```
+
+Tokens over 8,192 bytes and exponents or scales outside the JDK's supported
+range throw `NumberFormatException`. A failed array read may have filled
+earlier entries. Use `numberText()` for the original exponent spelling or
+the sign of a negative zero.
+
 ## Guest interop
 
 `TapeValue` exports `InteropLibrary`. It is read-only: no member or element writes,
