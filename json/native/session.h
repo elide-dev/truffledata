@@ -123,12 +123,16 @@ private:
       // The previous borrow has ended. Rewind the same blocks on a mode change
       // so validation scratch never competes with a dormant tape for the index budget.
       if (validate_only) {
-        if (writer_) drop_arrays();
-        if (!validator_) validator_.emplace(&arena_, values_);
+        if (!validator_) {
+          if (writer_) drop_arrays();
+          validator_.emplace(&arena_, values_);
+        }
         decode(*validator_);
       } else {
-        if (validator_) drop_arrays();
-        if (!writer_) writer_.emplace(&arena_, values_);
+        if (!writer_) {
+          if (validator_) drop_arrays();
+          writer_.emplace(&arena_, values_);
+        }
         decode(*writer_);
         view_ = writer_->view();
       }

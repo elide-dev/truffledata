@@ -14,6 +14,7 @@ import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.truffledata.DataNull;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.Values;
 
 /**
  * Scoped guest view of a typed row. Keep text as a slot until the guest asks for characters.
@@ -60,18 +61,21 @@ final class TypedGuest implements TruffleObject {
         @Cached("name") String cachedName,
         @Cached("schema.indexOf(cachedName)") int index)
         throws UnknownIdentifierException {
-      return receiver.readAt(name, index);
+      // The guard binds this exact schema. Preserve it through dispatch so partial evaluation
+      // sees one constant field kind instead of expanding every scalar and container per site.
+      return receiver.readAt(name, schema, index);
     }
 
     @Specialization(replaces = "cached")
     static Object generic(TypedGuest receiver, String name) throws UnknownIdentifierException {
-      return receiver.readAt(name, receiver.schema().indexOf(name));
+      Schema schema = receiver.schema();
+      return receiver.readAt(name, schema, schema.indexOf(name));
     }
   }
 
-  private Object readAt(String name, int index) throws UnknownIdentifierException {
+  private Object readAt(String name, Schema schema, int index) throws UnknownIdentifierException {
     if (index < 0 || !row.isPresent(index)) throw UnknownIdentifierException.create(name);
-    return value(index);
+    return value(index, schema.field(index).kind());
   }
 
   @ExportMessage
@@ -92,16 +96,20 @@ final class TypedGuest implements TruffleObject {
   @ExportMessage
   Object readArrayElement(long index) throws InvalidArrayIndexException {
     if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return value((int) index);
+    return value((int) index, schema().field((int) index).kind());
   }
 
-  private Object value(int index) {
+  private Object value(int index, Field.Kind kind) {
     if (row.isNull(index)) return DataNull.INSTANCE;
-    return switch (schema().field(index).kind()) {
+    return switch (kind) {
+      case INT64 -> row.longValue(index);
+      case FLOAT64 -> row.doubleValue(index);
+      case BOOLEAN -> row.booleanValue(index);
+      case EXACT -> Values.normalize(row.unsignedValue(index));
       case STRING -> new Text(row.owner, row.slot(index, Field.Kind.STRING));
       case RECORD -> row.record(index).guestView();
       case ARRAY -> new Elements(row.array(index));
-      default -> row.read(index);
+      default -> throw new IllegalStateException("Unsupported typed kind");
     };
   }
 
