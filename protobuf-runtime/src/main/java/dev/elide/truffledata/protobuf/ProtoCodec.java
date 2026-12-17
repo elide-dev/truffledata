@@ -499,11 +499,25 @@ final class ProtoCodec {
 
   static byte[] encode(ProtoAccess row) {
     if (row instanceof ProtoRow owned && owned.plan().compactScalars) return encodeScalars(owned);
-    Writer sizing = new Writer(null, row.plan().maxWireBytes());
-    sizing.message(row);
-    byte[] result = new byte[sizing.position];
+    byte[] result = new byte[encodedSize(row)];
     new Writer(result, result.length).message(row);
     return result;
+  }
+
+  static int encodedSize(ProtoAccess row) {
+    Writer sizing = new Writer(null, row.plan().maxWireBytes());
+    sizing.message(row);
+    return sizing.position;
+  }
+
+  static int encodeInto(ProtoAccess row, ByteBuffer destination) {
+    if (destination.isReadOnly()) throw new java.nio.ReadOnlyBufferException();
+    int size = encodedSize(row);
+    if (size > destination.remaining()) throw new java.nio.BufferOverflowException();
+    var region = destination.slice(destination.position(), size);
+    new Writer(region).message(row);
+    destination.position(destination.position() + size);
+    return size;
   }
 
   private static byte[] encodeScalars(ProtoRow row) {
@@ -534,17 +548,26 @@ final class ProtoCodec {
 
   private static final class Writer {
     final byte @Nullable [] target;
+    final @Nullable ByteBuffer region;
     final int limit;
     int position;
 
     Writer(byte @Nullable [] target, int limit) {
       this.target = target;
+      this.region = null;
       this.limit = limit;
+    }
+
+    Writer(ByteBuffer region) {
+      this.target = null;
+      this.region = region;
+      this.limit = region.remaining();
     }
 
     void octet(int value) {
       if (position >= limit) throw bad("Encoded wire budget exceeded");
       if (target != null) target[position] = (byte) value;
+      else if (region != null) region.put((byte) value);
       position++;
     }
 
@@ -602,6 +625,7 @@ final class ProtoCodec {
     void raw(byte[] bytes) {
       if (bytes.length > limit - position) throw bad("Encoded wire budget exceeded");
       if (target != null) System.arraycopy(bytes, 0, target, position, bytes.length);
+      else if (region != null) region.put(bytes);
       position += bytes.length;
     }
 
@@ -613,7 +637,7 @@ final class ProtoCodec {
           Writer size = new Writer(null, limit);
           size.message(row);
           varint(size.position);
-          if (target == null) {
+          if (target == null && region == null) {
             if (size.position > limit - position) throw bad("Encoded wire budget exceeded");
             position += size.position;
             return;
@@ -656,6 +680,13 @@ final class ProtoCodec {
           int length = GeneratedOutput.utf8Length(text);
           varint(length);
           if (length > limit - position) throw bad("Encoded wire budget exceeded");
+          if (region != null) {
+            var result =
+                StandardCharsets.UTF_8
+                    .newEncoder()
+                    .encode(java.nio.CharBuffer.wrap(text), region, true);
+            if (!result.isUnderflow()) throw bad("Invalid UTF-8 output");
+          }
           position =
               target == null
                   ? position + length
@@ -667,6 +698,10 @@ final class ProtoCodec {
           int length = bytes.size();
           if (length > limit - position) throw bad("Encoded wire budget exceeded");
           if (target != null) bytes.copyBytesTo(target, position);
+          else if (region != null) {
+            if (bytes instanceof DataArray array) array.copyBytesTo(region);
+            else for (int i = 0; i < length; i++) region.put(((Long) bytes.get(i)).byteValue());
+          }
           position += length;
         }
         default -> throw bad("Message must use structured encoder");

@@ -1,6 +1,6 @@
 module(
     name = "truffledata",
-    version = "0.24.0",  # x-release-please-version
+    version = "0.25.0",  # x-release-please-version
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
@@ -222,6 +222,31 @@ maven.artifact(
     group = "org.apache.commons",
     version = "1.14.1",
 )
+
+# Only //samples/grpc uses grpc-java, including the generated Health service.
+[
+    maven.artifact(
+        name = "maven",
+        testonly = True,
+        artifact = artifact,
+        # The full protobuf runtime already provides the lite classes.
+        exclusions = ["com.google.protobuf:protobuf-javalite"],
+        group = "io.grpc",
+        version = "1.86.0",
+    )
+    for artifact in [
+        "grpc-api",
+        "grpc-context",
+        "grpc-core",
+        "grpc-netty-shaded",
+        "grpc-protobuf",
+        "grpc-protobuf-lite",
+        "grpc-services",
+        "grpc-stub",
+        "grpc-util",
+    ]
+]
+
 use_repo(maven, "maven")
 
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk", dev_dependency = True)

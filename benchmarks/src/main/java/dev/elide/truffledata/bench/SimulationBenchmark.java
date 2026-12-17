@@ -15,6 +15,7 @@ import dev.elide.truffledata.comparison.YamlFixture;
 import dev.elide.truffledata.jdbc.*;
 import dev.elide.truffledata.json.JsonMessage;
 import dev.elide.truffledata.json.JsonSvm;
+import dev.elide.truffledata.protobuf.ProtoCompiler;
 import dev.elide.truffledata.protobuf.ProtobufAdapter;
 import dev.elide.truffledata.tape.JavaSink;
 import dev.elide.truffledata.tape.TapeSnapshot;
@@ -95,7 +96,7 @@ public final class SimulationBenchmark {
             }
           }
         }
-        int all = ImageInfo.inImageRuntimeCode() ? 28 + PlanWorkload.FORMATS.size() * 2 : 20;
+        int all = ImageInfo.inImageRuntimeCode() ? 30 + PlanWorkload.FORMATS.size() * 2 : 22;
         if (count != (smoke ? all : 1)) throw new AssertionError("Unexpected case count " + count);
       } finally {
         context.leave();
@@ -237,6 +238,37 @@ public final class SimulationBenchmark {
     ProtobufAdapter statics =
         new ProtobufAdapter(language, Type.getDescriptor(), Limits.DEFAULT, 16);
     byte[] wire = message.toByteArray();
+    var plan = ProtoCompiler.compile(null, Type.getDescriptor(), Limits.DEFAULT, 16, 65536);
+    var inbound = java.nio.ByteBuffer.allocateDirect(wire.length).put(wire).flip();
+    var outbound = java.nio.ByteBuffer.allocateDirect(wire.length);
+    cases.add(
+        new Case(
+            "protobuf-runtime-bind",
+            ROWS,
+            () -> {
+              long sum = 0;
+              for (int i = 0; i < ROWS; i++) {
+                var bound =
+                    ProtoCompiler.compile(null, Type.getDescriptor(), Limits.DEFAULT, 16, 65536);
+                retained = bound;
+                sum += bound.ordinal(1) + 1;
+              }
+              return sum;
+            }));
+    cases.add(
+        new Case(
+            "protobuf-direct-roundtrip",
+            ROWS * 4,
+            () -> {
+              long sum = 0;
+              for (int i = 0; i < ROWS; i++) {
+                var row = plan.decode(inbound);
+                sum += ((String) DataLibrary.factory().getUncached().read(row, 0)).length();
+                plan.encodeInto(row, outbound.clear());
+              }
+              if (!inbound.equals(outbound.flip())) throw new AssertionError("Wire mismatch");
+              return sum;
+            }));
     cases.add(
         new Case(
             "protobuf-generated-batch",

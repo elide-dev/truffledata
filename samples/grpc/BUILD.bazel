@@ -1,0 +1,74 @@
+load("@rules_java//java:defs.bzl", "java_binary", "java_test")
+load("//bazel:java.bzl", "data_java_library")
+
+data_java_library(
+    name = "embedded",
+    testonly = True,
+    srcs = [
+        "EmbeddedHealth.java",
+        "package-info.java",
+    ],
+    deps = [
+        "//core",
+        "//protobuf-runtime",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+data_java_library(
+    name = "health",
+    testonly = True,
+    srcs = [
+        "HealthRows.java",
+        "package-info.java",
+    ],
+    deps = [
+        "//core",
+        "//protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:io_grpc_grpc_api",
+        "@maven//:io_grpc_grpc_netty_shaded",
+        "@maven//:io_grpc_grpc_services",
+        "@maven//:io_grpc_grpc_stub",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_binary(
+    name = "grpc",
+    testonly = True,
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "dev.elide.truffledata.samples.grpc.HealthRows",
+    runtime_deps = [":health"],
+)
+
+java_test(
+    name = "test",
+    size = "small",
+    srcs = ["HealthRowsTest.java"],
+    args = [
+        "--package",
+        "dev.elide.truffledata.samples.grpc",
+    ],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+    use_testrunner = False,
+    runtime_deps = [
+        "//bazel/junit:runner",
+        "@maven//:org_graalvm_js_js_language",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+    deps = [
+        ":embedded",
+        ":health",
+        "//core",
+        "//protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:io_grpc_grpc_api",
+        "@maven//:io_grpc_grpc_services",
+        "@maven//:io_grpc_grpc_stub",
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)

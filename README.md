@@ -128,7 +128,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-rkyv-bindings` | Generated native bindings, pulled in by the rkyv reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.7`**. The example below uses the published 0.23.0 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.7`**. The example below uses the 0.25.0 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -136,10 +136,10 @@ Driver-specific artifacts bring their upstream drivers transitively.
 repositories {
     mavenCentral()
     maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.6.0-elide.10")
+    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.7")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.23.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.25.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
@@ -385,6 +385,12 @@ reachable message has at most 64 fields. Editions, extensions and MessageSet rem
 </details>
 
 ## Protobuf and generated access
+
+The [grpc-java sample](samples/grpc/) pairs a generated Health client with
+TruffleData row handlers for unary and server-streaming calls over Netty.
+The [embedder example](samples/grpc/#embedding-with-native-buffers) uses
+`ProtoPlan.decode(ByteBuffer)` and `encodeInto` with native buffers and hands
+an owned request to a JavaScript guest after releasing the input.
 
 Provide schemas at build time with the Bazel/protoc contract generator, or compile
 descriptors at runtime. Sources accept `MessageOrBuilder`, binary protobuf, ProtoJSON,
