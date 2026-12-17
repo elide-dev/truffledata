@@ -42,7 +42,8 @@ class PolicyTest {
             Map.entry("JdbcSource.java", 6),
             Map.entry("ProtobufAdapter.java", 5),
             // Generated binding/decoding, lazy layout and the cold durable-array size fallback.
-            Map.entry("ProtoPlan.java", 18),
+            // Host transport sizing and buffer writes stay outside compiled guest reads.
+            Map.entry("ProtoPlan.java", 20),
             // Decode/copy, trusted in-process publication (WS2), projected lazy reads, usage and
             // encoding.
             Map.entry("SlabMessage.java", 17),
