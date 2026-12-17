@@ -339,6 +339,11 @@ data_java_library(
     ],
 )
 
+_LINUX_SVM_SDK = {
+    "aarch64": "@graalvm_linux_aarch64//:gvm",
+    "x86_64": "@graalvm_linux_amd64//:gvm",
+}
+
 # The repository's portable image (-march=compatibility), and an x86-64-v3 variant for the JSON
 # scoreboard (simdjson-java needs 256-bit vector species; every engine shares that image's flags).
 [
@@ -369,19 +374,20 @@ data_java_library(
             "--add-exports=org.graalvm.truffle.runtime/com.oracle.truffle.runtime=ALL-UNNAMED",
             "-H:+UnlockExperimentalVMOptions",
         ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
-        graalvm_sdk = "@graalvm_linux_amd64//:gvm",
+        graalvm_sdk = _LINUX_SVM_SDK[cpu],
         main_class = "dev.elide.truffledata.comparison.JsonComparison",
         optimization_mode = "2",
         tags = ["manual"],
         target_compatible_with = [
             "@platforms//os:linux",
-            "@platforms//cpu:x86_64",
+            "@platforms//cpu:" + cpu,
         ],
         deps = [":json_comparison"],
     )
-    for name, executable, march in [
-        ("json_svm", "json-comparison", "-march=compatibility"),
-        ("json_svm_v3", "json-comparison-v3", "-march=x86-64-v3"),
+    for name, executable, march, cpu in [
+        ("json_svm", "json-comparison", "-march=compatibility", "x86_64"),
+        ("json_svm_arm64", "json-comparison-arm64", "-march=compatibility", "aarch64"),
+        ("json_svm_v3", "json-comparison-v3", "-march=x86-64-v3", "x86_64"),
     ]
 ]
 
@@ -649,25 +655,26 @@ java_test(
         ] if profile else []) + ["-H:-UnlockExperimentalVMOptions"] + (
             ["-Dtruffledata.buffa.cells=true"] if cells == "on" else []
         ),
-        graalvm_sdk = "@graalvm_linux_amd64//:gvm",
+        graalvm_sdk = _LINUX_SVM_SDK[cpu],
         main_class = "dev.elide.truffledata.comparison." + main,
         optimization_mode = "2",
         tags = ["manual"],
         target_compatible_with = [
             "@platforms//os:linux",
-            "@platforms//cpu:x86_64",
+            "@platforms//cpu:" + cpu,
         ],
         deps = [":consumer"] + (["//protobuf-buffa/cells"] if cells else []),
     )
-    for name, executable, main, profile, cells in [
-        ("consumer_svm", "truffledata-consumer", "ConsumerComparison", False, None),
-        ("consumer_profile", "truffledata-consumer-profile", "ConsumerProfile", True, None),
+    for name, executable, main, profile, cells, cpu in [
+        ("consumer_svm", "truffledata-consumer", "ConsumerComparison", False, None, "x86_64"),
+        ("consumer_svm_arm64", "truffledata-consumer-arm64", "ConsumerComparison", False, None, "aarch64"),
+        ("consumer_profile", "truffledata-consumer-profile", "ConsumerProfile", True, None, "x86_64"),
         # WS12 (docs/BUFFA.md, truffledata.buffa.cells): the Myna cells route built in ("on"), and
         # its artifact on the image class path with the flag off ("off"), which must add nothing.
-        ("consumer_svm_cells", "truffledata-consumer-cells", "ConsumerComparison", False, "on"),
-        ("consumer_profile_cells", "truffledata-consumer-cells-profile", "ConsumerProfile", True, "on"),
-        ("consumer_svm_cells_off", "truffledata-consumer-cells-off", "ConsumerComparison", False, "off"),
-        ("consumer_profile_cells_off", "truffledata-consumer-cells-off-profile", "ConsumerProfile", True, "off"),
+        ("consumer_svm_cells", "truffledata-consumer-cells", "ConsumerComparison", False, "on", "x86_64"),
+        ("consumer_profile_cells", "truffledata-consumer-cells-profile", "ConsumerProfile", True, "on", "x86_64"),
+        ("consumer_svm_cells_off", "truffledata-consumer-cells-off", "ConsumerComparison", False, "off", "x86_64"),
+        ("consumer_profile_cells_off", "truffledata-consumer-cells-off-profile", "ConsumerProfile", True, "off", "x86_64"),
     ]
 ]
 
@@ -1908,4 +1915,175 @@ sh_test(
     exec_properties = {"EstimatedCPU": "4", "EstimatedMemory": "16GB"},
     tags = ["benchmark", "manual"],
     target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+)
+
+data_java_library(
+    name = "rpc_comparison",
+    testonly = True,
+    srcs = ["RpcComparison.java"],
+    deps = [
+        ":contracts",
+        "//core",
+        "//protobuf-runtime",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "rpc_smoke",
+    size = "medium",
+    args = ["--smoke"],
+    main_class = "dev.elide.truffledata.comparison.RpcComparison",
+    use_testrunner = False,
+    runtime_deps = [
+        ":rpc_comparison",
+        "@maven//:org_graalvm_js_js_language",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+[
+    native_image(
+        name = name,
+        testonly = True,
+        exec_properties = {
+            "EstimatedCPU": "4",
+            "EstimatedMemory": "16GB",
+        },
+        executable_name = executable,
+        extra_args = [
+            "--gc=serial",
+            "--parallelism=4",
+            "-march=compatibility",
+            "--initialize-at-build-time=dev.elide.truffledata",
+            STOCK_PROTOBUF_INIT,
+        ],
+        graalvm_sdk = _LINUX_SVM_SDK[cpu],
+        main_class = "dev.elide.truffledata.comparison.RpcComparison",
+        optimization_mode = "2",
+        tags = ["manual"],
+        target_compatible_with = [
+            "@platforms//os:linux",
+            "@platforms//cpu:" + cpu,
+        ],
+        deps = [
+            ":rpc_comparison",
+            "@maven//:org_graalvm_js_js_language",
+            "@maven//:org_graalvm_truffle_truffle_runtime",
+        ],
+    )
+    for name, executable, cpu in [
+        ("rpc_svm", "rpc-comparison", "x86_64"),
+        ("rpc_svm_arm64", "rpc-comparison-arm64", "aarch64"),
+    ]
+]
+
+# Run with --config=remote_arm64. These same-worker timings are qualification samples.
+sh_test(
+    name = "arm64_payload_smoke",
+    size = "large",
+    srcs = ["arm64_payload_smoke.sh"],
+    args = [
+        "$(rootpath :consumer_svm_arm64)",
+        "$(rootpath :json_svm_arm64)",
+        "$(rootpath :rpc_svm_arm64)",
+    ],
+    data = [
+        ":consumer_svm_arm64",
+        ":json_svm_arm64",
+        ":rpc_svm_arm64",
+    ],
+    tags = [
+        "benchmark",
+        "manual",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+# Exact-token serialization and NDJSON fragmentation share one portable image and corpus.
+data_java_library(
+    name = "json_io_comparison",
+    testonly = True,
+    srcs = [
+        "JsonIoComparison.java",
+        "JsonIoInput.java",
+    ],
+    deps = [
+        ":json_fixture",
+        "//json",
+        "@maven//:com_fasterxml_jackson_core_jackson_core",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "json_io_smoke",
+    size = "medium",
+    srcs = ["JsonIoSmoke.java"],
+    data = ["//json/native:json_shared.so"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "dev.elide.truffledata.comparison.JsonIoSmoke",
+    use_testrunner = False,
+    deps = [
+        ":json_io_comparison",
+        "//json",
+        "//json:jvm",
+    ],
+)
+
+native_image(
+    name = "json_io_svm",
+    testonly = True,
+    cc_deps = ["//json/native:svm"],
+    exec_properties = {
+        "EstimatedCPU": "4",
+        "EstimatedMemory": "16GB",
+    },
+    executable_name = "json-io-comparison",
+    extra_args = [
+        "--gc=serial",
+        "--parallelism=4",
+        "-march=compatibility",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "-H:+UnlockExperimentalVMOptions",
+    ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
+    graalvm_sdk = "@graalvm_linux_amd64//:gvm",
+    main_class = "dev.elide.truffledata.comparison.JsonIoComparison",
+    optimization_mode = "2",
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        ":json_io_comparison",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "json_io_pair",
+    size = "large",
+    srcs = ["json_io_pair.sh"],
+    args = ["$(rootpath :json_io_svm)"],
+    data = [
+        "JsonFixture.java",
+        "JsonIoComparison.java",
+        "JsonIoInput.java",
+        "json_io_pair.py",
+        ":json_io_svm",
+    ],
+    tags = [
+        "benchmark",
+        "manual",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
 )

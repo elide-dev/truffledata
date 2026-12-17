@@ -285,6 +285,13 @@ public final class JsonFixture {
     return i + n / 2 + micros[0] + micros[1] + micros[n - 2] + micros[n - 1];
   }
 
+  /** A distinct workload from the sparse endpoint check. Consume every coordinate. */
+  static long numericAllChecksum(int i) {
+    long sum = i + numericPoints(i);
+    for (long value : numericMicros(i)) sum += value;
+    return sum;
+  }
+
   static long micros(double degrees) {
     return Math.round(degrees * 1e6);
   }
@@ -317,6 +324,24 @@ public final class JsonFixture {
 
     private static InteropLibrary create() {
       return InteropLibrary.getFactory().createDispatched(1);
+    }
+
+    public long readAll(Object doc) {
+      try {
+        Object box = properties.readMember(doc, "properties");
+        Object shape = geometry.readMember(doc, "geometry");
+        Object first = rings.readArrayElement(coordinates.readMember(shape, "coordinates"), 0);
+        long size = ring.getArraySize(first);
+        long sum = values.asLong(id.readMember(box, "id")) + size;
+        for (long i = 0; i < size; i++) {
+          Object pair = ring.readArrayElement(first, i);
+          sum += micros(values.asDouble(point.readArrayElement(pair, 0)));
+          sum += micros(values.asDouble(point.readArrayElement(pair, 1)));
+        }
+        return sum;
+      } catch (InteropException failure) {
+        throw CompilerDirectives.shouldNotReachHere(failure);
+      }
     }
 
     public long read(Object doc) {

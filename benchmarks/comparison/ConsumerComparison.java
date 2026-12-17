@@ -62,7 +62,7 @@ public final class ConsumerComparison {
     }
     if (args.length != 4)
       throw new IllegalArgumentException(
-          "engine sparse|full|holdout|holdout-sparse|large stage time|memory");
+          "engine sparse|full|holdout|holdout-sparse|large|text-{ascii,utf8}-{16,256,4096} stage time|memory");
     run(args[0], args[1], args[2], args[3], false);
   }
 
@@ -102,6 +102,17 @@ public final class ConsumerComparison {
     "decode", "resident", "heap", "detach", "first", "interpret", "peak"
   };
 
+  // Opt-in only. Example: slab-session text-utf8-4096 resident memory. The resident stage
+  // materializes the oneof name through readArrayElement, while decode leaves it unread.
+  private static int textBytes(String mode) {
+    return switch (mode) {
+      case "text-ascii-16", "text-utf8-16" -> 16;
+      case "text-ascii-256", "text-utf8-256" -> 256;
+      case "text-ascii-4096", "text-utf8-4096" -> 4096;
+      default -> 0;
+    };
+  }
+
   /** Holdout and large-message data sets measure a deliberately smaller matrix. */
   static boolean cell(String mode, String stage) {
     return switch (mode) {
@@ -114,6 +125,8 @@ public final class ConsumerComparison {
   static boolean cell(String engine, String mode, String stage) {
     if (probe(engine))
       return stage.equals("decode") && (mode.equals("full") || mode.equals("holdout"));
+    if (textBytes(mode) != 0 && !(stage.equals("resident") || stage.equals("decode")))
+      return false;
     return cell(mode, stage)
         && (!sessionEngine(engine) || stage.equals("decode") || stage.equals("resident"))
         && (!engine.equals("stock-interop") || stage.equals("interpret") || stage.equals("peak"))
@@ -138,7 +151,7 @@ public final class ConsumerComparison {
   private static void run(String engine, String mode, String stage, String metric, boolean smoke)
       throws Exception {
     if (!(Arrays.asList(ENGINES).contains(engine) || probe(engine))
-        || !Arrays.asList(MODES).contains(mode)
+        || !(Arrays.asList(MODES).contains(mode) || textBytes(mode) != 0)
         || !Arrays.asList(STAGES).contains(stage)
         || !cell(engine, mode, stage)
         || !Arrays.asList("time", "memory").contains(metric))
@@ -348,6 +361,7 @@ public final class ConsumerComparison {
               : new SharedRoot(!mode.endsWith("sparse"));
       target = (OptimizedCallTarget) root.getCallTarget();
       long sum = 0;
+      int text = textBytes(mode);
       for (int i = 0; i < ROWS; i++) {
         var b = Type.newBuilder().setName("catalog-" + i + "-λ").setSyntax(Syntax.SYNTAX_PROTO3);
         int count =
@@ -355,13 +369,22 @@ public final class ConsumerComparison {
               case "holdout", "holdout-sparse" -> 12 + i % 13;
               // About 50 KB per message: a throughput cohort for large repeated payloads.
               case "large" -> 2048 + (i % 8) * 64;
-              default -> 3 + i % 6;
+              default -> text == 0 ? 3 + i % 6 : 1;
             };
         // Missing source_context is a real absent record, represented as Missing by both TD routes.
-        if (i % 3 != 0)
-          b.setSourceContext(SourceContext.newBuilder().setFileName("schema-" + i + ".proto"));
-        b.addOneofs("identity");
-        if ((i & 1) == 0) b.addOneofs("contact-😀");
+        if (text == 0) {
+          if (i % 3 != 0)
+            b.setSourceContext(SourceContext.newBuilder().setFileName("schema-" + i + ".proto"));
+          b.addOneofs("identity");
+          if ((i & 1) == 0) b.addOneofs("contact-😀");
+        } else {
+          // The mixed pattern is 8 UTF-8 bytes, 4 UTF-16 units. Vary contents across rows.
+          String letter = Character.toString('a' + i % 26);
+          b.addOneofs(
+              mode.startsWith("text-ascii")
+                  ? letter.repeat(text)
+                  : (letter + "中😀").repeat(text / 8));
+        }
         for (int j = 0; j < count; j++) {
           b.addFields(
               com.google.protobuf.Field.newBuilder()

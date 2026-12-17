@@ -16,7 +16,7 @@ output = Path(os.environ['TEST_UNDECLARED_OUTPUTS_DIR'])
 output.mkdir(parents=True, exist_ok=True)
 binary_sha256 = hashlib.sha256(binary.read_bytes()).hexdigest()
 
-def numeric_checksum(i):
+def numeric_checksum(i, all_points=False):
     """JsonFixture.numericChecksum(i), derived independently from the generator's formulas."""
     mask = (1 << 64) - 1
     points = 160 + 4 * (i % 8)
@@ -29,30 +29,40 @@ def numeric_checksum(i):
         lat = 41_000_000 + (state >> 11) % 43_000_000
         micros += [lon, lat]
     micros += micros[:2]
+    if all_points:
+        return i + points + sum(micros)
     return i + points + micros[0] + micros[1] + micros[-2] + micros[-1]
 
 
 NUMERIC = ('gson-numeric', 'simdjson-numeric-interop', 'simdjson-numeric-decode', 'jackson-numeric',
-           'fastjson2-numeric')
+           'fastjson2-numeric', 'fastjson2-numeric-double')
 NUMERIC_CHECKSUM = sum(numeric_checksum(i) for i in range(32))
+NUMERIC_ALL = ('simdjson-numeric-all', 'fastjson2-numeric-double-all', 'jackson-numeric-all')
+NUMERIC_ALL_CHECKSUM = sum(numeric_checksum(i, all_points=True) for i in range(32))
 # Workload per engine and its 32-document checksum (JsonComparison and JsonFixture).
 WORKLOADS = {
     'json-scalar': (('gson-stream', 'simdjson-typed', 'simdjson-specialized', 'simdjson-static',
                      'simdjson-typed-open', 'simdjson-static-open'), 35984),
-    'json-generic': (('gson-tree', 'simdjson-generic-runtime-plan', 'simdjson-generic-static', 'simdjson-generic-java', 'simdjson-generic-interop', 'simdjson-snapshot',
+    'json-generic': (('gson-tree', 'simdjson-generic-guest', 'simdjson-generic-projected',
+                      'simdjson-generic-runtime-plan', 'simdjson-generic-static', 'simdjson-generic-java', 'simdjson-generic-interop', 'simdjson-snapshot',
+                      'simdjson-generic-prepared', 'simdjson-generic-prepared-borrowed',
+                      'simdjson-generic-borrowed', 'simdjson-generic-validate',
                       'simdjson-session-java', 'simdjson-session-truffle', 'simdjson-generic-decode',
                       'gson-stream-lines', 'simdjson-stream-java', 'simdjson-stream-interop',
                       # Benchmark-only competitors (JsonCompetitors; the JSON scoreboard).
                       'jackson-tree', 'jackson-stream', 'fastjson2-tree', 'dsljson-map', 'jsoniter-any',
                       'simdjson-java'), 38219),
     'json-numeric': (NUMERIC, NUMERIC_CHECKSUM),
+    'json-numeric-all': (NUMERIC_ALL, NUMERIC_ALL_CHECKSUM),
 }
 STAGES = ('ingest', 'read-aot', 'interpret', 'peak')
 # Borrowed session parses and streams (Task F2) retain nothing to read later: ingest cells only.
-INGEST_ONLY = {'simdjson-typed-open', 'simdjson-static-open',
+INGEST_ONLY = {'simdjson-generic-prepared', 'simdjson-generic-prepared-borrowed',
+               'simdjson-typed-open', 'simdjson-static-open',
+               'simdjson-generic-borrowed', 'simdjson-generic-validate',
                'simdjson-session-java', 'simdjson-session-truffle', 'simdjson-generic-decode',
                'gson-stream-lines', 'simdjson-stream-java', 'simdjson-stream-interop',
-               'jackson-stream', 'simdjson-java', *NUMERIC}
+               'jackson-stream', 'simdjson-java', *NUMERIC, *NUMERIC_ALL}
 # Engines this image cannot run (simdjson-java needs 256-bit vector species: the x86-64-v3 image).
 UNAVAILABLE = {engine for engines, _ in WORKLOADS.values() for engine in engines
                if subprocess.run([str(binary), '--available', engine]).returncode != 0}
@@ -60,6 +70,7 @@ WORKLOADS = {name: (tuple(e for e in engines if e not in UNAVAILABLE), checksum)
              for name, (engines, checksum) in WORKLOADS.items()}
 workload_of = {engine: (name, checksum) for name, (engines, checksum) in WORKLOADS.items() for engine in engines}
 # Decode-only (P0.3) reads nothing: one per decoded document.
+workload_of['simdjson-generic-validate'] = ('json-generic', 32)
 workload_of['simdjson-generic-decode'] = ('json-generic', 32)
 workload_of['simdjson-numeric-decode'] = ('json-numeric', 32)
 jobs = [job for job in itertools.product(workload_of, STAGES, ('time', 'memory'), range(3))

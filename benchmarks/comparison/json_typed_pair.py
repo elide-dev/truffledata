@@ -22,7 +22,7 @@ if os.environ.get('TEST_SHARD_STATUS_FILE'):
 # therefore shares its host and CPU; different shards are intentionally separate experiments.
 affinity = sorted(os.sched_getaffinity(0))
 os.sched_setaffinity(0, {affinity[shard % len(affinity)]})
-def numeric_checksum(i):
+def numeric_checksum(i, all_points=False):
     """JsonFixture.numericChecksum(i), derived independently from the generator's formulas."""
     mask = (1 << 64) - 1
     points = 160 + 4 * (i % 8)
@@ -35,12 +35,16 @@ def numeric_checksum(i):
         lat = 41_000_000 + (state >> 11) % 43_000_000
         micros += [lon, lat]
     micros += micros[:2]
+    if all_points:
+        return i + points + sum(micros)
     return i + points + micros[0] + micros[1] + micros[-2] + micros[-1]
 
 
 NUMERIC = ('gson-numeric', 'simdjson-numeric-interop', 'simdjson-numeric-decode', 'jackson-numeric',
            'fastjson2-numeric')
 NUMERIC_CHECKSUM = sum(numeric_checksum(i) for i in range(32))
+NUMERIC_ALL = ('simdjson-numeric-all', 'fastjson2-numeric-double-all', 'jackson-numeric-all')
+NUMERIC_ALL_CHECKSUM = sum(numeric_checksum(i, all_points=True) for i in range(32))
 structural = ['simdjson-typed-' + kind for kind in ('nested', 'repeated', 'mixed', 'churn')]
 checksums = {}
 for mode, engine in enumerate(structural):
@@ -112,6 +116,41 @@ if shard in (4, 5):
             workloads[engine], checksums[engine] = ('json-scalar', 35984) if shard == 4 else ('json-generic', 38219)
         if not has_static_plan(binary['baseline']):
             candidate_only.update(additions)
+# Older releases predate these probes. Only compare matching engines, preserving the original
+# retained tape, owned decode, and sparse numeric cells on both images.
+if shard in (5, 6, 8):
+    def has_controls(path):
+        probe = subprocess.run([str(path), '--json-controls-version'], capture_output=True, text=True)
+        return probe.returncode == 0 and probe.stdout.strip() == 'json-controls-v1'
+
+    if has_controls(binary['candidate']):
+        if shard == 5:
+            controls = {name: ('json-generic', 38219, ('ingest', 'peak')) for name in
+                        ('simdjson-generic-guest', 'simdjson-generic-projected')}
+        elif shard == 6:
+            controls = {'simdjson-generic-borrowed': ('json-generic', 38219, ('ingest',)),
+                        'simdjson-generic-validate': ('json-generic', 32, ('ingest',))}
+        else:
+            controls = {name: ('json-numeric-all', NUMERIC_ALL_CHECKSUM, ('ingest',))
+                        for name in NUMERIC_ALL}
+            controls['fastjson2-numeric-double'] = ('json-numeric', NUMERIC_CHECKSUM, ('ingest',))
+        for engine, (workload, checksum, stages) in controls.items():
+            groups[shard][engine] = stages
+            workloads[engine], checksums[engine] = workload, checksum
+        if not has_controls(binary['baseline']):
+            candidate_only.update(controls)
+if shard == 6:
+    def has_prepared(path):
+        probe = subprocess.run([str(path), '--member-controls-version'], capture_output=True, text=True)
+        return probe.returncode == 0 and probe.stdout.strip() == 'member-controls-v1'
+
+    if has_prepared(binary['candidate']):
+        members = ('simdjson-generic-prepared', 'simdjson-generic-prepared-borrowed')
+        for engine in members:
+            groups[shard][engine] = ('ingest',)
+            workloads[engine], checksums[engine] = 'json-generic', 38219
+        if not has_prepared(binary['baseline']):
+            candidate_only.update(members)
 group = groups[shard]
 engines = tuple(group)
 stages = tuple(dict.fromkeys(stage for stages in group.values() for stage in stages))

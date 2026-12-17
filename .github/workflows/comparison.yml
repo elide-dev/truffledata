@@ -1,12 +1,14 @@
 name: SVM comparison measurements
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 8 * * 1"
 permissions:
   contents: read
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
@@ -23,13 +25,14 @@ jobs:
       - name: Install Bazelisk
         run: .github/scripts/install-bazelisk.sh
       - name: Measure isolated SVM processes
+        if: github.event_name == 'workflow_dispatch'
         env:
           TRUFFLEDATA_BENCH_REVISION: ${{ github.sha }}
         run: >-
           bazel test //benchmarks/comparison:measure --nocache_test_results
           --test_env=TRUFFLEDATA_BENCH_REVISION --test_output=errors
       - name: Collect measurements
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p build/comparison
           if test -f bazel-testlogs/benchmarks/comparison/measure/test.outputs/outputs.zip; then
@@ -38,6 +41,13 @@ jobs:
             cp -R bazel-testlogs/benchmarks/comparison/measure/test.outputs/. build/comparison/ || true
           fi
           if test -f build/comparison/comparison.md; then cat build/comparison/comparison.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Measure protobuf and JSON payloads
+        env:
+          TRUFFLEDATA_BENCH_REVISION: ${{ github.sha }}
+        run: |
+          bazel build //benchmarks/comparison:{rpc_svm,consumer_svm,json_svm,json_io_svm}
+          tools/bench/payloads.sh
+          cat build/payloads/protobuf/results.md build/payloads/json/json-comparison.md >> "$GITHUB_STEP_SUMMARY"
       - name: Remove BuildBuddy credentials
         if: always()
         run: rm -f user.bazelrc
@@ -48,5 +58,6 @@ jobs:
           name: svm-comparison
           path: |
             build/comparison/
+            build/payloads/
             bazel-testlogs/benchmarks/comparison/measure/test.log
           retention-days: 30

@@ -99,7 +99,7 @@ public final class SimulationBenchmark {
             }
           }
         }
-        int all = ImageInfo.inImageRuntimeCode() ? 35 + PlanWorkload.FORMATS.size() * 2 : 27;
+        int all = ImageInfo.inImageRuntimeCode() ? 40 + PlanWorkload.FORMATS.size() * 2 : 30;
         if (count != (smoke ? all : 1)) throw new AssertionError("Unexpected case count " + count);
       } finally {
         context.leave();
@@ -173,6 +173,40 @@ public final class SimulationBenchmark {
     var target = new EchoRoot().getCallTarget();
     java.util.function.Function<ProtoAccess, ProtoAccess> handler =
         request -> (ProtoAccess) target.call(request);
+    cases.add(new Case("rpc-stock-request-decode", ROWS * 42, () -> {
+      long sum = 0;
+      for (int i = 0; i < ROWS; i++) {
+        var request = com.google.protobuf.Int32Value.parseFrom(input);
+        retained = request;
+        sum += request.getValue();
+      }
+      return sum;
+    }));
+    var response = com.google.protobuf.Int32Value.of(42);
+    cases.add(new Case("rpc-stock-response-encode", ROWS * 2, () -> {
+      long sum = 0;
+      for (int i = 0; i < ROWS; i++) {
+        var stream = com.google.protobuf.CodedOutputStream.newInstance(output.clear());
+        response.writeTo(stream);
+        stream.flush();
+        sum += output.position();
+      }
+      if (!input.equals(output.flip())) throw new AssertionError("Stock RPC wire mismatch");
+      return sum;
+    }));
+    var unknown = java.nio.ByteBuffer.allocateDirect(65542).put((byte) 8).put((byte) 42)
+        .put((byte) 18).put((byte) 128).put((byte) 128).put((byte) 4).rewind();
+    var largePlan = ProtoDescriptors.compileService(null, descriptor, "Echo", Limits.DEFAULT, 16, 1 << 20)
+        .method("Send").request();
+    cases.add(new Case("rpc-unknown-direct", ROWS * 65540L, () -> {
+      long sum = 0;
+      for (int i = 0; i < ROWS; i++) {
+        var parsed = largePlan.decode(unknown);
+        retained = parsed;
+        sum += parsed.unknownFieldByteCount();
+      }
+      return sum;
+    }));
     cases.add(
         new Case(
             "rpc-service-bind",
@@ -489,6 +523,25 @@ public final class SimulationBenchmark {
       inputs[i] = JsonFixture.document(i);
       expected += JsonFixture.checksum(i);
     }
+    cases.add(new Case("json-session-validate", ROWS, () -> {
+      try (var session = dev.elide.truffledata.json.JsonSession.open()) {
+        for (byte[] input : inputs) session.validate(input);
+      }
+      return inputs.length;
+    }));
+    var scratch = new byte[Arrays.stream(inputs).mapToInt(a -> a.length).max().orElseThrow()];
+    cases.add(new Case("json-compact-roundtrip", ROWS, () -> {
+      long sum = 0;
+      try (var session = dev.elide.truffledata.json.JsonSession.open()) {
+        for (byte[] input : inputs) {
+          try (var message = session.decode(input)) {
+            int n = message.writeCompact(scratch, 0);
+            if (Arrays.equals(input, 0, input.length, scratch, 0, n)) sum++;
+          }
+        }
+      }
+      return sum;
+    }));
     String[] names = {"gson-tree", "java-export", "interop-read", "snapshot"};
     for (int mode = 0; mode < names.length; mode++) {
       CallTarget target = new JsonIngestRoot(mode).getCallTarget();

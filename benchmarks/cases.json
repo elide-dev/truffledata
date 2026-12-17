@@ -243,5 +243,30 @@
     "name": "plan-capnp-retained-read",
     "checksum": 32640,
     "description": "capnp build-time plan: read alternating IDs from two retained records"
+  },
+  {
+    "name": "rpc-stock-request-decode",
+    "checksum": 10752,
+    "description": "Parse 256 direct requests with stock generated Int32Value"
+  },
+  {
+    "name": "rpc-stock-response-encode",
+    "checksum": 512,
+    "description": "Write 256 stock generated Int32Value replies to a direct window"
+  },
+  {
+    "name": "rpc-unknown-direct",
+    "checksum": 16778240,
+    "description": "Preserve one 64 KiB unknown field per direct request"
+  },
+  {
+    "name": "json-session-validate",
+    "checksum": 256,
+    "description": "Strictly validate 256 mixed JSON documents in a session"
+  },
+  {
+    "name": "json-compact-roundtrip",
+    "checksum": 256,
+    "description": "Decode 256 mixed documents, write compact JSON and compare bytes"
   }
 ]
