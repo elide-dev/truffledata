@@ -123,9 +123,22 @@ final class EncoderGenerator {
     for (int i = 0; i < fields.size(); i++) {
       var field = fields.get(i);
       if (!field.repeated() || !field.packed()) continue;
-      out.append(" private int packedSize")
-          .append(i)
-          .append("() { long size=0; for(int n=0;n<f")
+      out.append(" private int packedSize").append(i).append("() {");
+      // A normalized boolean always takes one byte. Fixed-width elements have no tags
+      // inside a packed region. Bound the whole product before narrowing to int.
+      int width =
+          switch (field.kind()) {
+            case BOOL -> 1;
+            case FIXED32, SFIXED32, FLOAT -> 4;
+            case FIXED64, SFIXED64, DOUBLE -> 8;
+            default -> 0;
+          };
+      if (width != 0) {
+        out.append(" return checkedSize(").append(width).append("L*f").append(i)
+            .append(".size()); }\n");
+        continue;
+      }
+      out.append(" long size=0; for(int n=0;n<f")
           .append(i)
           .append(".size();n++) {\n");
       scalarSize(out, field, element(field, "f" + i + ".get(n)"));

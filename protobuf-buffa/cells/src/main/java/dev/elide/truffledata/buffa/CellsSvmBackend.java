@@ -196,7 +196,8 @@ final class CellsSvmBackend implements BuffaWire.Backend {
       WireInput output,
       SlabLimits limits,
       int flags,
-      @Nullable WireInput projection) {
+      @Nullable WireInput projection,
+      SlabSession.@Nullable Totals totals) {
     if (!(input.lease.attachment instanceof BuffaSvm.Address source)
         || !(output.lease.attachment instanceof BuffaSvm.Address destination))
       throw new IllegalArgumentException("Slab arena is not SVM native memory");
@@ -225,6 +226,7 @@ final class CellsSvmBackend implements BuffaWire.Backend {
       BuffaWire.status(status);
       if (bytes < 0 || bytes > output.size())
         throw new IllegalStateException("Invalid slab extent");
+      if (totals != null) totals.set(result.flags(), result.cells(), result.string_bytes());
       return Math.toIntExact(bytes);
     } finally {
       backend.endSlab();

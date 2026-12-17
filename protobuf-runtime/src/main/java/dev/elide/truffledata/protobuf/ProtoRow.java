@@ -18,6 +18,9 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
   // Compact integer rows use this word for their first value; other rows use presence bits.
   private final long presence;
   private final Object wireState;
+  // Only the checked sizing pass publishes a value. Immutable rows always produce identical
+  // counts, so a racing reader can at worst repeat that pass.
+  int wireSizeComplement;
 
   /** Only schemas wider than 64 fields need a separate presence object. */
   private static final class WidePresence {

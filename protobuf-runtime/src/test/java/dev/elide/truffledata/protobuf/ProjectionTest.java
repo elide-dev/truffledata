@@ -16,6 +16,76 @@ import org.junit.jupiter.api.Test;
 
 class ProjectionTest {
   @Test
+  void compactAndFallbackWindowsPreserveBoundsAndUnknowns() {
+    var plan =
+        LayoutTest.model(
+                LayoutTest.type(
+                    "Pair",
+                    LayoutTest.scalar("a", 1, INT32, false),
+                    LayoutTest.scalar("b", 2, INT64, false)))
+            .type("Pair");
+    for (byte[] wire :
+        List.of(
+            new byte[0],
+            new byte[] {8, 1, 16, 42, 8, 2},
+            new byte[] {16, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1},
+            new byte[] {-120, 0, 2, 32, 17, 16, 9, 40, 7})) {
+      var expected = plan.decode(wire);
+      for (var backing :
+          List.of(
+              ByteBuffer.allocate(wire.length + 9), ByteBuffer.allocateDirect(wire.length + 9))) {
+        var region = backing.position(3).slice().position(2).put(wire).flip().position(2);
+        for (var source : List.of(region, region.asReadOnlyBuffer())) {
+          var decoded = plan.decode(source);
+          assertEquals(2, source.position());
+          assertEquals(wire.length + 2, source.limit());
+          assertArrayEquals(expected.unknownFieldBytes(), decoded.unknownFieldBytes());
+          assertArrayEquals(plan.encode(expected), plan.encode(decoded));
+          assertEquals(plan.encode(expected).length, plan.encodedSize(decoded));
+        }
+      }
+    }
+    for (byte[] bad :
+        List.of(
+            new byte[] {8},
+            new byte[] {0},
+            new byte[] {8, -1},
+            new byte[] {8, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2})) {
+      var source = ByteBuffer.allocateDirect(32).put(bad).flip();
+      assertThrows(ContractViolation.class, () -> plan.decode(source));
+      assertEquals(0, source.position());
+    }
+  }
+
+  @Test
+  void unknownDirectPayloadIsDetachedAndRoundTrips() {
+    byte[] wire = new byte[65540];
+    wire[0] = 42;
+    wire[1] = wire[2] = -128;
+    wire[3] = 4;
+    wire[wire.length - 1] = 42;
+    var input = ByteBuffer.allocateDirect(wire.length).put(wire).flip();
+    var plan = LayoutTest.unknowns();
+    var row = plan.decode(input.asReadOnlyBuffer());
+    input.put(wire.length - 1, (byte) 55);
+    assertArrayEquals(wire, row.unknownFieldBytes());
+    assertArrayEquals(wire, plan.encode(row));
+  }
+
+  @Test
+  void directTextEmitsAllUtf8WidthsAndEmptyDefaults() {
+    var plan = plan();
+    for (String text : List.of("", "a\0b", "é", "λ中文", "😀", "aé€🌍".repeat(128))) {
+      var row = plan.newBuilder().set(1, text).build();
+      byte[] expected = plan.encode(row);
+      var target = ByteBuffer.allocateDirect(expected.length + 1).position(1);
+      assertEquals(expected.length, plan.encodedSize(row));
+      assertEquals(expected.length, plan.encodeInto(row, target));
+      assertEquals(ByteBuffer.wrap(expected), target.flip().position(1));
+    }
+  }
+
+  @Test
   void callerOwnedOutputMatchesWireAndHonorsWindow() {
     var plan = plan();
     var wire = Arrays.copyOf(input(), input().length + 2);
@@ -61,18 +131,17 @@ class ProjectionTest {
         var readers = new java.util.ArrayList<java.util.concurrent.Future<SlabRow>>();
         for (int worker = 0; worker < 8; worker++)
           readers.add(
-              pool.submit(
-                  () -> {
-                    start.await();
-                    var child = (SlabRow) message.get(2);
-                    for (int repeat = 0; repeat < 100; repeat++) {
-                      assertSame(child, message.get(2));
-                      assertEquals(42L, child.getLong(0));
-                      assertEquals("λ😀", child.get(1));
-                      assertEquals(expectedRetained, message.retainedSlabBytes());
-                    }
-                    return child;
-                  }));
+              pool.submit(() -> {
+                start.await();
+                var child = (SlabRow) message.get(2);
+                for (int repeat = 0; repeat < 100; repeat++) {
+                  assertSame(child, message.get(2));
+                  assertEquals(42L, child.getLong(0));
+                  assertEquals("λ😀", child.get(1));
+                  assertEquals(expectedRetained, message.retainedSlabBytes());
+                }
+                return child;
+              }));
         start.countDown();
         var first = readers.getFirst().get();
         for (var reader : readers) assertSame(first, reader.get());

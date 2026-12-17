@@ -11,6 +11,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.graalvm.nativeimage.ImageInfo;
+import org.graalvm.nativeimage.ImageSingletons;
 import org.graalvm.word.Pointer;
 import org.graalvm.word.WordFactory;
 import org.jspecify.annotations.Nullable;
@@ -44,9 +45,35 @@ public final class SlabSession implements AutoCloseable {
   private int pins;
   private boolean open = true;
   private Object @Nullable [] handles;
+  private byte @Nullable [] textScratch;
   private final Map<Integer, Object> other = new HashMap<>();
   private long cells;
   private long payload;
+  private final Totals totals = new Totals();
+
+  /** One result slot per session. ABI 12 reports unsigned logical totals or UINT32_MAX. */
+  static final class Totals {
+    private int flags;
+    private int cells;
+    private int stringBytes;
+
+    void set(int flags, int cells, int stringBytes) {
+      this.flags = flags;
+      this.cells = cells;
+      this.stringBytes = stringBytes;
+    }
+
+    // Match SlabMessage.produced. The header and the producer must independently certify this
+    // unprojected, owning result. Unknown or excessive totals require an exact walk.
+    boolean withinBudget(int header, Limits budget) {
+      return header == (OWNING | CERTIFIED)
+          && flags == header
+          && cells != -1
+          && stringBytes != -1
+          && Integer.toUnsignedLong(cells) <= budget.maxCells()
+          && Integer.toUnsignedLong(stringBytes) <= budget.maxStringBytes();
+    }
+  }
 
   SlabSession(BuffaWire decoder, ProtoPlan plan, int maxSchemaBytes, SlabLimits limits) {
     this(decoder, plan, maxSchemaBytes, limits, null);
@@ -149,6 +176,7 @@ public final class SlabSession implements AutoCloseable {
     try {
       if (arena == null) grow((int) Math.min(limits.maxSlabBytes(), 4L * input.size() + 256));
       WireInput output = Objects.requireNonNull(arena);
+      Totals report = validateBorrow && projection == null ? totals : null;
       int written =
           backend.writeSlab(
               callHandle,
@@ -156,7 +184,8 @@ public final class SlabSession implements AutoCloseable {
               output,
               limits,
               projection == null ? BuffaConstants.DecodeFlags.OWNING : projection.decodeFlags(),
-              projectionInput);
+              projectionInput,
+              report);
       if (written < 0) {
         grow(-written);
         written =
@@ -166,11 +195,13 @@ public final class SlabSession implements AutoCloseable {
                 Objects.requireNonNull(arena),
                 limits,
                 projection == null ? BuffaConstants.DecodeFlags.OWNING : projection.decodeFlags(),
-                projectionInput);
+                projectionInput,
+                report);
       }
       if (written <= 0) throw new ContractViolation("Slab capacity retry failed");
       extent = written;
-      if ((word(HEADER_FLAGS) & BORROWING) != 0) {
+      int header = word(HEADER_FLAGS);
+      if ((header & BORROWING) != 0) {
         source = retained;
         transferred = true;
         if (ImageInfo.inImageCode())
@@ -179,7 +210,7 @@ public final class SlabSession implements AutoCloseable {
         else sourceRegion = Objects.requireNonNull(input.lease.attachment);
       }
       try {
-        if (validateBorrow) validate();
+        if (validateBorrow) validate(header);
       } catch (RuntimeException | Error failure) {
         invalidate();
         throw failure;
@@ -211,6 +242,7 @@ public final class SlabSession implements AutoCloseable {
     if (epoch == Long.MAX_VALUE) throw new IllegalStateException("Slab session epoch exhausted");
     epoch++;
     extent = 0;
+    totals.flags = 0;
     if (handles != null) Arrays.fill(handles, null);
     other.clear();
     if (materialized != null) materialized.clear();
@@ -396,10 +428,34 @@ public final class SlabSession implements AutoCloseable {
     int handle = word(header + STRING_HANDLE);
     Object value = cache[handle];
     if (value == null) {
-      byte[] raw = copy(payloadAt(header), length(header));
-      cache[handle] = value = new String(raw, StandardCharsets.UTF_8);
+      cache[handle] = value = materializeText(header);
     }
     return value;
+  }
+
+  private String materializeText(int header) {
+    int tag = word(header);
+    boolean ascii = (tag & ASCII) != 0;
+    int length = tag & LENGTH_MASK;
+    int at = header + (ascii ? ASCII_HEADER_BYTES : STRING_HEADER_BYTES);
+    Objects.checkFromIndexSize(at, length, extent);
+    if (length == 0) return "";
+    // Match ViewOwner's bulk crossover. String payloads always live in the session arena,
+    // even when a projection borrows bytes. Only the static producer has a direct address.
+    if (!ascii
+        && length >= 256
+        && ImageInfo.inImageCode()
+        && ImageSingletons.contains(BuffaWire.NativeFactory.class))
+      return SvmBackend.utf8(address + at, length);
+    // The producer marks validated ASCII. Copy via a bounded thread-confined buffer. The
+    // String owns its contents and remains valid after session reuse or closure.
+    byte[] buffer = textScratch;
+    if (buffer == null || buffer.length < length) {
+      buffer = new byte[length];
+      if (length <= 256) textScratch = buffer;
+    }
+    Objects.requireNonNull(bytes).get(at, buffer, 0, length);
+    return new String(buffer, 0, length, ascii ? StandardCharsets.ISO_8859_1 : StandardCharsets.UTF_8);
   }
 
   @TruffleBoundary
@@ -576,7 +632,7 @@ public final class SlabSession implements AutoCloseable {
 
   // The internal native producer owns the structural proof. Validate the public contract's
   // reachable required fields and retained budgets before publishing, with no row allocations.
-  private void validate() {
+  private void validate(int header) {
     if (extent < ROOT + layout.recordBytes(0)
         || (extent & 7) != 0
         || word(HEADER_MAGIC) != MAGIC
@@ -584,9 +640,13 @@ public final class SlabSession implements AutoCloseable {
         || word(HEADER_ROOT) != ROOT
         || word(HEADER_LAYOUT) != layout.fingerprint()
         || (projection == null
-            ? (word(HEADER_FLAGS) & (OWNING | BORROWING | LAX | PROJECTED)) != OWNING
-            : (word(HEADER_FLAGS) & PROJECTED) == 0))
+            ? (header & (OWNING | BORROWING | LAX | PROJECTED)) != OWNING
+            : (header & PROJECTED) == 0))
       throw new ContractViolation("Invalid session slab");
+    // The session owns this arena. The producer already enforced our depth limit. Its exact
+    // totals cover required fields, defaults and unknowns. Projected sessions instead need
+    // the walk's running counts for lazy children, even when no source bytes were borrowed.
+    if (projection == null && totals.withinBudget(header, layout.plan(0).limits())) return;
     cells = payload = 0;
     validateRecord(0, ROOT, 1);
   }

@@ -119,14 +119,18 @@ public final class GeneratedGraphInput {
   }
 
   public long varint() {
-    long value = 0;
-    for (int shift = 0; shift < 64; shift += 7) {
+    // Most tags, lengths and small scalar values terminate at the first byte.
+    if (position == limit) throw invalid("Truncated varint");
+    int first = source[position++];
+    if (first >= 0) return first;
+    long value = first & 127;
+    for (int shift = 7; shift < 64; shift += 7) {
       if (position == limit) throw invalid("Truncated varint");
       int next = source[position++] & 255;
       if (shift == 63 && (next & 254) != 0) throw invalid("Varint overflow");
       value |= (long) (next & 127) << shift;
       if ((next & 128) == 0) {
-        if (shift != 0 && next == 0) discardEncodedSize();
+        if (next == 0) discardEncodedSize();
         return value;
       }
     }
@@ -154,8 +158,12 @@ public final class GeneratedGraphInput {
 
   public String string() {
     int length = length();
-    bytes(2L * GeneratedInput.utf16Length(source, position, length));
-    String value = new String(source, position, length, StandardCharsets.UTF_8);
+    int units = GeneratedInput.utf16Length(source, position, length);
+    bytes(2L * units);
+    // After strict validation, equal UTF-16 and UTF-8 lengths prove the entire span is ASCII.
+    String value =
+        new String(
+            source, position, length, units == length ? StandardCharsets.ISO_8859_1 : StandardCharsets.UTF_8);
     position += length;
     return value;
   }

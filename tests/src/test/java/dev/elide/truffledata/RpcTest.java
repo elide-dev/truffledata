@@ -63,6 +63,75 @@ class RpcTest {
   }
 
   @Test
+  void typedViewsFollowNestedPlansAndExposeIndexedElements() {
+    var model = TruffleDataContracts.create(null, Limits.DEFAULT, 16, MAX);
+    var plan = model.type("truffledata.lossless.Sample");
+    var access = new TruffleDataContracts.Access_truffledata$lossless$Sample(plan);
+    byte[] wire =
+        plan.encode(
+            plan.parseText(
+                "child { a: 7 child { a: 8 } } children { key: 'id' value { b: 'value' } }"
+                    + " numbers: [-1,42] blob: '\\377' blobs: ['abc','\\377']"
+                    + " f: 1.5 d: 2.25 flag: true statuses: [READY,ZERO]"));
+    for (ProtoAccess row : List.of(plan.decode(wire), access.decode(wire), plan.decodeSlab(wire))) {
+      var view = new TruffleDataContracts.View_truffledata$lossless$Sample(access, row);
+      var child = Objects.requireNonNull(view.view_child());
+      assertEquals(7, child.get_a());
+      assertEquals(8, Objects.requireNonNull(child.view_child()).get_a());
+      assertNull(view.view_selected_child());
+      assertEquals(1, view.size_children());
+      var entry = view.view_children(0);
+      assertEquals("id", entry.get_key());
+      assertEquals("value", Objects.requireNonNull(entry.view_value()).get_b());
+      assertEquals(2, view.size_numbers());
+      assertEquals(-1, view.get_numbers(0));
+      assertEquals(42, view.get_numbers(1));
+      assertEquals(1, view.get_statuses(0));
+      assertEquals(255, view.get_blob(0));
+      assertEquals(2, view.size_blobs());
+      assertEquals(3, view.size_blobs(0));
+      assertEquals(255, view.get_blobs(1, 0));
+      assertEquals(1.5, view.get_f());
+      assertEquals(2.25, view.get_d());
+      assertTrue(view.get_flag());
+      assertThrows(IndexOutOfBoundsException.class, () -> view.get_numbers(-1));
+      assertThrows(IndexOutOfBoundsException.class, () -> view.view_children(1));
+    }
+    // A root adapter cannot substitute a child from a different model with the same schema.
+    var other = TruffleDataContracts.create(null, Limits.DEFAULT, 16, MAX);
+    var foreign = other.type("truffledata.lossless.Sample.Child").decode(new byte[0]);
+    var adapter =
+        new ProtoAccess() {
+          public ProtoPlan plan() {
+            return plan;
+          }
+
+          public boolean has(int ordinal) {
+            return true;
+          }
+
+          public Object get(int ordinal) {
+            assertEquals(7, ordinal, "primitive reads must avoid boxed access");
+            return foreign;
+          }
+
+          public double getDouble(int ordinal) {
+            assertEquals(12, ordinal);
+            return 2.25;
+          }
+
+          public boolean getBoolean(int ordinal) {
+            assertEquals(13, ordinal);
+            return true;
+          }
+        };
+    var view = new TruffleDataContracts.View_truffledata$lossless$Sample(access, adapter);
+    assertEquals(2.25, view.get_d());
+    assertTrue(view.get_flag());
+    assertThrows(ContractViolation.class, view::view_child);
+  }
+
+  @Test
   void rejectsMissingImportsAndUnknownServices() throws Exception {
     var type = DescriptorProto.newBuilder().setName("Item");
     var data =
