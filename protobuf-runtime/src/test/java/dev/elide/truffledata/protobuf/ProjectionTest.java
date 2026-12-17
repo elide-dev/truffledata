@@ -16,6 +16,36 @@ import org.junit.jupiter.api.Test;
 
 class ProjectionTest {
   @Test
+  void callerOwnedOutputMatchesWireAndHonorsWindow() {
+    var plan = plan();
+    var wire = Arrays.copyOf(input(), input().length + 2);
+    wire[wire.length - 2] = 80; // unknown field 10
+    wire[wire.length - 1] = 7;
+    for (ProtoAccess row : List.<ProtoAccess>of(plan.decode(wire), plan.decodeSlab(wire))) {
+      byte[] expected = plan.encode(row);
+      assertEquals(expected.length, plan.encodedSize(row));
+      int n = expected.length;
+      for (var out : List.of(ByteBuffer.allocate(n + 2), ByteBuffer.allocateDirect(n + 2))) {
+        out.put(0, (byte) 11).put(n + 1, (byte) 22).position(1).limit(n);
+        assertThrows(java.nio.BufferOverflowException.class, () -> plan.encodeInto(row, out));
+        assertEquals(1, out.position());
+        assertEquals(0, out.get(1));
+        out.limit(n + 1);
+        assertThrows(
+            java.nio.ReadOnlyBufferException.class,
+            () -> plan.encodeInto(row, out.asReadOnlyBuffer()));
+        assertThrows(ContractViolation.class, () -> plan().encodeInto(row, out));
+        assertEquals(n, plan.encodeInto(row, out));
+        assertEquals(n + 1, out.position());
+        assertEquals(n + 1, out.limit());
+        assertEquals(ByteBuffer.wrap(expected), out.flip().position(1));
+        assertEquals(11, out.get(0));
+        assertEquals(22, out.clear().get(n + 1));
+      }
+    }
+  }
+
+  @Test
   void concurrentLazyChildPublicationChargesTheBudgetOnce() throws Exception {
     var plan = plan();
     var projection = Projection.builder(plan).select("id", "blob").build().lazyChildren();

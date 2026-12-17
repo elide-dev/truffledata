@@ -530,10 +530,35 @@ public final class ProtoPlan {
   /** Encode any durable protobuf representation, including generated records and slab rows. */
   @TruffleBoundary
   public byte[] encode(ProtoAccess row) {
+    requireEncodable(row);
+    return ProtoCodec.encode(row);
+  }
+
+  /** Exact protobuf payload length for reserving transport space, excluding framing. */
+  @TruffleBoundary
+  public int encodedSize(ProtoAccess row) {
+    requireEncodable(row);
+    return ProtoCodec.encodedSize(row);
+  }
+
+  /**
+   * Writes a durable row into the remaining heap or direct buffer region, advancing the position by
+   * the returned byte count. Does not retain the region. The caller must keep it writable and
+   * exclusively owned during this call. Plan, wire budget and capacity are checked before writing.
+   *
+   * @throws java.nio.BufferOverflowException if the remaining region is too small
+   * @throws java.nio.ReadOnlyBufferException if the region is read-only
+   */
+  @TruffleBoundary
+  public int encodeInto(ProtoAccess row, ByteBuffer destination) {
+    requireEncodable(row);
+    return ProtoCodec.encodeInto(row, destination);
+  }
+
+  private void requireEncodable(ProtoAccess row) {
     if (row.plan() != this) throw new ContractViolation("Protobuf plan identity mismatch");
     if (!(row instanceof ProtoRow || row instanceof GeneratedMessage || row instanceof SlabRow))
       throw new ContractViolation("Encoding requires a durable protobuf row");
-    return ProtoCodec.encode(row);
   }
 
   /** Structural contract comparison, including byte defaults by value rather than identity. */

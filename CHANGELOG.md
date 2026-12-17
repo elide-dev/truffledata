@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.0](https://github.com/elide-dev/truffledata/compare/v0.24.0...v0.25.0) (2026-12-16)
+
+### Features
+
+* **protobuf:** Reserve space with `ProtoPlan.encodedSize` and write durable rows directly into caller-owned heap or off-heap windows with `ProtoPlan.encodeInto`. The existing `decode(ByteBuffer)` returns an owned row.
+* **samples:** Run a generated grpc-java Health client against unary and server-streaming row handlers, or pass a decoded native payload to a JavaScript guest. See the [integration examples](https://github.com/elide-dev/truffledata/tree/v0.25.0/samples/grpc) ([#183](https://github.com/elide-dev/truffledata/issues/183)).
+* **benchmarks:** Track runtime plan binding and direct-buffer round trips separately in native CPU simulation. No transport speedup is claimed.
+
 ## [0.24.0](https://github.com/elide-dev/truffledata/compare/v0.23.0...v0.24.0) (2026-12-16)
 
 

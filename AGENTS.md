@@ -275,3 +275,11 @@ for Java compilation, then instructed “no benchmarks right now here please, ju
 ship a release and let CI verify”. Land #182 after green CI, use the shared signer
 for the tag, Maven payloads and GitHub downloads, publish to Elide Maven and
 GitHub, and verify the public artifacts. Leave Central deferred under #28.
+
+# 0.25.0 release authorization
+
+Sam requested grpc-java and native-buffer embedder integration and selected
+“Also cut a signed TruffleData release to Elide Maven and GitHub”. Land the
+0.25.0 feature release after green CI, use the shared signer for the tag and
+both distributions, and verify public artifacts. Central remains deferred under
+#28. Socket ownership and the Rust transport belong in Bemo or Elide.

@@ -52,6 +52,12 @@ public final class DataArray implements OwnedArray {
     System.arraycopy(bytes, 0, target, offset, bytes.length);
   }
 
+  /** Append primitive bytes to the caller's buffer without retaining it or boxing elements. */
+  public void copyBytesTo(java.nio.ByteBuffer target) {
+    if (!(values instanceof byte[] bytes)) throw new ContractViolation("Expected byte storage");
+    target.put(bytes);
+  }
+
   public boolean isBytes() {
     return values instanceof byte[];
   }
