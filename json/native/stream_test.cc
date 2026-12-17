@@ -312,6 +312,45 @@ void truncation_and_scalars() {
   }
 }
 
+void fragment_outcomes() {
+  // No complete root yet. Repeated empty polls preserve the exact tail, including a
+  // split escape and split UTF-8 code point, and a closing byte delivers immediately.
+  harness h(128, 128);
+  std::string prefix = "[\"" + std::string(90, 'a') + "\\n\xf0\x9f\x8c\x8e\"";
+  for (size_t at = 0; at < prefix.size();) {
+    size_t accepted = h.feed(prefix.substr(at, at ? 1 : 61));
+    REQUIRE(accepted > 0);
+    at += accepted;
+    REQUIRE(h.next() == TD_JSON_STREAM_EMPTY && h.next() == TD_JSON_STREAM_EMPTY);
+    REQUIRE(td_json_stream_truncated_bytes(h.stream) == at);
+  }
+  REQUIRE(h.feed("]") == 1);
+  REQUIRE(h.next() == TD_JSON_OK && h.root_kind() == MYNA_VALUE_ARRAY);
+  REQUIRE(c::text(h.tape(), 2) == std::string(90, 'a') + "\n\xf0\x9f\x8c\x8e");
+  REQUIRE(td_json_stream_truncated_bytes(h.stream) == 0);
+
+  // A partial batch with no complete document must still retry with lookahead so
+  // a now-complete oversized root has a skippable extent.
+  harness limited(32, 32);
+  REQUIRE(limited.feed("[\"" + std::string(22, 'x')) == 24);
+  REQUIRE(limited.next() == TD_JSON_STREAM_EMPTY);
+  REQUIRE(limited.feed("xxxxxxxxxx\"] [3]") == 16);
+  REQUIRE(limited.next() == TD_JSON_LIMIT);
+  REQUIRE(td_json_stream_skip(limited.stream) == TD_JSON_OK);
+  REQUIRE(limited.next() == TD_JSON_OK && limited.root_kind() == MYNA_VALUE_ARRAY);
+  REQUIRE(limited.next() == TD_JSON_STREAM_EMPTY);
+
+  // Batch-level errors following an empty fragment remain immediate and unskippable.
+  for (const char* suffix : {"\xff\"]", "\x01\"]"}) {
+    harness bad;
+    REQUIRE(bad.feed("[\"text") == 6);
+    REQUIRE(bad.next() == TD_JSON_STREAM_EMPTY);
+    REQUIRE(bad.feed(std::string(suffix) + "\n") == 4);
+    REQUIRE(bad.next() == TD_JSON_SYNTAX && bad.next() == TD_JSON_SYNTAX);
+    REQUIRE(td_json_stream_skip(bad.stream) == TD_JSON_ARGUMENT);
+  }
+}
+
 void errors_and_skip() {
   {
     // Document-level errors fail the stream until skip() resumes after the document.
@@ -561,6 +600,7 @@ int main() {
   try {
     directory_modes();
     truncation_and_scalars();
+    fragment_outcomes();
     errors_and_skip();
     structural_extent_hints();
     backpressure_and_retain();
