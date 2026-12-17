@@ -55,7 +55,8 @@ class PolicyTest {
                 4), // Compilation (×2), TDL1 parsing and layout-local accessor cache.
             Map.entry("ProtoRow.java", 3),
             Map.entry("ProtoCompiler.java", 9),
-            Map.entry("ProtoDescriptors.java", 1),
+            Map.entry("ProtoDescriptors.java", 2),
+            Map.entry("RpcReply.java", 1), // Snapshot at the polyglot embedding boundary.
             Map.entry("ProtoWire.java", 1),
             Map.entry("GeneratedMessage.java", 1),
             Map.entry("NativeMetadata.java", 1),

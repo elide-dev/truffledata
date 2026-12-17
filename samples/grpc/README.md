@@ -59,9 +59,9 @@ marshaller.
 ## Embedding with native buffers
 
 [EmbeddedHealth](EmbeddedHealth.java) uses only the protobuf runtime and core.
-It accepts plans and a callback from the embedder. The integration test uses
+It accepts an RPC plan and a callback from the embedder. The integration test uses
 the same generated Health descriptors as the grpc-java client and executes
-`request => request.service === 'demo'` in JavaScript with host access disabled.
+`request => ({status: request.service === 'demo' ? 1 : 2})` in JavaScript with host access disabled.
 It closes the native input arena before the guest runs and verifies the reply
 with the stock protobuf parser.
 
@@ -86,8 +86,5 @@ models a native lease with Java 25 arenas and does not ship a Rust server.
 Decoding still materializes owned values and encoding can allocate temporary
 objects. Neither operation retains the transport's buffer.
 
-For static tooling, derive read-only TypeScript declarations and Python
-protocols from the same descriptor set at build time. Match guest member
-names, field presence, enum numbers and integer ranges to the actual interop
-contract. The existing protoc plugin generates Java contracts and accessors.
-TypeScript and Python declaration generation remains future work.
+See [RPC contracts](../../docs/RPC.md) for service binding, JVM, TypeScript and
+Python type generation and direct guest reply validation with `RpcReply.snapshot`.

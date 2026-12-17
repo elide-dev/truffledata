@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.0](https://github.com/elide-dev/truffledata/compare/v0.25.0...v0.26.0) (2026-12-16)
+
+### Features
+
+* **protobuf:** Bind services from descriptor sets or generated JVM contracts with shared message plans and all four RPC cardinalities. Validate guest replies directly from JavaScript objects and Python dictionaries.
+* **codegen:** Generate JVM service interfaces and typed views, TypeScript declarations and Python protocols and reply dictionaries. Java remains the default. See the [RPC guide](https://github.com/elide-dev/truffledata/blob/v0.26.0/docs/RPC.md).
+* **integration:** Exercise owned and borrowed inputs, durable replies and native output buffers. Track five RPC operations in native CPU simulation. Transport and scheduling are tracked in [runtime #3958](https://github.com/elide-dev/runtime/issues/3958).
+
 ## [0.25.0](https://github.com/elide-dev/truffledata/compare/v0.24.0...v0.25.0) (2026-12-16)
 
 ### Features

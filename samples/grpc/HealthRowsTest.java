@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.google.protobuf.DescriptorProtos.FileDescriptorSet;
 import dev.elide.truffledata.Limits;
-import dev.elide.truffledata.protobuf.ProtoCompiler;
+import dev.elide.truffledata.protobuf.ProtoDescriptors;
 import dev.elide.truffledata.protobuf.ProtoRow;
+import dev.elide.truffledata.protobuf.RpcReply;
 import io.grpc.CallOptions;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -26,16 +28,24 @@ import org.junit.jupiter.api.Test;
 final class HealthRowsTest {
   @Test
   void guestReadsAfterNativeInputIsReleased() throws Exception {
-    var requests =
-        ProtoCompiler.compile(
-            null, HealthCheckRequest.getDescriptor(), Limits.DEFAULT, 16, HealthRows.MAX_BYTES);
-    var responses =
-        ProtoCompiler.compile(
-            null, HealthCheckResponse.getDescriptor(), Limits.DEFAULT, 16, HealthRows.MAX_BYTES);
+    var descriptors =
+        FileDescriptorSet.newBuilder()
+            .addFile(HealthCheckRequest.getDescriptor().getFile().toProto())
+            .build();
+    var servicePlan =
+        ProtoDescriptors.compileService(
+            null,
+            descriptors.toByteArray(),
+            HealthGrpc.SERVICE_NAME,
+            Limits.DEFAULT,
+            16,
+            HealthRows.MAX_BYTES);
+    var responses = servicePlan.method("Check").response();
     try (var context = Context.newBuilder("js").allowHostAccess(HostAccess.NONE).build();
         var outbound = Arena.ofConfined()) {
-      var guest = context.eval("js", "request => request.service === 'demo'");
-      var rpc = new EmbeddedHealth(requests, responses, row -> guest.execute(row).asBoolean());
+      var guest = context.eval("js", "request => ({status: request.service === 'demo' ? 1 : 2})");
+      var rpc =
+          new EmbeddedHealth(servicePlan, row -> RpcReply.snapshot(responses, guest.execute(row)));
       for (String service : new String[] {"demo", "offline"}) {
         ProtoRow request;
         try (var inbound = Arena.ofConfined()) {

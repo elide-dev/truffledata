@@ -1281,6 +1281,21 @@ final class TypedAcceptance {
     }
   }
 
+  private static void borrowedRpc(BuffaWire decoder) {
+    if (decoder.selected() == BuffaWire.Selected.JAVA) return;
+    var contract = plan("Sample");
+    var rpc = new RpcPlan.Method("Echo", contract, contract, false, false);
+    try (var compiled = decoder.compile(contract, 65536);
+        var input = decoder.allocate(2).put(new byte[] {8, 42});
+        var session = compiled.newSession(65536)) {
+      var first = session.decode(input);
+      var reply = rpc.dispatch(first, row -> contract.newBuilder().set(0, row.getLong(0)).build());
+      Acceptance.rejects(() -> rpc.dispatch(first, row -> row), ContractViolation.class);
+      session.decode(input);
+      Acceptance.check(reply.getLong(0) == 42, "RPC reply survives session reuse");
+    }
+  }
+
   private static void slabSessions(BuffaWire decoder) throws Exception {
     var contract = plan("Sample");
     try (var compiled = decoder.compile(contract, 65536)) {
@@ -1604,6 +1619,7 @@ final class TypedAcceptance {
     heapSlabGcStress(decoder);
     concurrentDurableSlabCaches(decoder);
     slabSessions(decoder);
+    borrowedRpc(decoder);
     slabProjections(decoder);
     projectedRetainBudgets(decoder);
     schemaProgramGolden();
