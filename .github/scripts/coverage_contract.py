@@ -58,9 +58,9 @@ ACCESS_SOURCES = {f'core/src/main/java/dev/elide/truffledata/{name}.java' for na
     # TapeSession, TapeStream and TapeFormat hold what JsonSession and JsonStream shared.
     f'tape/src/main/java/dev/elide/truffledata/tape/{name}.java' for name in (
         'HeapTape', 'TapeReader', 'SvmTape', 'SegmentTape', 'AliasExport', 'HeapValueTape', 'JavaSink', 'OwnerStateException', 'TapeBorrow', 'TapeExportNode',
-        'TapeFormat', 'TapeKey', 'TapeLexical', 'TapeOwner', 'TapeSession', 'TapeSink', 'TapeSnapshot',
+        'TapeDecimals', 'TapeFormat', 'TapeKey', 'TapeLexical', 'TapeMember', 'TapeOwner', 'TapeSession', 'TapeSink', 'TapeSnapshot',
         'TapeStream', 'TapeText', 'TapeTextArena', 'TapeValue', 'TruffleSink',
-        'TypedAccess', 'TypedArray', 'TypedLayout', 'TypedOwner', 'TypedRecord',
+        'TypedAccess', 'TypedArray', 'TypedGuest', 'TypedLayout', 'TypedOwner', 'TypedRecord',
         # Java producers' compact-tape writer (the Java YAML kernel, #41).
         'TapeBuilder',
     )
@@ -320,6 +320,8 @@ SVM_ONLY_METHODS = {
         'JsonSession$SvmBackend::create (Ldev/elide/truffledata/json/JsonLimits;)'
         'Ldev/elide/truffledata/json/JsonSession$SvmBackend;',
         'JsonSession$SvmBackend::decode ([BIIILdev/elide/truffledata/tape/TapeTextArena;)V',
+        'JsonSession$SvmBackend::validate ([B)V',
+        'JsonSession$SvmBackend::call ([BIIILdev/elide/truffledata/json/JsonSession$SvmTextArena;)V',
         'JsonSession$SvmBackend::decode (Ljava/lang/foreign/MemorySegment;J)V',
         'JsonSession$SvmBackend::textArena ([B)Ldev/elide/truffledata/tape/TapeTextArena;',
         'JsonSession$SvmBackend::borrow ()Ldev/elide/truffledata/tape/TapeBorrow;',
@@ -405,6 +407,9 @@ SVM_ONLY_METHODS = {
         'SvmTypedOwner::bits (J)J',
         'SvmTypedOwner::text (J)Ljava/lang/String;',
         'SvmTypedOwner::copyText (J)Ljava/lang/String;',
+        # Guest text access on static JSON records (SvmAcceptance).
+        'SvmTypedOwner::copyUtf8 (J)[B',
+        'SvmTypedOwner::copyBytes (Ldev/elide/truffledata/json/generated/Json$JsonScalarSlot;)[B',
         'SvmTypedOwner::present (J)J',
         'SvmTypedOwner::nulls (J)J',
         'SvmTypedOwner::slotBase (J)I',

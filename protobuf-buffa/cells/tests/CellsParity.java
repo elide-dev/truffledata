@@ -1,11 +1,14 @@
 package dev.elide.truffledata.buffa;
 
+import dev.elide.truffledata.Limits;
 import dev.elide.truffledata.buffa.generated.BuffaConstants;
 import dev.elide.truffledata.protobuf.CellsFixtures;
 import dev.elide.truffledata.protobuf.Projection;
 import dev.elide.truffledata.protobuf.ProtoPlan;
+import dev.elide.truffledata.protobuf.SlabFormat;
 import dev.elide.truffledata.protobuf.SlabLimits;
 import dev.elide.truffledata.protobuf.SlabMessage;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,6 +37,7 @@ public final class CellsParity {
 
   /** Outcomes a depth limit changed: the depth comparisons are not vacuous. */
   private static long depthSensitive;
+  private static long certified;
 
   private CellsParity() {}
 
@@ -50,6 +54,8 @@ public final class CellsParity {
     }
     long compared = 0;
     depthSensitive = 0;
+    certified = 0;
+    checkTotals();
     try {
       var random = new Random(0xce11);
       for (ProtoPlan plan : CellsFixtures.plans()) {
@@ -87,7 +93,34 @@ public final class CellsParity {
     }
     if (compared < 10_000) throw new AssertionError("Too few cells parity outcomes: " + compared);
     check(depthSensitive > 0, "no depth limit changed an outcome");
+    check(certified > 0, "no certified session outcomes");
     return compared;
+  }
+
+  private static void checkTotals() {
+    int exact = SlabFormat.OWNING | SlabFormat.CERTIFIED;
+    var totals = new SlabSession.Totals();
+    var unlimited = new Limits(1, 1, Long.MAX_VALUE, Long.MAX_VALUE);
+    check(!totals.withinBudget(exact, unlimited), "uninitialized report");
+    for (int flags : new int[] {
+      SlabFormat.OWNING,
+      SlabFormat.BORROWING | SlabFormat.CERTIFIED,
+      exact | SlabFormat.PROJECTED,
+      exact | SlabFormat.LAX
+    }) {
+      totals.set(flags, 1, 1);
+      check(!totals.withinBudget(flags, unlimited), "ineligible flags");
+      check(!totals.withinBudget(exact, unlimited), "mismatched producer flags");
+      totals.set(exact, 1, 1);
+      check(!totals.withinBudget(flags, unlimited), "mismatched header flags");
+    }
+    totals.set(exact, -1, 1);
+    check(!totals.withinBudget(exact, unlimited), "unknown cells");
+    totals.set(exact, 1, -1);
+    check(!totals.withinBudget(exact, unlimited), "unknown payload");
+    totals.set(exact, -2, -2);
+    check(!totals.withinBudget(exact, Limits.DEFAULT), "unsigned totals");
+    check(totals.withinBudget(exact, unlimited), "large exact totals");
   }
 
   private static long compile(BuffaWire.Backend backend, byte[] program) {
@@ -161,16 +194,16 @@ public final class CellsParity {
           wire(cells, right, plan, wire, shallow, 4 * wire.length + 256));
       equal(
           cell + " arena depth " + depth,
-          arena(reference, left, wire, shallow, 1 << 16, null),
-          arena(cells, right, wire, shallow, 1 << 16, null));
+          arena(reference, left, plan, wire, shallow, 1 << 16, null),
+          arena(cells, right, plan, wire, shallow, 1 << 16, null));
       compared += 3;
     }
     for (var projection : projections)
       for (int arena : new int[] {1 << 16, 1, Math.max(1, extent)}) {
         equal(
             cell + " arena " + arena + " projection " + projection,
-            arena(reference, left, wire, limits, arena, projection),
-            arena(cells, right, wire, limits, arena, projection));
+            arena(reference, left, plan, wire, limits, arena, projection),
+            arena(cells, right, plan, wire, limits, arena, projection));
         compared++;
       }
     return compared;
@@ -201,6 +234,7 @@ public final class CellsParity {
   private static String arena(
       BuffaWire.Backend backend,
       long compiled,
+      ProtoPlan plan,
       byte[] wire,
       SlabLimits limits,
       int size,
@@ -212,15 +246,32 @@ public final class CellsParity {
             mask == null ? null : backend.allocate(mask.length).put(Objects.requireNonNull(mask))) {
       int flags =
           projection == null ? BuffaConstants.DecodeFlags.OWNING : projection.decodeFlags();
+      var totals = new SlabSession.Totals();
+      int written;
       try {
-        int written =
-            backend.writeSlab(backend.prepareSlab(compiled), input, output, limits, flags, program);
-        byte[] bytes = new byte[Math.max(0, written)];
-        output.lease.bytes.duplicate().get(bytes);
-        return "ok " + written + " " + HexFormat.of().formatHex(bytes);
+        written =
+            backend.writeSlab(
+                backend.prepareSlab(compiled), input, output, limits, flags, program, totals);
       } catch (RuntimeException failure) {
         return "error " + failure.getClass().getName() + ": " + failure.getMessage();
       }
+      byte[] bytes = new byte[Math.max(0, written)];
+      output.lease.bytes.duplicate().get(bytes);
+      int header = written > 0 ? SlabFormat.getInt(bytes, SlabFormat.HEADER_FLAGS) : 0;
+      boolean fast = totals.withinBudget(header, plan.limits());
+      if (fast) {
+        check(projection == null && written > 0, "certified a projection or sizing pass");
+        // Compare the producer against the independent, checked import and exact Java walk.
+        var usage = SlabMessage.copyOf(plan, ByteBuffer.wrap(bytes), limits).logicalUsage();
+        long cells = usage.cells(), payload = usage.stringBytes();
+        check(totals.withinBudget(header, new Limits(1, 1, cells, payload)), "overcount");
+        if (cells > 1)
+          check(!totals.withinBudget(header, new Limits(1, 1, cells - 1, payload)), "cells");
+        if (payload > 0)
+          check(!totals.withinBudget(header, new Limits(1, 1, cells, payload - 1)), "payload");
+        certified++;
+      }
+      return "ok " + written + " " + fast + " " + HexFormat.of().formatHex(bytes);
     }
   }
 

@@ -281,7 +281,8 @@ final class FfmBackend implements BuffaWire.Backend {
       WireInput output,
       SlabLimits limits,
       int flags,
-      @Nullable WireInput projection) {
+      @Nullable WireInput projection,
+      SlabSession.@Nullable Totals totals) {
     if (!(input.lease.attachment instanceof MemorySegment source)
         || !(output.lease.attachment instanceof MemorySegment destination))
       throw new IllegalArgumentException("Slab arena is not JVM native memory");
@@ -315,6 +316,11 @@ final class FfmBackend implements BuffaWire.Backend {
       BuffaWire.status(status);
       if (bytes < 0 || bytes > output.size())
         throw new IllegalStateException("Invalid slab extent");
+      if (totals != null)
+        totals.set(
+            slabResult.get(ValueLayout.JAVA_INT, BuffaFFM.SlabResult_flags_OFFSET),
+            slabResult.get(ValueLayout.JAVA_INT, BuffaFFM.SlabResult_cells_OFFSET),
+            slabResult.get(ValueLayout.JAVA_INT, BuffaFFM.SlabResult_string_bytes_OFFSET));
       return Math.toIntExact(bytes);
     } finally {
       busy = false;

@@ -50,6 +50,11 @@ public abstract class TypedOwner implements AutoCloseable {
   /** Decoded UTF-8 text of string slot {@code slot}, copied into a Java string. */
   protected abstract String text(long slot);
 
+  /** Detached UTF-8 bytes for guest text conversion. Native UTF-8 owners can copy directly. */
+  protected byte[] copyUtf8(long slot) {
+    return text(slot).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  }
+
   /** Presence mask of record entry {@code entry}. */
   protected abstract long present(long entry);
 

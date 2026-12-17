@@ -17,6 +17,23 @@ final class TypedAcceptance {
   }
 
   static void verify(YamlSession session) {
+    var decimals = new dev.elide.truffledata.tape.TapeDecimals();
+    try (var message = session.decode(SvmAcceptance.bytes(
+        "[&x +1.2500, *x, 0xff, !!float \"1e400\", -0.00]\n"))) {
+      var values = new java.math.BigDecimal[5];
+      decimals.readArray(message.root(), values);
+      for (int i = 0; i < values.length; i++)
+        check(values[i].equals(new java.math.BigDecimal(message.root().element(i).numberText())));
+      check(values[0].equals(values[1]) && values[2].intValueExact() == 255);
+      check(values[3].equals(decimals.read(message.snapshot().root().element(3))));
+    }
+    var member = new dev.elide.truffledata.tape.TapeMember("b", "n");
+    try (var plain = session.decode(SvmAcceptance.bytes("a: 0\nb: {n: 41}\n"));
+        var aliased = session.decode(SvmAcceptance.bytes("a: &a {n: 42}\nb: *a\n"))) {
+      check(member.longValue(plain.root()) == 41);
+      check(member.longValue(aliased.root()) == 42);
+      check(member.longValue(aliased.snapshot().root()) == 42);
+    }
     Schema flat =
         Schema.of(
             new Field("s", Field.Kind.STRING, false, false),
@@ -28,6 +45,15 @@ final class TypedAcceptance {
       check(row.stringValue(0).equals("1.0") && row.longValue(1) == 31);
       check(row.doubleValue(2) == Double.POSITIVE_INFINITY && row.booleanValue(3));
       check(new TypedAccess(flat, 1).longValue(row) == 31);
+      var interop = com.oracle.truffle.api.interop.InteropLibrary.getUncached();
+      try {
+        Object cell = interop.readMember(row.guestView(), "s");
+        check(interop.isString(cell));
+        check(interop.asTruffleString(cell).toJavaStringUncached().equals("1.0"));
+        check(interop.readMember(row, "s").equals("1.0"));
+      } catch (com.oracle.truffle.api.interop.InteropException failure) {
+        throw new AssertionError(failure);
+      }
       for (String invalid :
           List.of(
               "s: x\nn: '12'\nf: 1.0\nb: true",

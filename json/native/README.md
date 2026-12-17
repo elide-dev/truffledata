@@ -17,12 +17,13 @@ least two members gets a directory run of `key_offset << 32 | FNV-1a` entries, a
 duplicate-key check happens while that run is sorted (equal hashes are byte-compared); one-member
 objects have none. `stage2_walk<structural_null_writer>` is the validate-only walk
 (`TD_JSON_VALIDATE_ONLY`): the same limits and the same sorted-run duplicate check over a
-scratch key stack, nothing written. Every decode, retain and streamed document publishes
+scratch key stack. The Java session uses this mode for `validate` on both runtimes.
+Decodes that return a document, retains and streamed documents publish
 an 88-byte `td_tape_view` descriptor (`json.seam` `TapeView`), with a text arena indexed by
 word. `JsonResult` is 88 bytes; lexical and key metadata side tables have been removed.
 `JsonLimitsStruct.flags` is reserved and must be zero. Session/stream decode flags separately include `TD_JSON_WANT_DIRECTORIES`; sink-only paths omit directories and retention reconstructs them transactionally. `td_json_result_myna` converts a
 compact result into an independently owned Myna ABI v4 result with its own input copy.
-The previous Myna and generic On-Demand producers live only in `testing/myna_oracle.h` and `testing/ondemand_decoder.h`, for differential tests. Nested/repeated typed plans keep their dedicated On-Demand slot writer; flat scalar plans use stage2 after exact contract qualification.
+The previous Myna and generic On-Demand producers live only in `testing/myna_oracle.h` and `testing/ondemand_decoder.h`, for differential tests. All successful typed decodes use stage2. On a failed nested or repeated decode, On-Demand replays the input for diagnostic parity.
 
 ## Generic documents
 
@@ -63,15 +64,16 @@ bytes. ASCII and key flags are embedded in the word, without a separate side tab
 
 ### The lean walk
 
-- Numbers call `get_number()` first. Its success is simdjson's full grammar
-  validation; the RFC 8259 check runs only for tokens it does not type (big
-  integers, overflowing doubles) or rejects, before a DECIMAL reference is written.
-  `-0` still reads the raw token's sign. Rejected spellings (`01`, `1.`, `.5`, `1e`,
-  `-`) and the I64/U64/F64/DECIMAL classification are unchanged.
-- String and key bodies with no backslash and no byte below 0x20 are referenced
-  in the input without `get_string()`/`unescaped_key()`. Stage 1 has
-  validated UTF-8 for the whole buffer before the walk, and rejects raw control
-  bytes; bodies failing the scan still go through simdjson's unescaping.
+- Common signed integers with up to 18 digits take a checked integer path.
+  Other tokens go through simdjson's inline number parser. Tokens that
+  cannot be classified as finite numbers must still pass the JSON grammar
+  before becoming DECIMAL references. Both paths preserve negative zero.
+- Stage 1 validates UTF-8 and rejects unescaped control bytes. Stage 2 scans
+  for quotes and backslashes, records the ASCII flag and references clean
+  strings in the input. It checks escapes and surrogate pairs when unescaping.
+- Validation reuses the session arena. Its scratch arrays hold pending keys
+  of open objects and grow on demand. Escaped keys use offsets into a growable
+  pool so moving the pool preserves duplicate detection.
 - Duplicate keys are checked after escape decoding while sorting object directories;
   equal hashes compare their decoded bytes. Validate-only decodes use the same check over
   a scratch stack without publishing a directory.
@@ -98,7 +100,10 @@ native leaf that only invalidates the borrow; the next decode recycles storage,
 keeps at most four arena blocks, and drops parsers and input buffers that grew past
 1 MiB. `td_json_session_decode_small` is the same decode bounded by
 `TD_JSON_CRITICAL_LIMIT` (4 KiB) and declared a leaf for the JVM's critical path.
-A failed decode publishes nothing and leaves the session reusable. `api.h`
+A failed decode publishes nothing and leaves the session reusable. When a reused
+input buffer has room for worst-case UTF-8 expansion plus padding, simdutf converts
+UTF-16LE with validation in a single pass and converts Latin-1 without a sizing pass.
+Otherwise the session checks exact sizes before allocating. `api.h`
 documents the contract; `td_json_decode` does not use a session (no hidden
 per-thread state).
 
@@ -181,8 +186,8 @@ without copying a second slot array.
 The Java side is `JsonPlan`, `TypedRecord`, `TypedArray` and `TypedAccess`, on SVM
 through the static bindings and on the JVM through FFM (`JsonDecoder.compile`).
 
-Character-length contracts use the shared `//bazel:unicode` simdutf library, also
-used by Rust Buffa conversion. Counting decoded UTF-8 needs no intermediate UTF-16
+Character-length checks reuse the byte count for ASCII. For other strings
+they use the shared `//bazel:unicode` simdutf library used by Rust Buffa. Counting decoded UTF-8 needs no intermediate UTF-16
 buffer or Java string.
 
 ## Nested and repeated typed plans
@@ -246,8 +251,8 @@ allocation, native memory, interpreter throughput or parity with a stock parser.
 
 ## Structural qualification
 
-Flat scalar plans use immutable schema-key positions and exact byte checks, then the same slot, nullability, range, width and Unicode contracts. Reordered keys, colliding first-byte buckets, long names and escaped names retain checked decoded-key lookup. Completed documents retain no plan or parser lease. Decoded strings replace the prior owned parser string buffer; as before, that text/input memory is separate from the slot-index budget. Nested and repeated plans continue through On-Demand and preserve their contiguous slot/record layout.
+Flat scalar plans use immutable schema-key positions and exact byte checks, then the same slot, nullability, range, width and Unicode contracts. Reordered keys, colliding first-byte buckets, long names and escaped names retain checked decoded-key lookup. Completed documents retain no plan or parser lease. Decoded strings replace the prior owned parser string buffer; as before, that text/input memory is separate from the slot-index budget. Repeated fields count elements from the current structural cursor before reserving contiguous slots or records. Scalar arrays can count delimiters at alternating positions. The normal stage2 walk checks every element before publication.
 
-`typed_stage2_test` compares 143,054 inputs with the previous typed writer; `typed_probe` is the same-process scalar pair. `isa_probe` generates target-attributed AVX2/AVX-512 walk instantiations from the exact production source, checks each against baseline, then measures each tier. These wider kernels are test-only: unclemax did not clear the required 3% improvement, so portable production kernels remain selected.
+`typed_stage2_test` compares scalar, nested and repeated inputs with the previous typed writer; `typed_probe` is the same-process scalar pair. `isa_probe` generates target-attributed AVX2/AVX-512 walk instantiations from the exact production source, checks each against baseline, then measures each tier. These wider kernels are test-only: unclemax did not clear the required 3% improvement, so portable production kernels remain selected.
 
 Structural reservations account for the complete index plus at most one extra word per open container, including malformed prefixes. Directoryless pending-key scratch grows only on shape misses; initial decoded-text capacity is bounded and escape reservations end at the following structural index. The speculative stream path still requires complete worst-case capacity before trying an extent hint. None of these changes alter compact word widths or the logical memory lower bound.

@@ -99,6 +99,7 @@ public final class CellsAcceptance {
         byte[] wire = CellsFixtures.randomWire(new Random(0xa110c), plan);
         var limits = new SlabLimits(32, 1 << 20);
         Object prepared = backend.prepareSlab(compiled);
+        var totals = new SlabSession.Totals();
         try (var input = backend.allocate(wire.length).put(wire);
             var output = backend.allocate(1 << 16);
             var otherInput = backend.allocate(wire.length).put(wire);
@@ -107,7 +108,7 @@ public final class CellsAcceptance {
           for (int i = 0; i < calls; i++)
             sum +=
                 backend.writeSlab(
-                    prepared, input, output, limits, BuffaConstants.DecodeFlags.OWNING, null);
+                    prepared, input, output, limits, BuffaConstants.DecodeFlags.OWNING, null, totals);
           double[] rounds = new double[3];
           for (int round = 0; round < rounds.length; round++) {
             long before = bean.getThreadAllocatedBytes(thread);
@@ -120,7 +121,8 @@ public final class CellsAcceptance {
                       other ? otherOutput : output,
                       limits,
                       BuffaConstants.DecodeFlags.OWNING,
-                      null);
+                      null,
+                      totals);
             }
             long after = bean.getThreadAllocatedBytes(thread);
             if (before < 0 || after < 0)

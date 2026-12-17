@@ -77,6 +77,7 @@ class PolicyTest {
                 10), // Embedder tree building and key interning, outside the tape walk.
             Map.entry("TypedAccess.java", 2),
             Map.entry("TypedArray.java", 1),
+            Map.entry("TypedGuest.java", 1), // Materialize an owned UTF-8 TruffleString on demand.
             // Close, pinning, array index, export cursors, the native-directory diagnostic (the
             // Java
             // member directories went with Myna ABI v4, JSON performance ledger V1: 10 -> 9).
@@ -87,10 +88,12 @@ class PolicyTest {
             // boundary
             // folded into TapeOwner.find behind the miss boundary (V1: 26 -> 25).
             Map.entry("TapeValue.java", 27), // + members(): linear member walk for the YAML emitter (#42)
+            Map.entry("TapeDecimals.java", 2), // Exact scalar and sequential decimal conversion.
             Map.entry("TapeBorrow.java", 1), // Borrowed-result assumption.
             Map.entry("TapeExportNode.java", 3), // Cold fallback; two slow-path error messages.
             // Key preparation from a String or from Myna's prepared Utf8Key (V1: 1 -> 2).
             Map.entry("TapeKey.java", 2),
+            Map.entry("TapeMember.java", 2), // Path encoding and lookup failure diagnostics.
             Map.entry(
                 "TapeText.java",
                 4), // Sink-side materialization: String, TruffleString, copy, compare.
@@ -110,7 +113,7 @@ class PolicyTest {
             // JSON: native downcalls, slow-path conversions and allocation stay out of compiled
             // reads.
             Map.entry("JsonJvm.java", 8), // FFM downcalls, arena management, session open and static plan binding.
-            Map.entry("JsonMessage.java", 2),
+            Map.entry("JsonMessage.java", 3), // Includes caller-buffer compact serialization.
             Map.entry("JsonPlan.java", 5), // Plan compilation, static binding and decode entry points.
             Map.entry("JsonSvm.java", 4), // Static-linked native calls.
             Map.entry("JvmTypedOwner.java", 3),
@@ -179,6 +182,7 @@ class PolicyTest {
     exportedMessages.put("TapeValue.java", 29);
     exportedMessages.put("TypedArray.java", 4);
     exportedMessages.put("TypedRecord.java", 6);
+    exportedMessages.put("TypedGuest.java", 15); // Record, repeated elements and lazy text.
     exportedMessages.put("CsvBatch.java", 4);
     exportedMessages.put("CsvRow.java", 6);
     exportedMessages.put("CsvText.java", 4);

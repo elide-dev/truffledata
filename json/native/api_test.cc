@@ -472,6 +472,9 @@ void text_arenas() {
   // The bound holds by construction: "é" is 6 input bytes and 2 output bytes (or 1 as Latin-1).
   require(run(R"(["é"])", 2 * 10 + 16) == TD_JSON_OK && result.text_bytes == 1);
   require(run(R"(["Ā"])", 2 * 10 + 16) == TD_JSON_OK && result.text_bytes == 2);
+  require(run(R"(["x","中😀"])", 7) == TD_JSON_TEXT_TOO_SMALL);
+  require(run(R"(["x","中😀"])", 8) == TD_JSON_OK && result.text_bytes == 8);
+  require(arena_text(result, arena, 3) == u"中😀");
   // A caller-shrunk capacity reports TD_JSON_TEXT_TOO_SMALL, publishes nothing, and the session
   // decodes the next document.
   for (uint64_t capacity : {uint64_t(0), uint64_t(1), uint64_t(10)}) {
@@ -518,6 +521,14 @@ void utf16_input() {
   // Lexical spans and copied_input_bytes describe the transcoded UTF-8 input.
   require(result.copied_input_bytes == utf8.size());
   require(tape_of(result).input_bytes == tape_of(expected).input_bytes);
+  // The same conversion with reusable space for three UTF-8 bytes per unit.
+  std::string large = utf8 + std::string(3 * units.size(), ' ');
+  require(td_json_session_decode(s, reinterpret_cast<const uint8_t*>(large.data()), large.size(), 0,
+                                 nullptr, 0, &result) == TD_JSON_OK);
+  require(td_json_session_decode(s, reinterpret_cast<const uint8_t*>(units.data()), 2 * units.size(),
+                                 TD_JSON_UTF16_INPUT, nullptr, 0, &result) == TD_JSON_OK);
+  same_tape(result, expected);
+  require(result.copied_input_bytes == utf8.size());
   // UTF-16 input with a text arena.
   require(td_json_session_decode(s, reinterpret_cast<const uint8_t*>(units.data()), 2 * units.size(),
                                  TD_JSON_UTF16_INPUT | TD_JSON_WANT_TEXT, arena, 2 * 2 * units.size() + 16, &result) == TD_JSON_OK);
@@ -544,6 +555,10 @@ void utf16_input() {
   require(td_json_session_decode(small, reinterpret_cast<const uint8_t*>(wide.data()), 2 * wide.size(), TD_JSON_UTF16_INPUT, nullptr, 0, &result) == TD_JSON_LIMIT);
   std::u16string fits = u"[\"中\"]";  // 7 UTF-8 bytes
   require(td_json_session_decode(small, reinterpret_cast<const uint8_t*>(fits.data()), 2 * fits.size(), TD_JSON_UTF16_INPUT, nullptr, 0, &result) == TD_JSON_OK);
+  const std::string latin_fits = "\"\xff\xff\xff\"";
+  require(td_json_session_decode(small, reinterpret_cast<const uint8_t*>(latin_fits.data()), latin_fits.size(),
+                                 TD_JSON_LATIN1_INPUT, nullptr, 0, &result) == TD_JSON_OK);
+  require(result.copied_input_bytes == 8 && word_text(result, 0) == "ÿÿÿ");
   td_json_session_release(small);
   td_json_session_release(reference);
   // Flag combinations: UTF-16 and Latin-1 input are exclusive.

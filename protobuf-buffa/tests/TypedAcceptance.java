@@ -29,6 +29,35 @@ final class TypedAcceptance {
         .type("truffledata.lossless." + name);
   }
 
+  private static void borrowedViews(BuffaWire decoder) {
+    if (decoder.selected() == BuffaWire.Selected.JAVA) return;
+    var p = plan("Sample");
+    var access = new TruffleDataContracts.Access_truffledata$lossless$Sample(p);
+    byte[] wire =
+        p.encode(
+            p.parseText(
+                "child { a: 7 } numbers: [-1,2] blob: 'abc' blobs: ['xy']"
+                    + " children { key: 'k' value { a: 9 } }"));
+    try (var compiled = decoder.compile(p, 65536);
+        var session = compiled.newSession(65536);
+        var input = decoder.allocate(wire.length).put(wire)) {
+      var view =
+          new TruffleDataContracts.View_truffledata$lossless$Sample(access, session.decode(input));
+      var child = Objects.requireNonNull(view.view_child());
+      var entry = view.view_children(0);
+      var value = Objects.requireNonNull(entry.view_value());
+      Acceptance.check(child.get_a() == 7 && value.get_a() == 9, "typed borrowed children");
+      Acceptance.check(view.get_numbers(0) == -1 && view.size_numbers() == 2, "borrowed list");
+      Acceptance.check(view.get_blob(0) == 'a' && view.get_blobs(0, 1) == 'y', "borrowed bytes");
+      session.decode(input);
+      Acceptance.rejects(child::get_a, IllegalStateException.class);
+      Acceptance.rejects(entry::get_key, IllegalStateException.class);
+      Acceptance.rejects(value::get_a, IllegalStateException.class);
+      Acceptance.rejects(() -> view.get_numbers(1), IllegalStateException.class);
+      Acceptance.rejects(() -> view.size_blobs(0), IllegalStateException.class);
+    }
+  }
+
   private static void generatedGetters(BuffaWire decoder) throws Exception {
     var p = plan("Sample");
     var access = new TruffleDataContracts.Access_truffledata$lossless$Sample(p);
@@ -440,6 +469,31 @@ final class TypedAcceptance {
                 1000000)
             .type("Unicode");
     try (var compiled = decoder.compile(p, 65536)) {
+      if (decoder.selected() != BuffaWire.Selected.JAVA) {
+        var retained = new ArrayList<String>();
+        var expected = new ArrayList<String>();
+        try (var session = compiled.newSession(65536)) {
+          for (int length : new int[] {0, 1, 63, 64, 65, 255, 256, 257, 4096, 7}) {
+            // Exercise both sides of each threshold in wire bytes, including supplementary
+            // characters and a short read after a long one reusing the same arena.
+            for (String suffix : List.of("", "é", "中", "😀")) {
+              int suffixBytes = suffix.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+              if (suffixBytes > length) continue;
+              String text = "a".repeat(length - suffixBytes) + suffix;
+              byte[] wire = p.encode(p.newBuilder().set(0, text).build());
+              try (var input = decoder.allocate(wire.length).put(wire)) {
+                var row = session.decode(input);
+                Acceptance.check(row.stringLength(0) == text.length(), "borrowed UTF-16 units");
+                String copy = (String) row.get(0);
+                Acceptance.check(copy.equals(text) && row.get(0) == copy, "borrowed text cache");
+                retained.add(copy);
+                expected.add(text);
+              }
+            }
+          }
+        }
+        Acceptance.check(retained.equals(expected), "materialized text survives arena reuse");
+      }
       for (int length : new int[] {0, 1, 63, 64, 65, 255, 256, 257, 4096}) {
         for (String pattern : List.of("a\u0000", "é", "中", "😀", "aé中😀")) {
           String text = pattern.repeat(length);
@@ -1281,6 +1335,45 @@ final class TypedAcceptance {
     }
   }
 
+  private static void sessionBudgets(BuffaWire decoder) {
+    if (decoder.selected() == BuffaWire.Selected.JAVA) return;
+    // Three fields, a two-byte default blob, and five default UTF-16 code units.
+    var defaults = plan("FlatDefaults");
+    var type =
+        new ProtoPlan.Type(
+            "Budget", false, List.of(defaults.field(0), defaults.field(1), defaults.field(3)));
+    var contract =
+        new ProtoPlan.Model(null, List.of(type), new Limits(1, 8, 5, 10), 8, 4096).type("Budget");
+    try (var compiled = decoder.compile(contract, 65536);
+        var session = compiled.newSession(65536);
+        var valid = decoder.allocate(2).put(new byte[] {8, 42})) {
+      for (byte[] invalid :
+          new byte[][] {
+            {}, // missing required count
+            {8, 42, 34, 3, 1, 2, 3}, // blob replaces the default and adds one cell
+            {8, 42, 18, 6, 97, 98, 99, 100, 101, 102}, // six UTF-16 units
+            {8, 42, 40, 1} // unknown span is charged in addition to the default text
+          }) {
+        var before = session.decode(valid);
+        Acceptance.check(before.get(1).equals("hello"), "exact default payload budget");
+        try (var bad = decoder.allocate(invalid.length).put(invalid)) {
+          Acceptance.rejects(() -> session.decode(bad), ContractViolation.class);
+          Acceptance.rejects(() -> before.getLong(0), IllegalStateException.class);
+        }
+      }
+      Acceptance.check(session.decode(valid).getLong(0) == 42, "session budget recovery");
+    }
+    // A merged singular child needs a walk of the final record for required-field checks.
+    try (var compiled = decoder.compile(plan("Required"), 65536);
+        var session = compiled.newSession(65536);
+        var valid = decoder.allocate(8).put(new byte[] {8, 1, 18, 0, 18, 2, 8, 7});
+        var invalid = decoder.allocate(6).put(new byte[] {8, 1, 18, 0, 18, 0})) {
+      var child = (BorrowedSlabRow) session.decode(valid).get(1);
+      Acceptance.check(child.getLong(0) == 7, "merged required child");
+      Acceptance.rejects(() -> session.decode(invalid), ContractViolation.class);
+    }
+  }
+
   private static void borrowedRpc(BuffaWire decoder) {
     if (decoder.selected() == BuffaWire.Selected.JAVA) return;
     var contract = plan("Sample");
@@ -1620,6 +1713,7 @@ final class TypedAcceptance {
     concurrentDurableSlabCaches(decoder);
     slabSessions(decoder);
     borrowedRpc(decoder);
+    sessionBudgets(decoder);
     slabProjections(decoder);
     projectedRetainBudgets(decoder);
     schemaProgramGolden();
@@ -1635,6 +1729,7 @@ final class TypedAcceptance {
     unicode(decoder);
     compactScalars(decoder);
     generatedGetters(decoder);
+    borrowedViews(decoder);
     mergedRepeated(decoder);
     presenceWidths(decoder);
     unreadStrings(decoder);

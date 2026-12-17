@@ -2,7 +2,7 @@
 
 Every main push and pull request runs the reusable
 [CodSpeed workflow](../.github/workflows/benchmarks.yml). The suite has
-42 stable identities in [cases.json](../benchmarks/cases.json); executable
+54 stable identities in [cases.json](../benchmarks/cases.json); executable
 workloads live in [SimulationBenchmark.java](../benchmarks/src/main/java/dev/elide/truffledata/bench/SimulationBenchmark.java).
 Bazel builds a Linux amd64 Native Image with the library's pinned GraalVM and LLVM
 toolchains through BuildBuddy RBE/RBC. The CI client executes it under CodSpeed
@@ -30,8 +30,10 @@ JMH remains available for JVM diagnostics.
 | Retained row views | Allocate 256 escaping row views |
 | Generated Protobuf batch/static | Snapshot 256 nested generated messages with two repeated field records each; consume names |
 | Protobuf wire/static | Decode the same bytes as DynamicMessage, snapshot and consume names |
+| RPC payloads | Bind service plans, decode heap or direct requests as specified in the manifest, retain a 64 KiB unknown field, dispatch, read, and encode. Stock direct controls use generated Int32Value and CodedOutputStream. Each case measures a separate operation. |
+| JSON validation and compact output | Check a whole UTF-8 document in a reusable session or decode, write compact UTF-8 into a reusable array, verify output and close. Image-only |
 | MySQL/Postgres fixture batch/static | Bind, execute fixture, normalize Java Integer/null, validate signed/unsigned int32 contracts, ingest four fields, sum IDs and close cursor resources |
-| JSON generic Gson tree/Java export/interop/snapshot | Parse 256 mixed documents with Gson's tree parser, or decode them with simdjson and export through `JavaSink`, read through adopted cached interop, or snapshot then read; consume ten members and release native storage. Image-only: the JVM smoke runs the other 20 |
+| JSON generic Gson tree/Java export/interop/snapshot | Parse 256 mixed documents with Gson's tree parser, or decode them with simdjson and export through `JavaSink`, read through adopted cached interop, or snapshot then read; consume ten members and release native storage. Image-only |
 | Static-plan decode/read and retained-read | Seven formats, two checksum-matched stages per format. See the build-time plan matrix below. |
 | YAML generic Java export/interop/typed/snapshot | Parse 256 prepared YAML documents through the native parser, materialize or read the result, validate its checksum and release native storage. Image-only |
 
@@ -202,3 +204,64 @@ python3 tools/bench/replay_plans.py --binary bazel-bin/benchmarks/truffledata-si
 ```
 
 The replay saves one compressed profile per case and a JSON report with the binary digest, container identity, instruction totals and instructions per row.
+
+
+## Timed RPC and JSON comparisons
+
+The [0.27.0 report](../benchmarks/results/perf-0.27.0/README.md) includes the
+raw samples, controls, ownership differences and rejected experiments.
+
+The [comparison workflow](../.github/workflows/comparison.yml) runs the payload
+matrix weekly on Monday at 08:23 UTC and on manual dispatch. It keeps raw
+measurements for 30 days. These shared-runner samples help identify changes
+to investigate in pinned before-and-after runs. Run `tools/bench/payloads.sh`
+after building the four images below to capture a single revision locally.
+Each run needs a fresh output directory. To change the default, pass the
+directory of built executables first and the new output directory second.
+
+On a Linux x86-64 host with GNU time, build both revisions with the same harness,
+pinned toolchain and portable Native Image flags. Save the executables separately.
+These commands use the current executable as the candidate. Choose an allowed CPU.
+
+```sh
+bazel build //benchmarks/comparison:{rpc_svm,consumer_svm,json_svm,json_io_svm}
+images=bazel-bin/benchmarks/comparison
+taskset -c 12 python3 tools/bench/rpc_pair.py \
+  before/rpc-comparison "$images/rpc-comparison" results/rpc.json
+taskset -c 12 python3 tools/bench/consumer.py --runtime svm --pin \
+  --binary baseline=before/truffledata-consumer --binary candidate="$images/truffledata-consumer" \
+  --engines baseline=stock,slab-session --engines candidate=stock,slab-session \
+  --groups text-utf8-4096:decode,text-utf8-4096:resident \
+  --source "$(git rev-parse HEAD)" --output results/text
+taskset -c 12 python3 benchmarks/comparison/json_io_pair.py "$images/json-io-comparison"
+taskset -c 12 python3 benchmarks/comparison/json_io_pair.py --latency "$images/json-io-comparison"
+bazel test --config=remote_arm64 //benchmarks/comparison:arm64_payload_smoke
+```
+
+RPC samples are payload-only. Each fresh process creates a context, then measures
+fixture construction plus the first request separately. Steady-state ns/op and
+Java heap bytes/op are batch medians. Individual p50, p95 and p99 samples include
+the clock and pauses. RSS is the peak for the entire process, including GraalJS
+and context startup. The JS case invokes a real JavaScript handler with host
+access disabled, checks and snapshots its reply and writes to a direct buffer.
+No network, HTTP/2, gRPC framing, compression or scheduling is timed here.
+
+The optional protobuf modes are `text-{ascii,utf8}-{16,256,4096}`. Decode
+leaves the text untouched. Resident includes the read. The paired JSON driver
+(`//benchmarks/comparison:json_typed_pair`) runs complete groups on pinned
+CPUs. Group 5 includes typed guest and projection access, group 6 includes
+validation, prepared paths and borrowed access, and group 8 compares both
+sparse and full numeric reads. A missing historical engine is marked
+candidate-only. Compare like output types and work before computing a ratio.
+
+The JSON I/O driver measures strict validation, Latin-1 and UTF-16 guest input,
+UTF-8 input, escaped and multilingual strings, exact decimal conversion, chunked
+NDJSON and compact writes. The `guest-reserved` control first validates a larger
+document outside the timer so that the session can use simdutf's single-pass
+conversion. Compare it with `guest` at the same size and encoding in the same
+image. Its latency run times each document separately except
+for NDJSON, where one observation covers the entire 32-document stream. A
+second executable with `--inputs` compares common input cases across revisions
+that differ in writer support. The ARM64 smoke target checks representative
+checksums and records samples on a single worker. Use paired repeated runs
+before treating those samples as performance evidence.

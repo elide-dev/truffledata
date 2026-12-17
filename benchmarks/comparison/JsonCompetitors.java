@@ -3,6 +3,7 @@ package dev.elide.truffledata.comparison;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONReader;
 import com.dslplatform.json.DslJson;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
@@ -152,10 +153,19 @@ final class JsonCompetitors {
   @TruffleBoundary
   static long numericIngest(String engine, byte[] input) throws Exception {
     switch (engine) {
-      case "jackson-numeric" -> {
+      case "jackson-numeric", "jackson-numeric-all" -> {
         JsonNode o = JACKSON.readTree(input);
         JsonComparison.retain(o);
         JsonNode ring = o.get("geometry").get("coordinates").get(0);
+        if (engine.endsWith("-all")) {
+          long sum = o.get("properties").get("id").asLong() + ring.size();
+          for (int i = 0; i < ring.size(); i++) {
+            JsonNode pair = ring.get(i);
+            sum += JsonFixture.micros(pair.get(0).asDouble());
+            sum += JsonFixture.micros(pair.get(1).asDouble());
+          }
+          return sum;
+        }
         JsonNode first = ring.get(0), last = ring.get(ring.size() - 1);
         return o.get("properties").get("id").asLong()
             + ring.size()
@@ -164,10 +174,20 @@ final class JsonCompetitors {
             + JsonFixture.micros(last.get(0).asDouble())
             + JsonFixture.micros(last.get(1).asDouble());
       }
-      case "fastjson2-numeric" -> {
-        JSONObject o = JSON.parseObject(input);
+      case "fastjson2-numeric", "fastjson2-numeric-double", "fastjson2-numeric-double-all" -> {
+        JSONObject o = engine.equals("fastjson2-numeric") ? JSON.parseObject(input)
+            : JSON.parseObject(input, JSONReader.Feature.UseDoubleForDecimals);
         JsonComparison.retain(o);
         JSONArray ring = o.getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(0);
+        if (engine.endsWith("-all")) {
+          long sum = o.getJSONObject("properties").getLongValue("id") + ring.size();
+          for (int i = 0; i < ring.size(); i++) {
+            JSONArray pair = ring.getJSONArray(i);
+            sum += JsonFixture.micros(pair.getDoubleValue(0));
+            sum += JsonFixture.micros(pair.getDoubleValue(1));
+          }
+          return sum;
+        }
         JSONArray first = ring.getJSONArray(0), last = ring.getJSONArray(ring.size() - 1);
         return o.getJSONObject("properties").getLongValue("id")
             + ring.size()

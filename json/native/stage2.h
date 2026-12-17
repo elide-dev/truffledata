@@ -99,6 +99,17 @@ struct scan_hit { uint32_t length; bool quote, ascii; };
 template<class Writer> inline auto literal_span(Writer& writer, tape::ctape::span token, int)
     -> decltype(writer.literal_span(token), void()) { writer.literal_span(token); }
 template<class Writer> inline void literal_span(Writer&, tape::ctape::span, long) {}
+// The tape retains the opening byte offset. Typed arrays instead need the structural
+// cursor just after '[' to reserve contiguous slots before any descendants are written.
+template<class Writer> inline auto begin(Writer& writer, uint32_t kind, uint32_t depth,
+                                         uint32_t, uint32_t next, int)
+    -> decltype(writer.begin_indexed(kind, depth, next)) {
+  return writer.begin_indexed(kind, depth, next);
+}
+template<class Writer> inline size_t begin(Writer& writer, uint32_t kind, uint32_t depth,
+                                          uint32_t start, uint32_t, long) {
+  return writer.begin(kind, depth, start);
+}
 inline int hex(uint8_t c) {
   if (c >= '0' && c <= '9') return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -304,7 +315,8 @@ template<class Writer> class stage2_walk {
         case '{': case '[': {
           if (depth_ == 128) throw std::length_error("JSON depth limit");
           bool object = token == '{';
-          size_t index = writer_.begin(object ? tape::ctape::kind_object : tape::ctape::kind_array, depth_, start);
+          size_t index = stage2_detail::begin(writer_,
+              object ? tape::ctape::kind_object : tape::ctape::kind_array, depth_, start, at_, 0);
           frames_[depth_++] = {index, 0, object};
           if (at_ < count_ && input_[offset(at_)] == (object ? '}' : ']')) {
             root_end_ = offset(at_++) + 1; writer_.end(index, 0); --depth_; goto after;

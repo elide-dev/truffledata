@@ -185,13 +185,23 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
     // The ABI promises contiguous array entries even when elements allocate descendants.
     // Count direct elements from stage1 indexes before reserving exactly the old arena extent.
     // The normal stage2 walk still validates every byte/token before publication.
-    size_t array_count(uint32_t start) const {
-      auto at = std::lower_bound(indexes_, indexes_ + index_count_, start);
-      if (at == indexes_ + index_count_ || *at != start)
-        throw std::logic_error("JSON array structural index");
-      ++at;
+    size_t array_count(uint32_t next, bool records) const {
+      auto at = indexes_ + next;
       if (at == indexes_ + index_count_) stage2_detail::syntax("Unterminated JSON array");
       if (input()[*at] == ']') return 0;
+      if (!records) {
+        // Each scalar consumes one structural index. Check only the intervening
+        // delimiters here. The normal walk still validates every token and type.
+        size_t count = 0;
+        while (indexes_ + index_count_ - at >= 2) {
+          ++count;
+          auto delimiter = input()[at[1]];
+          if (delimiter == ']') return count;
+          if (delimiter != ',') stage2_detail::syntax("Expected JSON scalar array");
+          at += 2;
+        }
+        stage2_detail::syntax("Unterminated JSON array");
+      }
       size_t count = 1, depth = 1;
       for (; at != indexes_ + index_count_; ++at) {
         uint8_t c = input()[*at];
@@ -202,12 +212,12 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
       }
       stage2_detail::syntax("Unterminated JSON array");
     }
-    void text(const uint8_t* bytes, uint32_t length, span raw) {
+    void text(const uint8_t* bytes, uint32_t length, span raw, bool ascii) {
       const auto& f = scalar_field_value();
       if (f.kind != scalar_kind::string) throw std::invalid_argument("JSON string type");
       if (length > f.max_utf8_bytes) throw std::length_error("JSON string byte limit");
       if (f.length_unit) {
-        uint64_t n = f.length_unit == 1
+        uint64_t n = ascii ? length : f.length_unit == 1
             ? simdutf::utf16_length_from_utf8(reinterpret_cast<const char*>(bytes), length)
             : simdutf::count_utf8(reinterpret_cast<const char*>(bytes), length);
         if (n < f.minimum_length || n > f.maximum_length)
@@ -228,7 +238,7 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
     typed_writer(typed_document& document, const typed_plan& plan,
                  const uint32_t* indexes, size_t count)
         : document_(document), plan_(plan), indexes_(indexes), index_count_(count) {}
-    size_t begin(uint32_t kind, uint32_t depth, uint32_t start) {
+    size_t begin_indexed(uint32_t kind, uint32_t depth, uint32_t next) {
       if constexpr (!Nested) {
         if (depth || kind != tape::ctape::kind_object)
           throw std::invalid_argument("Expected JSON scalar record");
@@ -248,7 +258,8 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
           if (fresh.array) {
             if (parent.array || !f.repeated) throw std::invalid_argument("Unexpected JSON array");
             fresh.selected = &f; fresh.parent_slot = slot_index();
-            fresh.count = array_count(start); fresh.first = fresh.used = 0;
+            fresh.count = array_count(next, f.kind == scalar_kind::record);
+            fresh.first = fresh.used = 0;
             if (fresh.count) fresh.first = f.kind == scalar_kind::record
                 ? document_.grow_records(fresh.count) : document_.grow_slots(fresh.count);
             fresh.slot = fresh.first;
@@ -333,11 +344,11 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
       if (bucket < 64 && bucket != next && matches(bucket)) return key_at(bucket).length;
       return UINT32_MAX;
     }
-    void string_ref(span raw, bool, bool key) {
-      if (!key) text(input() + raw.offset, raw.length, {raw.offset - 1, raw.length + 2});
+    void string_ref(span raw, bool ascii, bool key) {
+      if (!key) text(input() + raw.offset, raw.length, {raw.offset - 1, raw.length + 2}, ascii);
     }
-    void string_owned(uint32_t offset, uint32_t length, span raw, bool, bool key) {
-      if (!key) text(pool_data() + offset, length, raw);
+    void string_owned(uint32_t offset, uint32_t length, span raw, bool ascii, bool key) {
+      if (!key) text(pool_data() + offset, length, raw, ascii);
     }
     uint8_t* pool_reserve(size_t length) {
       size_t capacity = document_.input_.size() + simdjson::SIMDJSON_PADDING;

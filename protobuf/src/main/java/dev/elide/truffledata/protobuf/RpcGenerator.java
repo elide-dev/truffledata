@@ -12,10 +12,34 @@ import java.util.*;
 final class RpcGenerator {
   private RpcGenerator() {}
 
+  /** Include message and map-entry types reachable from either side of an RPC, including cycles. */
+  static Set<String> viewTypes(List<ServiceDescriptor> services, List<ProtoPlan.Type> types) {
+    if (services.isEmpty()) return Set.of();
+    var definitions = new HashMap<String, ProtoPlan.Type>();
+    for (var type : types) definitions.put(type.name(), type);
+    var pending = new ArrayDeque<String>();
+    for (var service : services)
+      for (var method : service.getMethods()) {
+        pending.add(method.getInputType().getFullName());
+        pending.add(method.getOutputType().getFullName());
+      }
+    var views = new HashSet<String>();
+    while (!pending.isEmpty()) {
+      String name = pending.removeFirst();
+      if (!views.add(name)) continue;
+      for (var field : Objects.requireNonNull(definitions.get(name), name).fields())
+        if (field.kind().message()) pending.add(field.typeName());
+    }
+    return views;
+  }
+
   static void java(
-      StringBuilder out, List<ServiceDescriptor> services, List<ProtoPlan.Type> types) {
+      StringBuilder out,
+      List<ServiceDescriptor> services,
+      List<ProtoPlan.Type> types,
+      Set<String> views,
+      GraphGenerator graph) {
     if (services.isEmpty()) return;
-    Set<String> endpoints = new HashSet<>();
     for (var service : services) {
       String name = service.getFullName().replace('.', '$');
       out.append(" public static RpcPlan rpc_").append(name).append("(ProtoPlan.Model model) {\n");
@@ -32,8 +56,6 @@ final class RpcGenerator {
         if (method.getIndex() != 0) out.append(",");
         String input = method.getInputType().getFullName();
         String output = method.getOutputType().getFullName();
-        endpoints.add(input);
-        endpoints.add(output);
         out.append("new RpcPlan.Method(")
             .append(quote(method.getName()))
             .append(",model.type(")
@@ -60,8 +82,13 @@ final class RpcGenerator {
           .append(signatures)
           .append(" }\n");
     }
+    out.append(
+        " private static Object rpcElement(Object array, int index) {"
+            + " if(array instanceof OwnedArray a) return a.get(index);"
+            + " if(array instanceof BorrowedArray a) return a.element(index);"
+            + " throw new ContractViolation(\"Expected RPC array\"); }\n");
     for (var type : types) {
-      if (!endpoints.contains(type.name())) continue;
+      if (!views.contains(type.name())) continue;
       String name = type.name().replace('.', '$');
       out.append(" public record View_")
           .append(name)
@@ -71,32 +98,86 @@ final class RpcGenerator {
           .append(" public View_")
           .append(name)
           .append(" { access.check(row); }\n");
-      for (var field : type.fields()) {
-        String result =
-            field.repeated()
-                ? "Object"
-                : switch (field.kind()) {
-                  case BOOL -> "boolean";
-                  case FLOAT, DOUBLE -> "double";
-                  case STRING -> "String";
-                  case MESSAGE, GROUP, BYTES, FIXED64, UINT64 -> "Object";
-                  default -> "long";
-                };
-        out.append(" public ")
-            .append(result)
-            .append(" get_")
-            .append(field.name())
-            .append("() { return access.get_")
-            .append(field.name())
-            .append("(row); }\n")
-            .append(" public boolean has_")
-            .append(field.name())
-            .append("() { return access.has_")
-            .append(field.name())
-            .append("(row); }\n");
+      boolean concrete = OwnedGenerator.supports(type) || graph.supports(type);
+      for (int i = 0; i < type.fields().size(); i++) {
+        var field = type.fields().get(i);
+        String id = field.name();
+        String result = field.repeated() ? "Object" : javaType(field);
+        out.append(" public ").append(result).append(" get_").append(id).append("() {");
+        // The constructor checked plan identity, and a generated record's plan is final.
+        if (concrete)
+          out.append(" if(row instanceof Message_").append(name)
+              .append(" direct) return direct.get_").append(id).append("();");
+        // ProtoPlan can load these primitives from ProtoRow's static storage. Slab and
+        // borrowed receivers supply their own primitive reads, including the lease guard.
+        if (result.equals("double") || result.equals("boolean"))
+          out.append(" if(!(row instanceof dev.elide.truffledata.protobuf.ProtoRow)) {")
+              .append(" access.check(row); return row.")
+              .append(result.equals("double") ? "getDouble" : "getBoolean")
+              .append("(").append(i).append("); }");
+        out.append(" return access.get_").append(id).append("(row); }\n")
+            .append(" public boolean has_").append(id)
+            .append("() { return access.has_").append(id).append("(row); }\n");
+        if (field.repeated() || field.kind() == ProtoPlan.Kind.BYTES)
+          out.append(" public int size_").append(id)
+              .append("() { return access.size_").append(id).append("(row); }\n");
+        if (field.kind().message()) child(out, field, i);
+        else if (field.repeated() || field.kind() == ProtoPlan.Kind.BYTES) element(out, field);
       }
       out.append(" }\n");
     }
+  }
+
+  private static String javaType(ProtoPlan.FieldPlan field) {
+    return switch (field.kind()) {
+      case BOOL -> "boolean";
+      case FLOAT, DOUBLE -> "double";
+      case STRING -> "String";
+      case MESSAGE, GROUP, BYTES, FIXED64, UINT64 -> "Object";
+      default -> "long";
+    };
+  }
+
+  private static void child(StringBuilder out, ProtoPlan.FieldPlan field, int ordinal) {
+    String name = field.typeName().replace('.', '$');
+    String read = "get_" + field.name() + "()";
+    out.append(" public ");
+    if (!field.repeated()) out.append("@org.jspecify.annotations.Nullable ");
+    out.append("View_").append(name).append(" view_").append(field.name())
+        .append(field.repeated() ? "(int index)" : "()")
+        .append(" { Object value=")
+        .append(field.repeated() ? "rpcElement(" + read + ",index)" : read)
+        .append(";");
+    if (!field.repeated()) out.append(" if(value==Missing.INSTANCE) return null;");
+    out.append(" if(!(value instanceof dev.elide.truffledata.protobuf.ProtoAccess child))")
+        .append(" throw new ContractViolation(\"Expected RPC child\");")
+        .append(" return new View_").append(name).append("(new Access_").append(name)
+        .append("(access.plan,").append(ordinal).append("),child); }\n");
+  }
+
+  private static void element(StringBuilder out, ProtoPlan.FieldPlan field) {
+    String id = field.name();
+    boolean nestedBytes = field.repeated() && field.kind() == ProtoPlan.Kind.BYTES;
+    String result = field.kind() == ProtoPlan.Kind.BYTES ? "long" : javaType(field);
+    String cast =
+        switch (result) {
+          case "long" -> "(Long)";
+          case "boolean" -> "(Boolean)";
+          case "double" -> "(Double)";
+          case "String" -> "(String)";
+          default -> "";
+        };
+    String array = "get_" + id + "()";
+    if (nestedBytes) {
+      array = "rpcElement(" + array + ",index)";
+      out.append(" public int size_").append(id).append("(int index) { Object value=")
+          .append(array)
+          .append("; return value instanceof OwnedArray a ? a.size() : ((BorrowedArray)value).size(); }\n");
+    }
+    out.append(" public ").append(result).append(" get_").append(id)
+        .append(nestedBytes ? "(int index,int offset)" : "(int index)")
+        .append(" { return ").append(cast).append("rpcElement(").append(array)
+        .append(nestedBytes ? ",offset" : ",index").append("); }\n");
   }
 
   private static String view(String type, boolean stream) {

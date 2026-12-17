@@ -7,7 +7,11 @@ import com.oracle.truffle.api.interop.UnsupportedMessageException;
 import dev.elide.truffledata.json.JsonDecoder;
 import dev.elide.truffledata.json.JsonJvm;
 import dev.elide.truffledata.json.JsonMessage;
+import dev.elide.truffledata.tape.TapeDecimals;
+import dev.elide.truffledata.tape.TapeKey;
+import dev.elide.truffledata.tape.TapeMember;
 import dev.elide.truffledata.tape.TapeValue;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -233,7 +237,7 @@ final class JsonInteropTest {
     }
   }
 
-  private static InteropLibrary site() {
+  static InteropLibrary site() {
     Site root = new Site();
     root.adoptChildren();
     return root.library;
@@ -241,6 +245,112 @@ final class JsonInteropTest {
 
   private static JsonMessage message(JsonDecoder decoder, String source) {
     return decoder.decode(source.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void exactDecimalReadsPreserveScaleBoundsAndOwnership() {
+    var reader = new TapeDecimals();
+    var tokens = new java.util.ArrayList<>(List.of(
+        "0", "-0", "-0.000e+3", "-0.0000E-2", "0.100000000000000000000000000001",
+        "-9223372036854775808", "9223372036854775807", "9223372036854775808",
+        "18446744073709551615", "18446744073709551616", "18446744073709551617",
+        "1844674407370955161600000.0000010", "-1.2300e+0012", "5e-324", "1E400",
+        "1e2147483647", "1e2147483648", "1e-2147483647", "1.00e-2147483645", "1e+00000000001",
+        "9".repeat(38), "8".repeat(39), "7".repeat(8192)));
+    // Exercise carries across both words, signs and every decimal point position.
+    var random = new java.util.Random(38);
+    for (int length = 2; length <= 40; length++) {
+      var digits = new StringBuilder("1");
+      while (digits.length() < length) digits.append(random.nextInt(10));
+      for (int point = 1; point < length; point++) {
+        tokens.add(((point & 1) == 0 ? "-" : "") + digits.substring(0, point) + "."
+            + digits.substring(point) + (point % 3 == 0 ? "e-23" : ""));
+      }
+    }
+    var expected = tokens.stream().map(BigDecimal::new).toArray(BigDecimal[]::new);
+    var output = new BigDecimal[expected.length];
+    byte[] input = JvmScopedTest.utf8("[" + String.join(", ", tokens) + "]");
+    try (var session = JsonJvm.openSession(JvmScopedTest.library(),
+        dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
+      TapeValue escaped = session.with(input, root -> {
+        reader.readArray(root, output);
+        return root;
+      });
+      assertArrayEquals(expected, output);
+      assertThrows(IllegalStateException.class, () -> reader.readArray(escaped, output));
+      try (var message = session.decode(input)) {
+        var root = message.root();
+        reader.readArray(root, output);
+        assertArrayEquals(expected, output);
+        assertEquals(0, message.indexedArrays());
+        assertEquals(expected[9], reader.read(root.element(9)));
+        assertThrows(IllegalArgumentException.class, () -> reader.readArray(root, new BigDecimal[1]));
+        assertThrows(IllegalStateException.class, () -> reader.read(root));
+        assertThrows(IllegalStateException.class, () -> reader.readArray(root.element(0), output));
+        reader.readArray(message.snapshot().root(), output);
+      }
+      assertArrayEquals(expected, output);
+      for (String bad : List.of("1e2147483649", "1.00e-2147483646", "9".repeat(8193))) {
+        try (var message = session.decode(JvmScopedTest.utf8(bad))) {
+          assertThrows(NumberFormatException.class, () -> reader.read(message.root()));
+          assertEquals(bad, message.root().numberText());
+        }
+      }
+      try (var message = session.decode(JvmScopedTest.utf8("[0.10,null]"))) {
+        var pair = new BigDecimal[2];
+        assertThrows(IllegalStateException.class, () -> reader.readArray(message.root(), pair));
+        assertEquals(new BigDecimal("0.10"), pair[0]);
+      }
+    }
+  }
+
+  @Test
+  void preparedMembersValidateHintsAndLifetimes() {
+    var id = new TapeMember(TapeKey.of("id"));
+    var width = new TapeMember("box", "width");
+    var enabled = new TapeMember("enabled");
+    var tags = new TapeMember("tags");
+    var optional = new TapeMember("parent");
+    var longName = new TapeMember("member_longer_than_sixteen");
+    try (var session = JsonJvm.openSession(JvmScopedTest.library(), dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
+      byte[] input = JvmScopedTest.utf8("{\"id\":7,\"enabled\":true,\"box\":{\"width\":1.5,\"other\":3},"
+          + "\"tags\":[1,2,3],\"parent\":null,\"member_longer_than_sixteen\":4}");
+      TapeValue escaped = session.with(input, root -> {
+        assertEquals(7, id.longValue(root));
+        assertEquals(1.5, width.doubleValue(root));
+        assertTrue(enabled.booleanValue(root));
+        assertEquals(3, tags.size(root));
+        assertEquals(2, new TapeMember("box").size(root));
+        assertEquals(TapeValue.Kind.NULL, optional.kind(root));
+        assertEquals(4, longName.longValue(root));
+        return root;
+      });
+      assertThrows(IllegalStateException.class, () -> id.longValue(escaped));
+      try (var message = session.decode(input)) {
+        var root = message.root();
+        assertEquals(7, id.longValue(root));
+        assertEquals(1.5, width.doubleValue(root));
+        assertEquals(4, longName.longValue(root));
+        assertThrows(IllegalStateException.class, () -> id.doubleValue(root));
+        assertThrows(IllegalStateException.class, () -> width.longValue(root));
+        assertThrows(IllegalStateException.class, () -> optional.size(root));
+        assertThrows(IllegalStateException.class, () -> id.longValue(root.member("parent")));
+        assertThrows(IllegalStateException.class, () -> id.longValue(escaped));
+        assertEquals(7, id.longValue(message.snapshot().root()));
+      }
+      for (String source : List.of("{\"id\":8}", "{\"k\":9,\"\\u0069d\":8}", "{\"k\":9,\"id\":8}")) {
+        try (var next = session.decode(JvmScopedTest.utf8(source))) {
+          assertEquals(8, id.longValue(next.root()));
+        }
+      }
+      try (var changed = session.decode(JvmScopedTest.utf8("{\"ix\":12,\"box\":null,\"x\":99}"))) {
+        var root = changed.root();
+        assertThrows(java.util.NoSuchElementException.class, () -> id.longValue(root));
+        assertThrows(IllegalStateException.class, () -> width.doubleValue(root));
+        changed.close();
+        assertThrows(IllegalStateException.class, () -> id.longValue(root));
+      }
+    }
   }
 
   // Plan Task C1: position hints are validated by hash, tag, length and bytes, never trusted.

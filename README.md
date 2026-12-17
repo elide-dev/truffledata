@@ -128,7 +128,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-rkyv-bindings` | Generated native bindings, pulled in by the rkyv reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.7`**. The example below uses the 0.26.0 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.7`**. The example below uses the 0.27.0 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -139,17 +139,22 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.7")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.26.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.27.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.21.0](https://github.com/elide-dev/truffledata/releases/tag/v0.21.0) includes
+[Release 0.27.0](https://github.com/elide-dev/truffledata/releases/tag/v0.27.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
 Buffa, JSON, YAML, CSV and rkyv native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+
+Release **0.27.0** adds [typed nested RPC views](docs/RPC.md), prepared JSON member
+paths, lazy typed guest access, [exact decimal reads](docs/JSON.md#read-exact-decimals)
+and compact UTF-8 output. The [Native Image report](benchmarks/results/perf-0.27.0/README.md)
+separates payload handling, guest reads, validation and serialization.
 
 Release **0.23.0** uses GraalVM 25.6.0-elide.10, Myna 0.25.0 and Elide toolchain 2026.12.2. [Dependency changes](docs/RELEASE_0_23_0.md).
 
@@ -233,6 +238,11 @@ show lower Java allocation for native views, but full native ingestion remains
 these results do not establish an overall performance win.
 
 ## Performance
+
+The [0.27.0 protobuf and JSON comparisons](benchmarks/results/perf-0.27.0/README.md)
+cover borrowed and owned messages, direct RPC buffers, multilingual text, exact
+numbers, fragmented streams and compact output. The cards below show the earlier
+November 30 build-time plan comparison.
 
 The four cards compare engines on the same original fixtures. **Build-time plan** marks a plan prepared in the Native Image and reused during measurement. All suites ran in sequence on one pinned Linux amd64 CPU. Each bar is the median of fresh process medians. Whiskers show the range across those processes.
 
@@ -489,7 +499,7 @@ Reusable CI workflows use pinned actions and runner hardening. They check:
 - GraalJS/GraalPy interop, real MySQL/PostgreSQL servers, and native SQLite.
 - JVM and SVM guest compilation, blocklist rejection controls, graph/AST budgets and allocation ceilings.
 - Static native linking, Java fallback, publication consumers, Codecov coverage and JUnit reports.
-- [Twenty-eight CodSpeed simulation workloads](docs/BENCHMARKS.md), separate from the guest-JIT timing suite.
+- [54 CodSpeed simulation workloads](docs/BENCHMARKS.md), separate from the guest-JIT timing suite.
 
 These gates exercise supported paths and enforce regression budgets. They do not certify
 arbitrary downstream guest code or every deployment configuration. See [Truffle checks and scope](docs/TRUFFLE.md).

@@ -16,6 +16,15 @@ class ConsumerValidationTest(unittest.TestCase):
                  decoded_native_index_capacity_bytes_per_row=128,
                  decoded_native_result_header_bytes_per_row=24)
 
+    def test_text_is_explicit_and_includes_both_read_and_decode(self):
+        for stage in ("resident", "decode"):
+            pair = ("text-utf8-4096", stage)
+            self.assertNotIn(pair, select_groups(None))
+            self.assertEqual(select_groups(":".join(pair)), [pair])
+            self.assertTrue(supported("slab-session", stage, pair[0]))
+        with self.assertRaises(ValueError):
+            select_groups("text-ascii-16:peak")
+
     def test_rejects_misleading_measurements(self):
         cell = ('native-view', 'full', 'peak')
         checksums = {}

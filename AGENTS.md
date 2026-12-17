@@ -291,3 +291,11 @@ conversion, JVM, TypeScript and Python generation, Buffa integration and continu
 measurements. This authorizes the PR, green CI, merge, shared signed tag, Elide
 Maven and GitHub publication and public verification. Central stays deferred
 under #28. Elide transport work is tracked in elide-dev/runtime#3958.
+
+# 0.27.0 release authorization
+
+Sam requested the protobuf and JSON performance work “in the next release”.
+Use paired Native Image evidence for performance decisions. Land after green
+CI, use the shared release signer for the tag and both distributions, publish
+to Elide Maven and GitHub and verify the public artifacts. Central remains
+deferred under #28. Keep transport implementation outside TruffleData.

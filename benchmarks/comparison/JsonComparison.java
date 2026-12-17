@@ -18,6 +18,7 @@ import dev.elide.truffledata.json.JsonStreamOptions;
 import dev.elide.truffledata.json.JsonSvm;
 import dev.elide.truffledata.tape.JavaSink;
 import dev.elide.truffledata.tape.TapeExportNode;
+import dev.elide.truffledata.tape.TapeMember;
 import dev.elide.truffledata.tape.TapeSnapshot;
 import dev.elide.truffledata.tape.TapeValue;
 import dev.elide.truffledata.tape.TruffleSink;
@@ -100,9 +101,15 @@ public final class JsonComparison {
   static final List<String> STRUCTURAL =
       List.of("simdjson-typed-nested", "simdjson-typed-repeated", "simdjson-typed-mixed",
           "simdjson-typed-churn");
+  static final String GUEST = "simdjson-generic-guest";
+  static final String PROJECTED = "simdjson-generic-projected";
+  static final String BORROWED = "simdjson-generic-borrowed";
+  static final String PREPARED = "simdjson-generic-prepared";
+  static final String LENT = "simdjson-generic-prepared-borrowed";
+  static final String VALIDATE = "simdjson-generic-validate";
   static final List<String> GENERIC =
       List.of("gson-tree", "simdjson-generic-java", "simdjson-generic-interop", "simdjson-snapshot",
-          "simdjson-generic-runtime-plan", "simdjson-generic-static");
+          "simdjson-generic-runtime-plan", "simdjson-generic-static", GUEST, PROJECTED);
   // Smoke-only: export into a constant non-materializing sink, so the graph holds only the walk.
   static final String WALK = "simdjson-export-walk";
   // Ingest-only: borrowed JsonSession.parse straight into a JavaSink (nothing retained natively).
@@ -139,7 +146,11 @@ public final class JsonComparison {
           "simdjson-numeric-interop",
           "simdjson-numeric-decode",
           "jackson-numeric",
-          "fastjson2-numeric");
+          "fastjson2-numeric",
+          "fastjson2-numeric-double",
+          "simdjson-numeric-all",
+          "fastjson2-numeric-double-all",
+          "jackson-numeric-all");
 
   /**
    * One competitor engine, created at run time by {@link JsonCompetitors#engine}. Compiled reads
@@ -166,6 +177,10 @@ public final class JsonComparison {
       run(SESSION_JAVA, "ingest", true, true);
       run(SESSION_TRUFFLE, "ingest", true, true);
       run(DECODE, "ingest", true, true);
+      run(BORROWED, "ingest", true, true);
+      run(VALIDATE, "ingest", true, true);
+      run(PREPARED, "ingest", true, true);
+      run(LENT, "ingest", true, true);
       for (String engine : STREAMS) run(engine, "ingest", true, true);
       for (String engine : NUMERIC) run(engine, "ingest", true, true);
       for (String engine : COMPETITORS) {
@@ -179,6 +194,10 @@ public final class JsonComparison {
       }
       run("simdjson-typed-open", "ingest", true, true);
       run("simdjson-static-open", "ingest", true, true);
+    } else if (args.length == 1 && args[0].equals("--member-controls-version")) {
+      System.out.println("member-controls-v1");
+    } else if (args.length == 1 && args[0].equals("--json-controls-version")) {
+      System.out.println("json-controls-v1");
     } else if (args.length == 1 && args[0].equals("--mixed-plan-version")) {
       System.out.println("mixed-plan-v1");
     } else if (args.length == 1 && args[0].equals("--static-plan-version")) {
@@ -209,6 +228,10 @@ public final class JsonComparison {
         || engine.equals(SESSION_JAVA)
         || engine.equals(SESSION_TRUFFLE)
         || engine.equals(DECODE)
+        || engine.equals(PREPARED)
+        || engine.equals(LENT)
+        || engine.equals(VALIDATE)
+        || engine.equals(BORROWED)
         || STREAMS.contains(engine)
         || COMPETITORS.contains(engine)) {
       generic(engine, stage, memory, smoke);
@@ -409,25 +432,29 @@ public final class JsonComparison {
     if (!STAGES.contains(stage)) throw new IllegalArgumentException("stage");
     boolean peak = stage.equals("peak"), ingest = stage.equals("ingest");
     boolean guest = peak || stage.equals("interpret");
-    int mode =
-        engine.equals(WALK)
-            ? GenericReads.WALK
-            : engine.equals(SESSION_JAVA)
-                ? GenericReads.SESSION_JAVA
-                : engine.equals(SESSION_TRUFFLE)
-                    ? GenericReads.SESSION_TRUFFLE
-                    : engine.equals(DECODE)
-                    ? GenericReads.DECODE
-                    : STREAMS.contains(engine)
-                        ? GenericReads.STREAM_GSON + STREAMS.indexOf(engine)
-                        : COMPETITORS.contains(engine) ? GenericReads.COMPETITOR
-                        : (engine.equals("simdjson-generic-static") || engine.equals("simdjson-generic-runtime-plan")) ? GenericReads.PLANNED : GENERIC.indexOf(engine);
+    int mode = switch (engine) {
+      case WALK -> GenericReads.WALK;
+      case SESSION_JAVA -> GenericReads.SESSION_JAVA;
+      case SESSION_TRUFFLE -> GenericReads.SESSION_TRUFFLE;
+      case DECODE -> GenericReads.DECODE;
+      case BORROWED, LENT -> GenericReads.BORROWED;
+      case PREPARED -> GenericReads.PREPARED;
+      case VALIDATE -> GenericReads.VALIDATE;
+      case "simdjson-generic-static", "simdjson-generic-runtime-plan", GUEST, PROJECTED ->
+          GenericReads.PLANNED;
+      default -> STREAMS.contains(engine)
+          ? GenericReads.STREAM_GSON + STREAMS.indexOf(engine)
+          : COMPETITORS.contains(engine) ? GenericReads.COMPETITOR : GENERIC.indexOf(engine);
+    };
     if (mode < 0) throw new IllegalArgumentException("engine");
     boolean streaming = mode >= GenericReads.STREAM_GSON && mode <= GenericReads.STREAM_INTEROP;
     boolean ingestOnly =
         mode == GenericReads.SESSION_JAVA
             || mode == GenericReads.SESSION_TRUFFLE
             || mode == GenericReads.DECODE
+            || mode == GenericReads.BORROWED
+            || mode == GenericReads.PREPARED
+            || mode == GenericReads.VALIDATE
             || streaming
             || COMPETITORS_INGEST_ONLY.contains(engine);
     if (ingestOnly && !ingest) throw new IllegalArgumentException(engine + " measures ingest only");
@@ -450,21 +477,17 @@ public final class JsonComparison {
           inputs[i] = JsonFixture.document(i);
           // Decode-only reads nothing: its checksum is one per successfully decoded document.
           expected += mode == GenericReads.WALK ? JsonFixture.walkChecksum(i)
-              : mode == GenericReads.DECODE ? 1 : JsonFixture.checksum(i);
+              : mode == GenericReads.DECODE || mode == GenericReads.VALIDATE
+                  ? 1 : JsonFixture.checksum(i);
           if (mode == GenericReads.COMPETITOR && !ingestOnly) {
             rows[i] = JsonCompetitors.parse(engine, inputs[i]);
-          } else if (mode == GenericReads.GSON
-              || mode == GenericReads.SESSION_JAVA
-              || mode == GenericReads.SESSION_TRUFFLE
-              || mode == GenericReads.DECODE
-              || mode == GenericReads.COMPETITOR
-              || streaming) {
-            // The session cell measures ingest only; rows exist for the shared sampler.
+          } else if (ingestOnly || mode == GenericReads.GSON || mode == GenericReads.COMPETITOR) {
+            // Ingest-only rows exist for the shared sampler and are never consumed.
             rows[i] = JsonFixture.gsonParse(inputs[i]);
           } else if (mode == GenericReads.PLANNED) {
             var record = Objects.requireNonNull(root.typedPlan).decode(inputs[i]);
             messages.add(record);
-            rows[i] = record;
+            rows[i] = root.guestView ? record.guestView() : record;
           } else if (mode == GenericReads.SNAPSHOT) {
             try (JsonMessage message = JsonSvm.decode(inputs[i])) {
               rows[i] = message.snapshot().root();
@@ -497,13 +520,14 @@ public final class JsonComparison {
   }
 
   /**
-   * Numeric-heavy documents (WS8): ingest only, every engine parsing all coordinates of each
-   * document and reading the same six members, so number parsing dominates the native cells.
+   * Numeric-heavy documents (WS8). Separate the historical endpoint reads, a full binary64
+   * coordinate scan and the decode-only control. Each workload checks its own expected sum.
    */
   private static void numeric(String engine, String stage, boolean memory, boolean smoke)
       throws Exception {
     if (!stage.equals("ingest")) throw new IllegalArgumentException(engine + " measures ingest only");
-    int mode = NUMERIC.indexOf(engine);
+    boolean all = engine.endsWith("-all");
+    int mode = engine.equals("simdjson-numeric-all") ? NumericReads.INTEROP : NUMERIC.indexOf(engine);
     boolean nativeEngine = mode == NumericReads.INTEROP || mode == NumericReads.DECODE;
     try (var context = context(false)) {
       context.initialize("td-compare");
@@ -516,7 +540,8 @@ public final class JsonComparison {
         for (int i = 0; i < ROWS; i++) {
           inputs[i] = JsonFixture.numericDocument(i);
           // Decode-only reads nothing: its checksum is one per successfully decoded document.
-          expected += mode == NumericReads.DECODE ? 1 : JsonFixture.numericChecksum(i);
+          expected += mode == NumericReads.DECODE ? 1
+              : all ? JsonFixture.numericAllChecksum(i) : JsonFixture.numericChecksum(i);
           // Rows exist for the shared sampler only; nothing is read after ingest.
           rows[i] = inputs[i];
         }
@@ -527,7 +552,8 @@ public final class JsonComparison {
               for (int i = 0; i < ROWS; i++) sum += root.ingest(inputs[(i + rotation) & (ROWS - 1)]);
               return sum;
             };
-        sample("json-numeric", engine, stage, memory, smoke, target, rows, operation, expected);
+        sample(all ? "json-numeric-all" : "json-numeric", engine, stage, memory, smoke, target,
+            rows, operation, expected);
       } finally {
         root.close();
         context.leave();
@@ -537,7 +563,8 @@ public final class JsonComparison {
 
   /** The numeric fixture's per-document ingest; a root node only for the shared tier checks. */
   private static final class NumericReads extends RootNode {
-    // NUMERIC order.
+    // First three entries in NUMERIC. The full scan also uses INTEROP.
+    private final boolean all;
     static final int GSON = 0, INTEROP = 1, DECODE = 2;
     private final String name;
     private final int mode;
@@ -550,6 +577,7 @@ public final class JsonComparison {
     NumericReads(String engine, int mode, @Nullable JsonSession session) {
       super(ComparisonLanguage.current());
       this.name = "NumericReads[" + engine + "]";
+      this.all = engine.endsWith("-all");
       this.mode = mode;
       this.session = session;
       this.competitor = mode > DECODE ? JsonCompetitors.numeric(engine) : null;
@@ -582,7 +610,7 @@ public final class JsonComparison {
       try {
         if (mode == DECODE) return 1;
         retained = message;
-        return reader.read(message.root());
+        return all ? reader.readAll(message.root()) : reader.read(message.root());
       } finally {
         message.close();
       }
@@ -734,6 +762,54 @@ public final class JsonComparison {
     }
   }
 
+  /** Same selected fields as the interop checksum. Both nested paths use the validated rank API. */
+  private static final class MemberReads {
+    private final TapeMember id = new TapeMember("id"), price = new TapeMember("price"),
+        active = new TapeMember("active"), w = new TapeMember("dims", "w"),
+        h = new TapeMember("dims", "h"), tags = new TapeMember("tags"),
+        scores = new TapeMember("scores"), note = new TapeMember("note"),
+        parent = new TapeMember("parent");
+
+    long read(TapeValue root) {
+      return id.longValue(root) + (long) price.doubleValue(root) + (active.booleanValue(root) ? 1 : 0)
+          + w.longValue(root) + (long) h.doubleValue(root) + tags.size(root) + scores.size(root)
+          + (note.kind(root) == TapeValue.Kind.STRING ? 1 : 0)
+          + (parent.kind(root) == TapeValue.Kind.NULL ? 1 : 0);
+    }
+  }
+
+  /** Resolve the projection once from the same plan as the measured records. */
+  private static final class MixedProjection {
+    private final TypedAccess id, price, active, w, h;
+    private final int tags, scores, note, parent;
+
+    MixedProjection(JsonPlan plan) {
+      try (var sample = plan.decode(JsonFixture.document(0))) {
+        Schema schema = sample.schema();
+        int dims = schema.indexOf("dims");
+        Schema child = sample.record(dims).schema();
+        String childName = Objects.requireNonNull(child.typeName());
+        Map<String, Schema> types = Map.of(childName, child);
+        id = new TypedAccess(schema, schema.indexOf("id"));
+        price = new TypedAccess(schema, schema.indexOf("price"));
+        active = new TypedAccess(schema, schema.indexOf("active"));
+        w = new TypedAccess(schema, types, dims, child.indexOf("w"));
+        h = new TypedAccess(schema, types, dims, child.indexOf("h"));
+        tags = schema.indexOf("tags");
+        scores = schema.indexOf("scores");
+        note = schema.indexOf("note");
+        parent = schema.indexOf("parent");
+      }
+    }
+
+    long read(TypedRecord row) {
+      return id.longValue(row) + (long) price.doubleValue(row) + (active.booleanValue(row) ? 1 : 0)
+          + w.longValue(row) + (long) h.doubleValue(row)
+          + row.arraySize(tags) + row.arraySize(scores)
+          + (row.isString(note) ? 1 : 0) + (row.isNull(parent) ? 1 : 0);
+    }
+  }
+
   /**
    * Generic retained reads. Every engine consumes the same members per document; the guest loop is
    * the measured read for interpret and peak, and the same method runs directly for read-aot.
@@ -746,7 +822,11 @@ public final class JsonComparison {
     // A JsonCompetitors engine, named by `engine`.
     static final int COMPETITOR = 10;
     // Session decode and close, no read (P0.3 timing split).
-    static final int DECODE = 11, PLANNED = 12;
+    static final int DECODE = 11, PLANNED = 12, BORROWED = 13, VALIDATE = 14;
+    static final int PREPARED = 15;
+    private final @Nullable MemberReads prepared;
+    private final boolean guestView;
+    private final @Nullable MixedProjection projection;
     private static final byte[] NDJSON = JsonFixture.ndjson(ROWS);
     private final @Nullable JsonStream stream;
     private final String name;
@@ -767,10 +847,13 @@ public final class JsonComparison {
       super(ComparisonLanguage.current());
       this.name = "GenericReads[" + engine + "]";
       typedPlan = switch (engine) {
-        case "simdjson-generic-static" -> MixedJsonPlan.PLAN.bind();
+        case "simdjson-generic-static", GUEST, PROJECTED -> MixedJsonPlan.PLAN.bind();
         case "simdjson-generic-runtime-plan" -> MixedJsonPlanLayout.create().bind();
         default -> null;
       };
+      prepared = mode == PREPARED || engine.equals(LENT) ? new MemberReads() : null;
+      guestView = engine.equals(GUEST);
+      projection = engine.equals(PROJECTED) ? new MixedProjection(Objects.requireNonNull(typedPlan)) : null;
       this.competitor = mode == COMPETITOR ? JsonCompetitors.engine(engine) : null;
       this.mode = mode;
       this.session = session;
@@ -863,6 +946,9 @@ public final class JsonComparison {
           counting.sum = 0;
           export.execute((TapeValue) doc, counting);
           return counting.sum;
+        case PLANNED:
+          if (projection != null) return projection.read((TypedRecord) doc);
+          return reader.read(doc);
         default:
           return reader.read(doc);
       }
@@ -879,10 +965,18 @@ public final class JsonComparison {
       if (mode == PLANNED) {
         try (var record = Objects.requireNonNull(typedPlan).decode(input)) {
           retained = record;
-          return reader.read(record);
+          return value(guestView ? record.guestView() : record);
         }
       }
       JsonSession session = Objects.requireNonNull(this.session);
+      if (mode == VALIDATE) {
+        session.validate(input);
+        return 1;
+      }
+      if (mode == BORROWED) {
+        if (prepared != null) return session.with(input, prepared::read);
+        return session.with(input, reader::read);
+      }
       if (mode == SESSION_TRUFFLE) {
         TruffleSink sink = new TruffleSink(truffleKeys);
         session.parse(input, sink);
@@ -922,6 +1016,9 @@ public final class JsonComparison {
               retained = tree;
               return JsonFixture.javaRead(tree);
             }
+          case PREPARED:
+            retained = message;
+            return Objects.requireNonNull(prepared).read(message.root());
           case WALK:
             counting.sum = 0;
             message.export(counting);

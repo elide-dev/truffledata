@@ -96,6 +96,11 @@ final class JvmSessionBackend extends JsonSession.Backend {
   }
 
   @Override
+  protected void validate(byte[] utf8) {
+    call(stage(utf8, 0, utf8.length), utf8.length, JsonConstants.DecodeFlags.VALIDATE_ONLY);
+  }
+
+  @Override
   protected void decode(MemorySegment data, long length) {
     if (!data.isNative() || data.address() == 0)
       throw new IllegalArgumentException("Expected a native segment");

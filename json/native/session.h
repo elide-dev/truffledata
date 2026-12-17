@@ -65,7 +65,6 @@ private:
   tape::index_memory memory_;
   tape::block_arena arena_;
   stage1_index parser_;
-  tape::block_arena scratch_;
   std::optional<tape::structural_writer> writer_;
   std::optional<structural_null_writer> validator_;
   tape::arena_vec<uint64_t> text_table_;
@@ -82,7 +81,8 @@ private:
     input_capacity_ = 0;
   }
   // Ensures the input buffer holds `length` bytes plus simdjson's padding.
-  void reserve_input(size_t length) {
+  void reserve_checked(size_t length) {
+    if (length > UINT32_MAX || length > storage_.input_bytes) throw std::length_error("JSON input limit");
     size_t need = length + simdjson::SIMDJSON_PADDING;
     if (need > input_capacity_) {
       free_input();
@@ -92,7 +92,7 @@ private:
   }
   void drop_arrays() noexcept {
     writer_.reset(); validator_.reset(); text_table_.forget();
-    arena_.reset(); scratch_.reset();
+    arena_.reset();
   }
   // Borrowed arrays survive ordinary reuse. A retained/oversized document gives up its storage.
   void recycle() noexcept {
@@ -120,11 +120,19 @@ private:
                                                          indexes, count, writer, origin);
         walk.run();
       };
+      // The previous borrow has ended. Rewind the same blocks on a mode change
+      // so validation scratch never competes with a dormant tape for the index budget.
       if (validate_only) {
-        if (!validator_) validator_.emplace(&scratch_, values_);
+        if (!validator_) {
+          if (writer_) drop_arrays();
+          validator_.emplace(&arena_, values_);
+        }
         decode(*validator_);
       } else {
-        if (!writer_) writer_.emplace(&arena_, values_);
+        if (!writer_) {
+          if (validator_) drop_arrays();
+          writer_.emplace(&arena_, values_);
+        }
         decode(*writer_);
         view_ = writer_->view();
       }
@@ -144,7 +152,7 @@ public:
   session(myna::value_limits values, tape::storage_limits storage,
           memory::resource_ref upstream = memory::get_default_resource())
       : upstream_(upstream), values_(values), storage_(storage),
-        memory_(storage.index_bytes, upstream), arena_(&memory_), scratch_(&memory_) {
+        memory_(storage.index_bytes, upstream), arena_(&memory_) {
     if (values.depth > 128) throw std::invalid_argument("JSON depth limit above 128");
   }
   session(const session&) = delete;
@@ -165,22 +173,38 @@ public:
   enum class encoding { utf8, utf16le, latin1 };
   document_view decode(const char* data, size_t bytes, encoding input = encoding::utf8, bool validate_only = false, bool directories = true) {
     recycle();
-    size_t length = bytes;
-    const char16_t* units = reinterpret_cast<const char16_t*>(data);
+    size_t length;
+    // A previous decode can leave enough space even for the maximum expansion.
+    // Only use single-pass conversions when that bound fits before the padding.
+    size_t capacity = input_ ? input_capacity_ - simdjson::SIMDJSON_PADDING : 0;
     if (input == encoding::utf16le) {
       if (bytes % 2) throw std::invalid_argument("odd UTF-16 input length");
-      if (!simdutf::validate_utf16le(units, bytes / 2)) throw std::invalid_argument("unpaired UTF-16 surrogate");
-      length = simdutf::utf8_length_from_utf16le(units, bytes / 2);
+      const auto* units = reinterpret_cast<const char16_t*>(data);
+      if (bytes && bytes / 2 <= capacity / 3) {
+        auto result = simdutf::convert_utf16le_to_utf8_with_errors(units, bytes / 2, input_);
+        if (result.error != simdutf::error_code::SUCCESS) throw std::invalid_argument("unpaired UTF-16 surrogate");
+        length = result.count;
+      } else {
+        if (!simdutf::validate_utf16le(units, bytes / 2)) throw std::invalid_argument("unpaired UTF-16 surrogate");
+        length = simdutf::utf8_length_from_utf16le(units, bytes / 2);
+        reserve_checked(length);
+        if (simdutf::convert_valid_utf16le_to_utf8(units, bytes / 2, input_) != length)
+          throw std::logic_error("JSON input transcoding");
+      }
     } else if (input == encoding::latin1) {
-      length = simdutf::utf8_length_from_latin1(data, bytes);
+      if (bytes && bytes <= capacity / 2) {
+        length = simdutf::convert_latin1_to_utf8(data, bytes, input_);
+      } else {
+        length = simdutf::utf8_length_from_latin1(data, bytes);
+        reserve_checked(length);
+        if (simdutf::convert_latin1_to_utf8(data, bytes, input_) != length)
+          throw std::logic_error("JSON input transcoding");
+      }
+    } else {
+      length = bytes;
+      reserve_checked(length);
+      std::memcpy(input_, data, length);
     }
-    if (length > UINT32_MAX || length > storage_.input_bytes) throw std::length_error("JSON input limit");
-    reserve_input(length);
-    size_t written = length;
-    if (input == encoding::utf16le) written = simdutf::convert_valid_utf16le_to_utf8(units, bytes / 2, input_);
-    else if (input == encoding::latin1) written = simdutf::convert_latin1_to_utf8(data, bytes, input_);
-    else std::memcpy(input_, data, length);
-    if (written != length) throw std::logic_error("JSON input transcoding");
     std::memset(input_ + length, 0, simdjson::SIMDJSON_PADDING);
     input_length_ = length;
     return walk_structural(length, validate_only, directories);
@@ -201,8 +225,7 @@ public:
   document_view decode_streamed(const char* data, size_t length, const uint32_t* indexes,
                                  uint32_t count, uint32_t origin, bool directories = false) {
     recycle();
-    if (length > UINT32_MAX || length > storage_.input_bytes) throw std::length_error("JSON input limit");
-    reserve_input(length);
+    reserve_checked(length);
     std::memcpy(input_, data, length);
     std::memset(input_ + length, 0, simdjson::SIMDJSON_PADDING);
     input_length_ = length;
@@ -244,6 +267,9 @@ public:
     tape::block_arena::storage storage;
     size_t bytes = arena_.detach(storage, upstream_);
     memory_.forget(bytes);
+    // A fresh allocation after detach must still fit a single-block budget.
+    // Geometric growth would otherwise double the next request on every retain.
+    if (storage_.index_bytes < tape::block_arena::max_block) arena_.hint(tape::block_arena::min_block);
     auto* owner = new (raw) retained(upstream_, std::move(storage), bytes, input_, input_capacity_, view_);
     input_ = nullptr;
     input_capacity_ = 0;

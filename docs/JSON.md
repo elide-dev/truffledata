@@ -257,6 +257,34 @@ that check is inlined into compiled code. `TapeOwner.CheckOpenNode` caches up to
 three owners behind their assumptions for nodes that hoist the liveness check.
 Retain a value beyond its message only through a snapshot.
 
+## Write compact UTF-8 into a caller buffer
+
+`JsonMessage.writeCompact(output, offset)` removes insignificant whitespace
+from an already validated document. It preserves member order, string escapes,
+whitespace inside strings and numeric spellings such as `1.20e-3` and `-0`.
+Use this for forwarding a document when lexical fidelity matters. Canonical
+signatures and encoding a modified object require a separate serializer.
+
+With an open session and `utf8` holding the input, reserve five bytes for an
+embedder header and use the returned count for the payload.
+
+```java
+int offset = 5;
+byte[] output = new byte[Math.addExact(offset, utf8.length)];
+int written;
+try (JsonMessage message = session.decode(utf8)) {
+  written = message.writeCompact(output, offset);
+}
+// The payload is output[offset .. offset + written) and survives message.close().
+```
+
+Providing the original input length after the offset allows one pass.
+For a smaller remaining window the writer checks the exact size first.
+`BufferOverflowException` leaves the buffer untouched. An invalid offset
+throws `IndexOutOfBoundsException`. Write on the message's owning thread
+before closing it. Keep the output reserved until any asynchronous send
+completes.
+
 ## Snapshots
 
 `message.snapshot()` and `value.snapshot()` return a `TapeSnapshot`: immutable,
@@ -290,6 +318,34 @@ access and keep it while the owner lives; smaller arrays are walked.
 `member(String)` throws `IllegalArgumentException` for a name with an unpaired
 surrogate.
 
+### Prepare paths for repeated host reads
+
+Prepare one `dev.elide.truffledata.tape.TapeMember` per path and reader thread.
+Each argument names a single key, so a literal dot in a name needs no escaping.
+The accessor stores encoded keys and directory ranks. It verifies the key at each
+rank on every read and keeps no reference to the input. Reuse it across messages
+with different field orders, owners and lifetimes.
+
+Given an open `JsonSession` and a batch of UTF-8 documents such as
+`{"dims":{"w":12},"tags":["blue","green"]}`, read directly without allocating
+child views.
+
+```java
+var width = new TapeMember("dims", "w");
+var tags = new TapeMember("tags");
+long total = 0;
+for (byte[] bytes : documents) {
+  total += session.with(bytes, root -> width.longValue(root) + tags.size(root));
+}
+```
+
+Only the result leaves the callback. The same accessors work on a retained
+`message.root()` while open or a detached `snapshot.root()`. `longValue`,
+`doubleValue` and `booleanValue` require the exact node kind. `size` counts
+children of arrays or objects. `kind` returns `TapeValue.Kind.NULL` for an
+explicit null. Missing keys throw `NoSuchElementException`. A wrong kind,
+closed view or cross-thread read of a confined view throws `IllegalStateException`.
+
 ## Number policy
 
 The decoder classifies each token once. `numberText()` always returns the exact
@@ -308,6 +364,29 @@ F64 holds simdjson's nearest binary64, so a token such as
 node value, not the token; use `numberText()` when the spelling matters.
 `JavaSink` throws `NumberFormatException` for DECIMAL exponents outside
 `BigDecimal`'s scale range.
+
+### Read exact decimals
+
+Reuse one `dev.elide.truffledata.tape.TapeDecimals` per reader thread.
+`read(value)` returns the same value and scale as
+`new BigDecimal(value.numberText())`, even for F64 nodes. For a numeric array,
+`readArray` walks the tape once and fills an equally sized caller array.
+
+```java
+var decimals = new TapeDecimals();
+var amounts = new BigDecimal[2];
+byte[] input = "[1.2300,4.50e-3]".getBytes(StandardCharsets.UTF_8);
+session.with(input, root -> {
+  decimals.readArray(root, amounts);
+  return amounts;
+});
+// Both detached values survive the callback, with scales 4 and 5.
+```
+
+Tokens over 8,192 bytes and exponents or scales outside the JDK's supported
+range throw `NumberFormatException`. A failed array read may have filled
+earlier entries. Use `numberText()` for the original exponent spelling or
+the sign of a negative zero.
 
 ## Guest interop
 
@@ -483,6 +562,38 @@ owned immutable `Batch` rows and `DataArray`s that survive close.
 1, 0, 2)`: RECORD hops, then an INT64/FLOAT64/BOOLEAN leaf) for allocation-free
 compiled primitive reads that walk the record table without intermediate
 `TypedRecord`s; keep it in a final node field. Records outlive their plans.
+
+### Pass a typed record to a guest
+
+Use `row.isString(i)` for a type probe and `row.arraySize(i)` for a count without
+constructing a string or array view. `isString` returns false for missing and null
+fields. `arraySize` checks presence, nullability and kind like `array(i)`.
+
+For guests that inspect strings before consuming them, pass `row.guestView()`
+to a synchronous handler. It exposes the same field names and ordinals through
+interop. String cells share the owner's lifetime, including inside nested records
+and arrays. Pass the ordinary row when a read must return a Java string directly.
+
+For example, bind a plan on an open `JsonDecoder` once per worker. Given a
+polyglot `Value` named `handler` for `row => row.name`, consume the result
+inside the record's scope.
+
+```java
+var schema = Schema.of(new Field("name", Field.Kind.STRING, false, false));
+try (var plan = decoder.compile(schema)) {
+  for (byte[] bytes : documents) {
+    try (var row = plan.decode(bytes)) {
+      String name = handler.execute(row.guestView()).asString();
+      names.add(name);
+    }
+  }
+}
+```
+
+Only the detached strings in `names` outlive these reads. Keep guest execution
+on the owner's thread. A Truffle language can detach a string cell using
+`InteropLibrary.asString` or `asTruffleString`. To hand off a whole record,
+call `row.snapshot()` while the owner is open.
 
 On the JVM the plan table is written through the generated FFM layouts from the
 same backend-neutral layout the SVM plan uses, and slot and record-entry reads go

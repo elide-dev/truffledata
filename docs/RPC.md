@@ -1,6 +1,6 @@
 # Protobuf RPC contracts
 
-TruffleData 0.26.0 provides the message boundary for a service. A transport
+TruffleData provides the message boundary for a service. A transport
 supplies the method name and a deframed payload. The embedder owns guest
 contexts, handler lookup, scheduling, deadlines, cancellation and flow control.
 See the [grpc-java and native-buffer examples](../samples/grpc/) and
@@ -62,6 +62,33 @@ The generated service factory checks endpoint definitions and uses literal
 contracts. Its `Service_` interface accepts typed views, with `Iterable` on
 streaming sides. A view holds an accessor and a row. It inherits the row's
 lifetime. Use `has_*` for protobuf presence, including explicit scalar defaults.
+
+Regenerate Java contracts with 0.27.0 to get typed views for every message
+reachable from a request or response, including recursive children, groups
+and map entries. Each child view checks the plan selected by its parent field.
+Reuse the root accessor with requests from the same service registration.
+
+```java
+var child = view.view_child();
+long total = child == null ? 0L : child.get_a();
+for (int i = 0, n = view.size_numbers(); i < n; i++) {
+  total += view.get_numbers(i);
+}
+for (int i = 0, n = view.size_children(); i < n; i++) {
+  var entry = view.view_children(i);
+  var value = entry.view_value();
+  if (entry.get_key().equals("selected") && value != null) total += value.get_a();
+}
+```
+
+The existing zero-argument `get_*` methods keep their return types. For an
+absent singular message, `view_child()` returns `null` and `get_child()` returns
+`Missing.INSTANCE`. Indexes are zero-based. For `bytes`, `size_blob()` counts
+bytes and `get_blob(i)` returns a `long` in 0–255. For `repeated bytes`,
+`size_blobs()` counts elements, `size_blobs(i)` counts bytes in one element,
+and `get_blobs(i, offset)` reads one byte. Indexed scalar getters use the
+same Java types as singular getters. Enums are numeric and `uint64` and
+`fixed64` retain their exact integer representation through `Object`.
 
 ### TypeScript
 
@@ -125,9 +152,18 @@ in the context. The resulting row owns its values and survives context closure.
 
 `dispatch` checks plan identity and handles one synchronous request/reply pair.
 It accepts a live Buffa session row. Keep the session and input leased during
-the callback and never save a borrowed row in guest state. Use `snapshot()`
-before queueing or retaining a request. A borrowed response is rejected.
-Do not recycle the writable output window until the transport finishes sending.
+the callback and never save a borrowed row in guest state. Reusing or closing
+the session invalidates the root view, child views, map entries and borrowed
+arrays together. A Java `String` already read from the view owns its contents.
+Use `snapshot()` before queueing or retaining a request. A borrowed response is
+rejected. Keep the writable output window leased until the transport finishes
+sending.
+
+Buffa checks required fields and resource limits before exposing a request.
+For a full decode, the session can reuse the native producer's cell and byte
+counts when both the result and slab header certify an owning slab and the
+counts fit the plan's limits. The session walks the records for projected
+requests and whenever the counts cannot establish those limits.
 
 CI measures service binding, direct decode, a Truffle identity call, typed field
 reads and direct encode as separate fixed-work Native Image simulations. They

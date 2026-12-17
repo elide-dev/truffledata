@@ -131,6 +131,27 @@ public final class SvmAcceptance {
     }
   }
 
+  private static void typedTextCopies() throws Exception {
+    var interop = InteropLibrary.getUncached();
+    var schema = Schema.of(new Field("s", Field.Kind.STRING, false, false));
+    try (var plan = dev.elide.truffledata.json.JsonPlan.compile(schema)) {
+      for (int length = 0; length <= 25; length++) {
+        String prefix = "q".repeat(length);
+        for (String suffix : new String[] {"", "é中😀", "\\u0000end"}) {
+          byte[] input = ("{\"s\":\"" + prefix + suffix + "\"}").getBytes(StandardCharsets.UTF_8);
+          String expected = prefix + suffix.replace("\\u0000", "\0");
+          try (var record = plan.decode(input)) {
+            Arrays.fill(input, (byte) 'x');
+            require(record.stringValue(0).equals(expected));
+            Object text = interop.readMember(record.guestView(), "s");
+            require(interop.isString(text) && interop.asString(text).equals(expected));
+            require(interop.asTruffleString(text).toJavaStringUncached().equals(expected));
+          }
+        }
+      }
+    }
+  }
+
   private static void schemaTyped() throws Exception {
     var data = DataLibrary.factory().getUncached();
     var schema =
@@ -613,6 +634,10 @@ public final class SvmAcceptance {
                 return root.member("id").longValue();
               });
       require(id == 1);
+      var member = new dev.elide.truffledata.tape.TapeMember("id");
+      require(session.with(first, member::longValue) == 1);
+      require(session.with(second, member::longValue) == 2);
+      require(throwsState(() -> member.longValue(escaped[0])));
       require(throwsState(() -> escaped[0].stringValue()));
       var sink = new dev.elide.truffledata.tape.JavaSink();
       session.parse(second, sink);
@@ -712,6 +737,17 @@ public final class SvmAcceptance {
       }
     } finally {
       limited.close();
+    }
+    var bounds = new dev.elide.truffledata.json.JsonLimits(8192, 8192, 2048, 10, 1);
+    try (var scratch = dev.elide.truffledata.json.JsonSession.open(bounds)) {
+      byte[] many = ("[" + "0,".repeat(1500) + "0]").getBytes(StandardCharsets.UTF_8);
+      scratch.validate(many);
+      byte[] one = "{\"id\":7}".getBytes(StandardCharsets.UTF_8);
+      require(scratch.with(one, root -> root.member("id").longValue()) == 7L);
+      try (var retained = scratch.decode(one)) {
+        scratch.validate(many);
+        require(retained.root().member("id").longValue() == 7L);
+      }
     }
     kept.close();
     require(throwsState(() -> kept.root()));
@@ -944,6 +980,11 @@ public final class SvmAcceptance {
       "{\"café\":\"ÿété\",\"n\":[1,2]}",
       "{\"clé\":\"中文 😀\",\"esc\":\"\\u00e9\\ud83d\\ude00\",\"n\":null}",
     };
+    var bounds = new dev.elide.truffledata.json.JsonLimits(Long.MAX_VALUE, 8192, 10, 100, 4);
+    try (var session = dev.elide.truffledata.json.JsonSession.open(bounds)) {
+      Object expected = javaTree(session, sources[2].getBytes(StandardCharsets.UTF_8));
+      require(expected.equals(javaTree(session, utf16(sources[2]))));
+    }
     try (var session = dev.elide.truffledata.json.JsonSession.open()) {
       for (String source : sources) {
         Object expected = javaTree(session, source.getBytes(StandardCharsets.UTF_8));
@@ -1041,6 +1082,7 @@ public final class SvmAcceptance {
     streams();
     typed();
     schemaTyped();
+    typedTextCopies();
     accessorContracts();
     nested();
     CompiledReads.run();

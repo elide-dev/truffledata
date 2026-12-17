@@ -17,6 +17,101 @@ import org.junit.jupiter.api.Test;
 /** Production Java slabs against the independent format model and native producer goldens. */
 class SlabCodecTest {
   @Test
+  void largeAndInterleavedUnknownsAreOwnedInWireOrder() {
+    var plan = LayoutTest.unknowns();
+    byte[] payload = new byte[65536];
+    new Random(38).nextBytes(payload);
+    checkUnknowns(plan, LayoutTest.wire().field(1, 7).bytes(5, payload).bytes());
+    for (int count : new int[] {2, 32, 33, 80}) {
+      var wire = LayoutTest.wire();
+      for (int i = 0; i < count; i++) {
+        wire.field(1, i).bytes(5, i == 0 || i == count - 1 ? payload : new byte[] {(byte) i});
+        wire.fixed32(1, 42); // known field with the wrong wire type
+        wire.tag(6, 3).field(7, i).tag(6, 4);
+      }
+      checkUnknowns(plan, wire.bytes());
+    }
+    // Noncanonical tag and value for an unknown field, then a raw rejected enum, packed
+    // rejections (including -1) and another raw field after the rewritten values.
+    checkUnknowns(
+        plan,
+        new byte[] {
+          -88, 0, -127, 0, 8, 42, 16, -119, 0, 26, 8, 1, 7, -1, -1, -1, -1, 15, 0, 40, 8
+        });
+  }
+
+  @Test
+  void childMergesAndRejectedMapEntriesPreserveSeparateSpans() {
+    checkUnknowns(
+        LayoutTest.merge(),
+        LayoutTest.wire()
+            .message(1, LayoutTest.wire().field(5, 1).field(1, 42))
+            .field(6, 2)
+            .message(1, LayoutTest.wire().field(7, 3))
+            .field(8, 4)
+            .bytes());
+    var maps =
+        LayoutTest.model(
+                LayoutTest.type("Holder", LayoutTest.map("colors", 1, "Entry")),
+                LayoutTest.entry(
+                    "Entry",
+                    LayoutTest.scalar("key", 1, ProtoPlan.Kind.INT32, false),
+                    LayoutTest.enumeration("value", 2, LayoutTest.COLOR, false, false)))
+            .type("Holder");
+    checkUnknowns(
+        maps,
+        LayoutTest.wire()
+            .field(7, 1)
+            .message(1, LayoutTest.wire().field(1, 7).field(2, 9).field(2, 1))
+            .message(1, LayoutTest.wire().field(1, 8).field(2, 1))
+            .field(7, 2)
+            .bytes());
+  }
+
+  private static void checkUnknowns(ProtoPlan plan, byte[] wire) {
+    var layout = plan.layout();
+    byte[] expected = SlabReference.decode(layout, wire);
+    var owned = plan.decode(wire);
+    byte[] padded = new byte[wire.length + 9];
+    System.arraycopy(wire, 0, padded, 5, wire.length);
+    byte[] slab =
+        SlabCodec.decode(layout, padded, 5, wire.length, new SlabLimits(32, expected.length));
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            SlabCodec.decode(layout, padded, 5, wire.length, new SlabLimits(32, expected.length - 1)));
+    var message = plan.decodeSlab(wire);
+    Arrays.fill(padded, (byte) 0);
+    Arrays.fill(wire, (byte) 0);
+    assertArrayEquals(expected, slab);
+    assertArrayEquals(expected, message.slabCopy());
+    assertArrayEquals(owned.unknownFieldBytes(), message.unknownFieldBytes());
+    assertArrayEquals(plan.encode(owned), message.encode());
+  }
+
+  @Test
+  void unknownRangesStillRequireValidWireAndBoundedScratch() {
+    var layout = LayoutTest.unknowns().layout();
+    for (byte[] bad : List.of(new byte[] {43}, new byte[] {43, 52}, new byte[] {42, 2, 7}))
+      assertThrows(ContractViolation.class, () -> SlabCodec.decode(layout, bad));
+    byte[] group = {43, 8, 1, 44};
+    assertThrows(
+        ContractViolation.class,
+        () -> SlabCodec.decode(layout, group, 0, group.length, new SlabLimits(0, 1024)));
+    byte[] tooLarge = LayoutTest.wire().bytes(5, new byte[256]).bytes();
+    byte[] tail =
+        LayoutTest.wire()
+            .bytes(5, new byte[64])
+            .bytes(3, new byte[] {7})
+            .bytes(6, new byte[64])
+            .bytes();
+    for (byte[] input : List.of(tooLarge, tail))
+      assertThrows(
+          ContractViolation.class,
+          () -> SlabCodec.decode(layout, input, 0, input.length, new SlabLimits(32, 128)));
+  }
+
+  @Test
   void concurrentColdAndWarmHandleReadsKeepOneFullyInitializedView() throws Exception {
     var plan = ProjectionTest.plan();
     try (var pool = Executors.newFixedThreadPool(8)) {

@@ -66,13 +66,25 @@ public final class BuffaWire implements AutoCloseable {
       return writeSlab(compiled, input, output, limits, BuffaConstants.DecodeFlags.OWNING, null);
     }
 
+    default int writeSlab(
+        Object compiled,
+        WireInput input,
+        WireInput output,
+        SlabLimits limits,
+        int flags,
+        @Nullable WireInput projection) {
+      return writeSlab(compiled, input, output, limits, flags, projection, null);
+    }
+
+    /** On success copy the producer's logical totals before releasing its result slot. */
     int writeSlab(
         Object compiled,
         WireInput input,
         WireInput output,
         SlabLimits limits,
         int flags,
-        @Nullable WireInput projection);
+        @Nullable WireInput projection,
+        SlabSession.@Nullable Totals totals);
 
     default Object prepareSlab(long compiled) {
       return Long.valueOf(compiled);

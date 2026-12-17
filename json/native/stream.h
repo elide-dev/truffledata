@@ -231,15 +231,14 @@ class stream final {
     bool partial = end < available_end;
     for (;;) {
       try {
-        parser_.run(reinterpret_cast<const uint8_t*>(data_ + start_), end - start_,
-                    partial ? simdjson::stage1_mode::streaming_partial : simdjson::stage1_mode::streaming_final);
-      } catch (const simdjson::simdjson_error& error) {
-        if (partial && (error.error() == simdjson::EMPTY || error.error() == simdjson::CAPACITY)) {
+        auto mode = partial ? simdjson::stage1_mode::streaming_partial : simdjson::stage1_mode::streaming_final;
+        auto error = parser_.scan(reinterpret_cast<const uint8_t*>(data_ + start_), end - start_, mode);
+        if (partial && (error == simdjson::EMPTY || error == simdjson::CAPACITY)) {
           // An oversized complete root can still be skipped. Use the buffered lookahead to
           // distinguish its known end from a genuinely incomplete over-limit document.
           end = available_end; partial = false; continue;
         }
-        if (error.error() != simdjson::EMPTY) return status_of(error.error());
+        if (error != simdjson::SUCCESS && error != simdjson::EMPTY) return status_of(error);
       } catch (...) { return current_exception_status(); }
       break;
     }

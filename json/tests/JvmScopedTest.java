@@ -56,6 +56,73 @@ final class JvmScopedTest {
   }
 
   @Test
+  void compactWordEdgesPreserveEscapedAndQuotedWhitespace() {
+    try (var session = JsonJvm.openSession(library(), dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
+      for (int align = 0; align < 16; align++) {
+        for (int count = 0; count < 18; count++) {
+          String quoted = "\"" + "x".repeat(align) + "\\\\".repeat(count)
+              + "\\\" space\\t🍇  ! \\\\\"";
+          String fields = quoted + " , 0.001e+3 , " + quoted;
+          byte[] input = utf8(" \n" + " ".repeat(align) + "[ \t" + fields + "  \r]");
+          byte[] expected = utf8("[" + quoted + ",0.001e+3," + quoted + "]");
+          try (var document = session.decode(input)) {
+            byte[] output = new byte[expected.length + 9];
+            Arrays.fill(output, (byte) 77);
+            assertEquals(expected.length, document.writeCompact(output, 7));
+            assertEquals(77, output[6]);
+            assertEquals(77, output[7 + expected.length]);
+            assertArrayEquals(expected, Arrays.copyOfRange(output, 7, 7 + expected.length));
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  void compactUtf8PreservesLexicalTokensAndBounds() {
+    try (var session = JsonJvm.openSession(library(), dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
+      for (String value : List.of("null", "false", "true", "{}", "[]", "-0", "1e999",
+          "[-9223372036854775808,9223372036854775807,18446744073709551615]",
+          "[-9223372036854775809,18446744073709551616,1E400,-3.50E-012,9.00e+08]",
+          "[-0,-0.000,-0.0e+2,1.0000000000000000001,1e-999]",
+          "\"\\u0000 \\t\\r\\n\\\\\\\"é\"",
+          "{\"long_number\":-199999999999999999999999999999.0010e-400}",
+          "[{\"a\":[{},true,false,null]},[]]", "{\"\\u0061\":\"a b\\n😀\",\"b\":[1.20e-3,-0,18446744073709551616]}")) {
+        byte[] compact = utf8(value);
+        byte[] input = utf8(" \t" + value.replace(",", ", \n").replace(":", " : ") + " ");
+        var message = session.decode(input);
+        try (message) {
+          byte[] dest = new byte[compact.length + 1];
+          Arrays.fill(dest, (byte) 33);
+          assertThrows(IndexOutOfBoundsException.class, () -> message.writeCompact(dest, -1));
+          assertThrows(IndexOutOfBoundsException.class,
+              () -> message.writeCompact(dest, dest.length + 1));
+          assertThrows(java.nio.BufferOverflowException.class, () -> message.writeCompact(dest, 2));
+          for (byte b : dest) assertEquals(33, b);
+          assertEquals(compact.length, message.writeCompact(dest, 1));
+          assertEquals(33, dest[0]);
+          assertArrayEquals(compact, Arrays.copyOfRange(dest, 1, dest.length));
+          byte[] roomy = new byte[input.length];
+          assertEquals(compact.length, message.writeCompact(roomy, 0));
+          assertArrayEquals(compact, Arrays.copyOf(roomy, compact.length));
+        }
+        assertThrows(IllegalStateException.class, () -> message.writeCompact(input, 0));
+      }
+      // Punctuation and spaces inside strings are significant, even in object keys.
+      byte[] source = utf8(" { \" : , \" : \"a , b : c\" , \"other\" : [ true, false, null ] } ");
+      try (var message = session.decode(source)) {
+        byte[] output = new byte[source.length + 5];
+        Arrays.fill(output, (byte) 33);
+        int count = message.writeCompact(output, 5);
+        assertEquals("{\" : , \":\"a , b : c\",\"other\":[true,false,null]}",
+            new String(output, 5, count, StandardCharsets.UTF_8));
+        assertEquals(33, output[4]);
+        assertEquals(33, output[5 + count]);
+      }
+    }
+  }
+
+  @Test
   void retainsChildrenAfterInputMutationAndDecoderClose() {
     byte[] input = utf8("{\"a\":[true,null,{\"s\":\"retained child beyond sixteen\"}],\"n\":1e9999999999999999}");
     JsonMessage message;
@@ -523,6 +590,76 @@ final class JvmScopedTest {
   private static Field array(String name, Field element, boolean nullable, boolean optional) {
     return new Field(
         name, Field.Kind.ARRAY, nullable, optional, Constraints.NONE.withElement(element));
+  }
+
+  @Test
+  void guestTextCellsMaterializeOnlyOnDemandAndRemainScoped() throws Exception {
+    var interop = InteropLibrary.getUncached();
+    var text = new Field("s", Field.Kind.STRING, false, false);
+    var child = new Schema("Child", List.of(text));
+    var root = Schema.of(
+        text,
+        array("names", text, false, false),
+        record("child", "Child", false, false),
+        array("children", record("child", "Child", false, false), false, false),
+        new Field("missing", Field.Kind.STRING, true, true),
+        new Field("empty", Field.Kind.STRING, true, true));
+    try (var decoder = JsonJvm.open(library());
+        var plan = decoder.compile(root, Map.of("Child", child))) {
+      byte[] input = utf8("{\"s\":\"abcdefghijk\\u0000中😀\",\"names\":[\"\",\"a\\nb\"],"
+          + "\"child\":{\"s\":\"child\"},\"children\":[{\"s\":\"nested\"}],\"empty\":null}");
+      var record = plan.decode(input);
+      Arrays.fill(input, (byte) 'x');
+      plan.close();
+      var guest = record.guestView();
+      assertTrue(interop.hasMembers(guest));
+      assertEquals(6, interop.getArraySize(interop.getMembers(guest)));
+      assertTrue(interop.hasArrayElements(guest));
+      assertEquals(6, interop.getArraySize(guest));
+      assertTrue(interop.isMemberReadable(guest, "s"));
+      assertTrue(interop.isArrayElementReadable(guest, 0));
+      assertFalse(interop.isArrayElementReadable(guest, 4));
+      assertFalse(interop.isMemberReadable(guest, "missing"));
+      assertThrows(com.oracle.truffle.api.interop.UnknownIdentifierException.class,
+          () -> interop.readMember(guest, "missing"));
+      assertThrows(InvalidArrayIndexException.class, () -> interop.readArrayElement(guest, 4));
+      assertTrue(interop.isNull(interop.readMember(guest, "empty")));
+      assertTrue(record.isString(0));
+      assertFalse(record.isString(1) || record.isString(4) || record.isString(5));
+      assertEquals(2, record.arraySize(1));
+      assertThrows(IllegalArgumentException.class, () -> record.arraySize(0));
+      assertThrows(IndexOutOfBoundsException.class, () -> record.isString(6));
+      var site = JsonInteropTest.site();
+      var cell = site.readMember(guest, "s");
+      assertTrue(interop.isString(site.readMember(guest, "s")));
+      assertTrue(interop.isString(cell));
+      assertInstanceOf(String.class, interop.readMember(record, "s"));
+      String detached = interop.asString(cell);
+      var truffleText = interop.asTruffleString(interop.readArrayElement(guest, 0));
+      var names = interop.readMember(guest, "names");
+      assertTrue(interop.hasArrayElements(names));
+      assertEquals(2, interop.getArraySize(names));
+      assertTrue(interop.isArrayElementReadable(names, 1));
+      assertFalse(interop.isArrayElementReadable(names, 2));
+      assertThrows(InvalidArrayIndexException.class, () -> interop.readArrayElement(names, 2));
+      assertEquals("", interop.asString(interop.readArrayElement(names, 0)));
+      assertEquals("a\nb", interop.asString(interop.readArrayElement(names, 1)));
+      assertEquals("child", interop.asString(interop.readMember(interop.readMember(guest, "child"), "s")));
+      var childView = interop.readArrayElement(interop.readMember(guest, "children"), 0);
+      var nested = interop.readMember(childView, "s");
+      assertEquals("nested", interop.asString(nested));
+      assertEquals(4, rejectedOnOtherThread(
+          () -> interop.asString(cell), () -> interop.asTruffleString(nested),
+          () -> interop.getArraySize(names), () -> record.arraySize(1)));
+      record.close();
+      assertEquals("abcdefghijk\0中😀", detached);
+      assertEquals(detached, truffleText.toJavaStringUncached());
+      assertThrows(IllegalStateException.class, record::guestView);
+      assertThrows(IllegalStateException.class, () -> interop.asString(cell));
+      assertThrows(IllegalStateException.class, () -> interop.asTruffleString(nested));
+      assertThrows(IllegalStateException.class, () -> interop.readArrayElement(names, 1));
+      assertThrows(IllegalStateException.class, () -> record.isString(0));
+    }
   }
 
   @Test
@@ -1111,6 +1248,48 @@ final class JvmScopedTest {
   }
 
   // ---- JVM critical decode (performance plan Task E2) ----
+
+  @Test
+  void wideGuestInputChecksTheUtf8ByteBudgetWithoutOverflow() {
+    String source = "{\"clé\":\"中 😀\"}";
+    var text = com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(
+        source, com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16);
+    int bytes = utf8(source).length;
+    for (long limit : new long[] {Long.MAX_VALUE, bytes, bytes - 1, 1}) {
+      var bounds = new dev.elide.truffledata.json.JsonLimits(limit, 8192, 10, 100, 4);
+      try (var session = JsonJvm.openSession(library(), bounds)) {
+        var sink = new dev.elide.truffledata.tape.JavaSink();
+        if (limit < bytes) {
+          assertThrows(IllegalArgumentException.class, () -> session.parse(text, sink));
+        } else {
+          session.parse(text, sink);
+          assertEquals(Map.of("clé", "中 😀"), tree(sink));
+        }
+      }
+    }
+  }
+
+  @Test
+  void validateSkipsTapeAndReusesScratchAcrossModes() {
+    var bounds = new dev.elide.truffledata.json.JsonLimits(8192, 8192, 2048, 10, 1);
+    byte[] many = utf8("[" + "0,".repeat(1500) + "0]");
+    try (var session = JsonJvm.openSession(library(), bounds)) {
+      // One arena block fits validation scratch but not a tape for 1,501 numbers.
+      session.validate(many);
+      long id = session.with(utf8("{\"id\":7}"), root -> root.member("id").longValue());
+      assertEquals(7L, id);
+      try (var kept = session.decode(utf8("{\"id\":8}"))) {
+        session.validate(many);
+        assertEquals(8L, kept.root().member("id").longValue());
+      }
+      session.validate(many);
+      for (String bad : List.of("[[0]]", "{\"x\":0,\"\\u0078\":1}", "\"12345678901\"",
+          "[" + "0,".repeat(2047) + "0]")) {
+        assertThrows(IllegalArgumentException.class, () -> session.validate(utf8(bad)));
+      }
+      session.validate(many);
+    }
+  }
 
   private static long collections() {
     long total = 0;

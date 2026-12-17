@@ -25,6 +25,9 @@ SCALAR = (1000, 1, 0)
 RULES = {
     'GenericReads[simdjson-generic-interop]': (2000, 1, 0),
     # The typed-record interop facade materializes scoped views and a String on this same ten-read loop.
+    # Opt-in guest text cells and ordinal projection retain distinct semantics and budgets.
+    'GenericReads[simdjson-generic-guest]': (6500, 1, 70),
+    'GenericReads[simdjson-generic-projected]': (2000, 1, 0),
     'GenericReads[simdjson-generic-static]': (6500, 1, 70),
     'GenericReads[simdjson-generic-runtime-plan]': (6500, 1, 70),
     'GenericReads[simdjson-snapshot]': (2000, 1, 0),
@@ -50,6 +53,8 @@ RULES = {
 # 1,169 peak and 1,168 read-aot (2,357 before D1; the plan's target was 1,900).
 ALLOCATION = {
     ('simdjson-generic-interop', 'peak'): 1.0,
+    ('simdjson-generic-guest', 'peak'): 389.0,
+    ('simdjson-generic-projected', 'peak'): 1.0,
     ('simdjson-generic-static', 'peak'): 389.0,
     ('simdjson-generic-runtime-plan', 'peak'): 389.0,
     ('simdjson-export-walk', 'peak'): 1.0,

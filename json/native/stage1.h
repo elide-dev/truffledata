@@ -14,14 +14,20 @@ static_assert(simdjson::SIMDJSON_VERSION_MAJOR == 5 && simdjson::SIMDJSON_VERSIO
 class stage1_index final {
   simdjson::dom::parser parser_;
  public:
-  void run(const uint8_t* input, size_t size,
-           simdjson::stage1_mode mode = simdjson::stage1_mode::regular) {
+  // EMPTY is a normal result for an incomplete stream fragment. The stream still needs
+  // simdjson's structural sentinels to preserve the partial document across feeds.
+  [[nodiscard]] simdjson::error_code scan(const uint8_t* input, size_t size,
+                                          simdjson::stage1_mode mode) {
     if (!parser_.implementation || parser_.capacity() < size) {
       auto error = parser_.allocate(size ? size : 1);
       if (error == simdjson::MEMALLOC) throw std::bad_alloc();
       if (error != simdjson::SUCCESS) throw std::length_error(simdjson::error_message(error));
     }
-    auto error = parser_.implementation->stage1(input, size, mode);
+    return parser_.implementation->stage1(input, size, mode);
+  }
+  void run(const uint8_t* input, size_t size,
+           simdjson::stage1_mode mode = simdjson::stage1_mode::regular) {
+    auto error = scan(input, size, mode);
     if (error == simdjson::MEMALLOC) throw std::bad_alloc();
     if (error != simdjson::SUCCESS) throw simdjson::simdjson_error(error);
   }

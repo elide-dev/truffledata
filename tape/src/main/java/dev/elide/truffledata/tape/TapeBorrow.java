@@ -52,6 +52,12 @@ public final class TapeBorrow extends TapeOwner {
     return lexical.inputByte(offset);
   }
 
+  @Override
+  void copyLexical(long offset, byte[] destination, int length) {
+    if (lexical == tape) tape.copyText(false, offset, destination, 0, length);
+    else super.copyLexical(offset, destination, length);
+  }
+
   /** Ends the borrow: every view of it fails from now on. */
   void end() {
     if (markClosed() && alive != null) alive.invalidate();

@@ -1,7 +1,6 @@
 package dev.elide.truffledata.protobuf;
 
 import dev.elide.truffledata.*;
-import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -15,27 +14,31 @@ final class ProtoCodec {
   static ProtoRow decode(ProtoPlan plan, byte[] wire) {
     if (wire.length > plan.model.maxWireBytes) throw bad("Wire byte budget exceeded");
     if (plan.compactScalars) {
-      ProtoRow compact = scalars(plan, wire);
+      ProtoRow compact = scalars(plan, wire, null, 0, wire.length);
       if (compact != null) return compact;
     }
     return decodeRegion(plan, ByteBuffer.wrap(wire));
   }
 
   /** Common small integer records need no builder, boxed values, or temporary arrays. */
-  private static @Nullable ProtoRow scalars(ProtoPlan plan, byte[] wire) {
+  private static @Nullable ProtoRow scalars(
+      ProtoPlan plan, byte @Nullable [] array, @Nullable ByteBuffer buffer, int position, int end) {
     int firstTag = plan.field(0).number() << 3;
     int secondTag = plan.size() == 2 ? plan.field(1).number() << 3 : -1;
     long first = 0, second = 0;
-    int position = 0;
-    while (position < wire.length) {
-      int tag = wire[position++] & 255;
+    while (position < end) {
+      int tag =
+          (array != null ? array[position++] : Objects.requireNonNull(buffer).get(position++))
+              & 255;
       // Preserve unknown fields, noncanonical tags, and errors in the general lossless codec.
       if (tag != firstTag && tag != secondTag) return null;
       long value = 0;
       boolean complete = false;
       for (int shift = 0; shift < 64; shift += 7) {
-        if (position == wire.length) return null;
-        int octet = wire[position++] & 255;
+        if (position == end) return null;
+        int octet =
+            (array != null ? array[position++] : Objects.requireNonNull(buffer).get(position++))
+                & 255;
         if (shift == 63 && (octet & 254) != 0) return null;
         value |= (long) (octet & 127) << shift;
         if ((octet & 128) == 0) {
@@ -53,6 +56,17 @@ final class ProtoCodec {
   }
 
   static ProtoRow decode(ProtoPlan plan, ByteBuffer source) {
+    if (source.remaining() > plan.model.maxWireBytes) throw bad("Wire byte budget exceeded");
+    if (plan.compactScalars) {
+      int start = source.position();
+      byte[] array = null;
+      if (source.hasArray()) {
+        array = source.array();
+        start += source.arrayOffset();
+      }
+      ProtoRow compact = scalars(plan, array, source, start, start + source.remaining());
+      if (compact != null) return compact;
+    }
     return decodeRegion(plan, source.slice());
   }
 
@@ -80,15 +94,54 @@ final class ProtoCodec {
     return new ContractViolation(message);
   }
 
+  /**
+   * Start with exactly the first unknown span. A single span transfers directly into the immutable
+   * row, including for non-array-backed buffers. Interleaved spans grow geometrically.
+   */
+  private static final class UnknownFields {
+    private byte[] data;
+    private int used;
+
+    UnknownFields(int first) {
+      data = new byte[first];
+    }
+
+    private int append(int count) {
+      if (count > Integer.MAX_VALUE - used) throw bad("Unknown field size overflow");
+      int start = used;
+      used += count;
+      if (used > data.length) {
+        int capacity = (int) Math.min(Integer.MAX_VALUE, 2L * data.length);
+        data = Arrays.copyOf(data, Math.max(used, capacity));
+      }
+      return start;
+    }
+
+    void raw(ByteBuffer wire, int offset, int length) {
+      int at = append(length);
+      wire.get(offset, data, at, length);
+    }
+
+    void rejectedEnum(long tag, long value, int length) {
+      int at = append(length);
+      at = GeneratedOutput.varint(data, at, tag);
+      GeneratedOutput.varint(data, at, value);
+    }
+
+    byte[] finish() {
+      return data.length == used ? data : Arrays.copyOf(data, used);
+    }
+  }
+
   private static final class State {
     final ProtoPlan plan;
     final Object[] values;
     long presence;
     final long @Nullable [] spill;
-    @Nullable ByteArrayOutputStream unknown;
+    @Nullable UnknownFields unknown;
 
-    ByteArrayOutputStream unknown() {
-      if (unknown == null) unknown = new ByteArrayOutputStream();
+    UnknownFields unknown(int length) {
+      if (unknown == null) unknown = new UnknownFields(length);
       return unknown;
     }
 
@@ -200,12 +253,12 @@ final class ProtoCodec {
           throw bad("Missing required field: " + field.name());
       }
       if (unknown != null) {
-        bytes(unknown.size());
+        bytes(unknown.used);
       }
       // Parsing work, required fields and retained totals have all been checked. Static/batch
       // storage still validates normalized field contracts while constructing its final layout.
       return ProtoRow.decoded(
-          plan, values, presence, spill, unknown == null ? null : unknown.toByteArray());
+          plan, values, presence, spill, unknown == null ? null : unknown.finish());
     }
   }
 
@@ -277,15 +330,12 @@ final class ProtoCodec {
             Object value = scalar(field.kind(), packedEnd);
             var enumeration = field.enumType();
             if (enumeration != null && !enumeration.accepts(((Long) value).intValue())) {
-              Writer size = new Writer(null, 20);
-              size.varint((long) number << 3);
-              size.varint((Long) value);
-              byte[] unknown = new byte[size.position];
-              Writer out = new Writer(unknown, unknown.length);
-              out.varint((long) number << 3);
-              out.varint((Long) value);
-              budget.bytes(unknown.length);
-              state.unknown().writeBytes(unknown);
+              long unpackedTag = (long) number << 3;
+              long rejected = (Long) value;
+              int length =
+                  GeneratedOutput.varintSize(unpackedTag) + GeneratedOutput.varintSize(rejected);
+              budget.bytes(length);
+              state.unknown(length).rejectedEnum(unpackedTag, rejected, length);
             } else {
               budget.cells(1);
               state.add(ordinal, value);
@@ -314,9 +364,10 @@ final class ProtoCodec {
         } else {
           value = scalar(field.kind(), end);
           var enumeration = field.enumType();
-          if (state.plan.definition().mapEntry() && ordinal == 1 && enumeration != null
-              && !enumeration.accepts(((Long) value).intValue()))
-            state.invalidMapEnum = true;
+          if (state.plan.definition().mapEntry()
+              && ordinal == 1
+              && enumeration != null
+              && !enumeration.accepts(((Long) value).intValue())) state.invalidMapEnum = true;
           if (enumeration != null && !enumeration.accepts(((Long) value).intValue())) {
             retain(state, start);
             continue;
@@ -342,9 +393,7 @@ final class ProtoCodec {
 
     void retain(State state, int start) {
       budget.bytes(position - start);
-      if (wire.hasArray())
-        state.unknown().write(wire.array(), wire.arrayOffset() + start, position - start);
-      else for (int i = start; i < position; i++) state.unknown().write(wire.get(i));
+      state.unknown(position - start).raw(wire, start, position - start);
     }
 
     Object scalar(ProtoPlan.Kind kind, int end) {
@@ -505,8 +554,13 @@ final class ProtoCodec {
   }
 
   static int encodedSize(ProtoAccess row) {
+    if (row instanceof ProtoRow owned) {
+      int cached = owned.cachedSize();
+      if (cached >= 0) return cached;
+    }
     Writer sizing = new Writer(null, row.plan().maxWireBytes());
     sizing.message(row);
+    if (row instanceof ProtoRow owned) owned.cacheSize(sizing.position);
     return sizing.position;
   }
 
@@ -514,10 +568,15 @@ final class ProtoCodec {
     if (destination.isReadOnly()) throw new java.nio.ReadOnlyBufferException();
     int size = encodedSize(row);
     if (size > destination.remaining()) throw new java.nio.BufferOverflowException();
-    var region = destination.slice(destination.position(), size);
-    new Writer(region).message(row);
-    destination.position(destination.position() + size);
-    return size;
+    int start = destination.position();
+    try {
+      new Writer(size, destination).message(row);
+      if (destination.position() - start != size) throw bad("Encoded size mismatch");
+      return size;
+    } catch (RuntimeException | Error failure) {
+      destination.position(start);
+      throw failure;
+    }
   }
 
   private static byte[] encodeScalars(ProtoRow row) {
@@ -558,10 +617,10 @@ final class ProtoCodec {
       this.limit = limit;
     }
 
-    Writer(ByteBuffer region) {
+    Writer(int size, ByteBuffer region) {
       this.target = null;
       this.region = region;
-      this.limit = region.remaining();
+      this.limit = size;
     }
 
     void octet(int value) {
@@ -572,6 +631,10 @@ final class ProtoCodec {
     }
 
     void varint(long value) {
+      if (target == null && region == null) {
+        advance(GeneratedOutput.varintSize(value));
+        return;
+      }
       while ((value & ~127L) != 0) {
         octet((int) value & 127 | 128);
         value >>>= 7;
@@ -579,7 +642,16 @@ final class ProtoCodec {
       octet((int) value);
     }
 
+    void advance(int count) {
+      if (count > limit - position) throw bad("Encoded wire budget exceeded");
+      position += count;
+    }
+
     void fixed(long value, int count) {
+      if (target == null && region == null) {
+        advance(count);
+        return;
+      }
       for (int i = 0; i < count; i++) {
         octet((int) value);
         value >>>= 8;
@@ -609,7 +681,8 @@ final class ProtoCodec {
             for (int j = 0; j < array.size(); j++) size.scalar(field.kind(), array.get(j));
             varint((long) field.number() << 3 | 2);
             varint(size.position);
-            for (int j = 0; j < array.size(); j++) scalar(field.kind(), array.get(j));
+            if (target == null && region == null) advance(size.position);
+            else for (int j = 0; j < array.size(); j++) scalar(field.kind(), array.get(j));
           } else for (int j = 0; j < array.size(); j++) field(field, array.get(j));
         } else field(field, value);
       }
@@ -623,6 +696,7 @@ final class ProtoCodec {
     }
 
     void raw(byte[] bytes) {
+      if (bytes.length == 0) return;
       if (bytes.length > limit - position) throw bad("Encoded wire budget exceeded");
       if (target != null) System.arraycopy(bytes, 0, target, position, bytes.length);
       else if (region != null) region.put(bytes);
@@ -634,12 +708,10 @@ final class ProtoCodec {
       if (field.kind().message()) {
         ProtoAccess row = (ProtoAccess) value;
         if (field.kind() == ProtoPlan.Kind.MESSAGE) {
-          Writer size = new Writer(null, limit);
-          size.message(row);
-          varint(size.position);
+          int length = encodedSize(row);
+          varint(length);
           if (target == null && region == null) {
-            if (size.position > limit - position) throw bad("Encoded wire budget exceeded");
-            position += size.position;
+            advance(length);
             return;
           }
         }
@@ -656,6 +728,31 @@ final class ProtoCodec {
             .longValue();
       } catch (com.oracle.truffle.api.interop.UnsupportedMessageException e) {
         throw bad("Invalid integer");
+      }
+    }
+
+    // utf8Length has already checked every surrogate and the caller reserved the exact
+    // output range. Write directly into that window without allocating an encoder per field.
+    private static void putUtf8(ByteBuffer out, String text) {
+      for (int i = 0; i < text.length(); i++) {
+        int c = text.charAt(i);
+        if (c < 128) {
+          out.put((byte) c);
+          continue;
+        }
+        if (c < 2048) {
+          out.put((byte) (0xc0 | (c >>> 6)));
+        } else {
+          if (Character.isHighSurrogate((char) c)) {
+            c = Character.toCodePoint((char) c, text.charAt(++i));
+            out.put((byte) (0xf0 | (c >>> 18)));
+            out.put((byte) (0x80 | ((c >>> 12) & 63)));
+          } else {
+            out.put((byte) (0xe0 | (c >>> 12)));
+          }
+          out.put((byte) (0x80 | ((c >>> 6) & 63)));
+        }
+        out.put((byte) (0x80 | (c & 63)));
       }
     }
 
@@ -680,13 +777,7 @@ final class ProtoCodec {
           int length = GeneratedOutput.utf8Length(text);
           varint(length);
           if (length > limit - position) throw bad("Encoded wire budget exceeded");
-          if (region != null) {
-            var result =
-                StandardCharsets.UTF_8
-                    .newEncoder()
-                    .encode(java.nio.CharBuffer.wrap(text), region, true);
-            if (!result.isUnderflow()) throw bad("Invalid UTF-8 output");
-          }
+          if (region != null) putUtf8(region, text);
           position =
               target == null
                   ? position + length

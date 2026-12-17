@@ -34,12 +34,14 @@ MODE_STAGES = (('sparse', STAGES), ('full', STAGES), ('holdout', ('resident', 'p
                ('holdout-sparse', ('resident', 'peak')), ('large', ('decode', 'resident', 'peak')))
 MODES = tuple(mode for mode, _ in MODE_STAGES)
 GROUPS = [(m, s) for m, stages in MODE_STAGES for s in stages]
+TEXT_MODES = tuple(f'text-{kind}-{size}' for kind in ('ascii', 'utf8') for size in (16, 256, 4096))
+TEXT_GROUPS = [(m, s) for m in TEXT_MODES for s in ('decode', 'resident')]
 
 
 def supported(engine, stage, mode):
     if engine in PROBE_ENGINES:
         return (mode, stage) in PROBE_GROUPS
-    if (mode, stage) not in GROUPS:
+    if (mode, stage) not in GROUPS and (mode, stage) not in TEXT_GROUPS:
         return False
     if engine.startswith('slab-session') and stage not in ('decode', 'resident'):
         return False
@@ -140,7 +142,7 @@ def select_modes(labels, specifications):
         label, raw = specification.split('=', 1)
         modes = tuple(raw.split(','))
         if (label not in selected or not modes or len(set(modes)) != len(modes)
-                or any(mode not in MODES for mode in modes)):
+                or any(mode not in MODES + TEXT_MODES for mode in modes)):
             raise ValueError('Mode selection requires a known binary and unique known modes')
         selected[label] = modes
     return selected
@@ -150,14 +152,13 @@ def select_groups(specification):
     if specification is None:
         return GROUPS
     groups = [tuple(group.split(':')) for group in specification.split(',')]
-    if len(set(groups)) != len(groups) or any(group not in GROUPS and group not in PROBE_GROUPS
-                                               for group in groups):
+    if len(set(groups)) != len(groups) or any(group not in reported_groups() for group in groups):
         raise ValueError('Groups must be unique known mode:stage pairs')
     return groups
 
 
 def reported_groups():
-    return GROUPS + [group for group in PROBE_GROUPS if group not in GROUPS]
+    return GROUPS + [group for group in PROBE_GROUPS if group not in GROUPS] + TEXT_GROUPS
 
 
 def summarize(rows, labels):
@@ -357,9 +358,16 @@ def run():
     if len(affinity) != 1:
         parser.error('Pin the runner to one CPU with taskset (or --pin)')
     try:
-        groups = shard(select_groups(args.groups))
+        all_groups = select_groups(args.groups)
+        groups = shard(all_groups)
         selected = select_engines(binaries, args.engines)
         modes = select_modes(binaries, args.modes)
+        if args.groups:
+            # Text cells are opt-in, independent of the historical release matrix.
+            explicit = {spec.split('=', 1)[0] for spec in args.modes}
+            for label in binaries:
+                if label not in explicit:
+                    modes[label] += tuple(m for m in TEXT_MODES if any(g[0] == m for g in all_groups))
     except ValueError as failure:
         parser.error(str(failure))
     args.output.mkdir(parents=True, exist_ok=False)
