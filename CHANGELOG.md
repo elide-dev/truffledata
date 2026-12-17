@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.27.0](https://github.com/elide-dev/truffledata/compare/v0.26.0...v0.27.0) (2026-12-16)
+
+### Features
+
+* Use generated JVM views for nested RPC messages, map entries and repeated fields. Decode compact integer requests directly from transport windows, retain unknown fields in owned storage and size immutable replies once. See the [RPC guide](https://github.com/elide-dev/truffledata/blob/v0.27.0/docs/RPC.md).
+* Reuse certified logical totals for internally produced owning Buffa sessions. Projected, uncertified and over-budget inputs keep the checked traversal.
+* Validate UTF-8 JSON in a session without constructing a document. Read primitive fields with prepared paths, expose lazy typed strings to Truffle guests and write compact UTF-8 into caller-owned arrays while preserving numeric tokens and string escapes. See the [JSON guide](https://github.com/elide-dev/truffledata/blob/v0.27.0/docs/JSON.md).
+* Track direct RPC payloads, strict JSON validation and compact output in continuous simulation. The [Native Image comparison suite](https://github.com/elide-dev/truffledata/blob/v0.27.0/docs/BENCHMARKS.md) covers JS replies, typed and generic access, text sizes, exact decimals, numeric scans and fragmented NDJSON.
+
 ## [0.26.0](https://github.com/elide-dev/truffledata/compare/v0.25.0...v0.26.0) (2026-12-16)
 
 ### Features
