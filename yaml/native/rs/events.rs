@@ -119,7 +119,7 @@ fn clamp(value: usize) -> u32 {
 /// defaults (255), above the decoder's own depth limit (at most 128), so the handler's limit error
 /// is the one users see. Implicit keys keep YAML's 1024-character limit.
 pub fn options() -> granit_parser::Options {
-    granit_parser::options! { strict_indentation: true, emit_anchor_events: true, emit_unresolved_aliases: true }
+    granit_parser::options! { strict_indentation: true, block_scalar_eof_without_line_feed: true, emit_anchor_events: true, emit_unresolved_aliases: true }
 }
 
 /// One document stream's records, pulled batch by batch.
@@ -198,12 +198,12 @@ impl<'a> Batcher<'a> {
         };
         let mut r = self.record(&span)?;
         match event {
-            Event::StreamStart => return Ok(None),
-            Event::StreamEnd => {
+            Event::StreamStart { .. } => return Ok(None),
+            Event::StreamEnd { .. } => {
                 self.done = true;
                 return Ok(None);
             }
-            Event::DocumentStart(explicit, version) => {
+            Event::DocumentStart { explicit, version, .. } => {
                 r.kind = KIND_DOC_START;
                 if explicit {
                     r.flags |= FLAG_EXPLICIT;
@@ -212,38 +212,32 @@ impl<'a> Batcher<'a> {
                     r.version = (v.major.min(0xffff) << 16) | v.minor.min(0xffff);
                 }
             }
-            Event::DocumentEnd => {
+            Event::DocumentEnd { .. } => {
                 r.kind = KIND_DOC_END;
                 if self.slice(&span) == Some("...") {
                     r.flags |= FLAG_EXPLICIT;
                 }
             }
-            Event::SequenceStart(style, anchor, tag) => {
+            Event::SequenceStart { style, anchor_id: anchor, tag, .. } => {
                 r.kind = KIND_SEQ_START;
-                r.style = collection_style(style);
+                r.style = collection_style(style)?;
                 self.properties(&mut r, anchor, tag.as_deref(), scratch)?;
             }
-            Event::SequenceEnd => r.kind = KIND_SEQ_END,
-            Event::MappingStart(style, anchor, tag) => {
+            Event::SequenceEnd { .. } => r.kind = KIND_SEQ_END,
+            Event::MappingStart { style, anchor_id: anchor, tag, .. } => {
                 r.kind = KIND_MAP_START;
-                r.style = collection_style(style);
+                r.style = collection_style(style)?;
                 self.properties(&mut r, anchor, tag.as_deref(), scratch)?;
             }
-            Event::MappingEnd => r.kind = KIND_MAP_END,
-            Event::Scalar(text, style, anchor, tag) => {
+            Event::MappingEnd { .. } => r.kind = KIND_MAP_END,
+            Event::Scalar { value: text, style, anchor_id: anchor, tag, .. } => {
                 r.kind = KIND_SCALAR;
-                r.style = scalar_style(style);
+                r.style = scalar_style(style)?;
                 // granit reports an empty plain scalar as `~` (or "" when tagged) with an empty span.
-                if style == ScalarStyle::Plain && span.is_empty() {
+                if style.is_omitted() {
                     r.flags |= FLAG_EMPTY | FLAG_TEXT_IN_INPUT;
                     r.text_offset = r.raw_offset;
                     r.text_length = 0;
-                } else if self.fabricated_final_break(style, &span, &text) {
-                    // granit-parser 2.1.0 appends a line break to a clip or keep block scalar whose
-                    // last content line ends the input without one; YAML 1.2.2 [165]
-                    // (b-chomped-last: b-as-line-feed | end-of-input) keeps none.
-                    let trimmed = text.get(..text.len() - 1).unwrap_or("");
-                    (r.text_offset, r.text_length) = push(scratch, trimmed.as_bytes())?;
                 } else {
                     self.text(&mut r, &text, scratch)?;
                 }
@@ -251,7 +245,7 @@ impl<'a> Batcher<'a> {
             }
             // Unresolved aliases are delivered too: the handler reports "undefined YAML alias" (as
             // with rapidyaml) and applies reject_aliases, max_aliases and recursion checks.
-            Event::Alias(_) | Event::UnresolvedAlias(_) => {
+            Event::Alias { .. } | Event::UnresolvedAlias { .. } => {
                 r.kind = KIND_ALIAS;
                 r.flags |= FLAG_ANCHOR;
                 // The span is the `*name` token; the handler resolves the name itself.
@@ -305,18 +299,6 @@ impl<'a> Batcher<'a> {
             failure.offset = clamp(self.input.len());
         }
         failure
-    }
-
-    fn fabricated_final_break(&self, style: ScalarStyle, span: &Span, text: &str) -> bool {
-        if !matches!(style, ScalarStyle::Literal | ScalarStyle::Folded) || !text.ends_with('\n') {
-            return false;
-        }
-        if span.end.byte_offset() != Some(self.input.len()) || self.input.ends_with(['\n', '\r']) {
-            return false;
-        }
-        // The input's last line is content of this scalar (not a blank line).
-        let last = self.input.rsplit('\n').next().unwrap_or("");
-        !last.trim_matches([' ', '\t']).is_empty()
     }
 
     // Position and raw span of an event.
@@ -374,7 +356,7 @@ impl<'a> Batcher<'a> {
     ) -> Result<(), Failure> {
         if anchor != 0 {
             match self.parser.next_event() {
-                Some(Ok((Event::Anchor(id, name), _))) if id == anchor => {
+                Some(Ok((Event::Anchor { anchor_id: id, name, .. }, _))) if id == anchor => {
                     r.flags |= FLAG_ANCHOR;
                     match self.input_offset(&name) {
                         Some(offset) => r.anchor_offset = offset,
@@ -408,21 +390,23 @@ fn push(scratch: &mut Vec<u8>, bytes: &[u8]) -> Result<(u32, u32), Failure> {
     Ok((offset, clamp(bytes.len())))
 }
 
-fn collection_style(style: StructureStyle) -> u8 {
-    match style {
+fn collection_style(style: StructureStyle) -> Result<u8, Failure> {
+    Ok(match style {
         StructureStyle::Block => STYLE_BLOCK,
         StructureStyle::Flow => STYLE_FLOW,
-    }
+        _ => return Err(Failure::internal("unexpected YAML collection style")),
+    })
 }
 
-fn scalar_style(style: ScalarStyle) -> u8 {
-    match style {
-        ScalarStyle::Plain => STYLE_PLAIN,
-        ScalarStyle::SingleQuoted => STYLE_SINGLE,
-        ScalarStyle::DoubleQuoted => STYLE_DOUBLE,
-        ScalarStyle::Literal => STYLE_LITERAL,
-        ScalarStyle::Folded => STYLE_FOLDED,
-    }
+fn scalar_style(style: ScalarStyle) -> Result<u8, Failure> {
+    Ok(match style {
+        ScalarStyle::Plain { .. } => STYLE_PLAIN,
+        ScalarStyle::SingleQuoted { .. } => STYLE_SINGLE,
+        ScalarStyle::DoubleQuoted { .. } => STYLE_DOUBLE,
+        ScalarStyle::Literal { .. } => STYLE_LITERAL,
+        ScalarStyle::Folded { .. } => STYLE_FOLDED,
+        _ => return Err(Failure::internal("unexpected YAML scalar style")),
+    })
 }
 
 // Yield byte offsets with YAML lines, consuming CRLF as a single break.
@@ -499,8 +483,8 @@ fn tag_directives(input: &str) -> Vec<(String, String)> {
     }
     for token in Scanner::with_options(StrInput::new(input), options()) {
         match token.as_ref().map(granit_parser::Token::token_type) {
-            Ok(TokenType::TagDirective(handle, prefix)) => out.push((handle.to_string(), prefix.to_string())),
-            Ok(TokenType::StreamStart | TokenType::VersionDirective(..) | TokenType::ReservedDirective(..)) => {}
+            Ok(TokenType::TagDirective { handle, prefix, .. }) => out.push((handle.to_string(), prefix.to_string())),
+            Ok(TokenType::StreamStart { .. } | TokenType::VersionDirective { .. } | TokenType::ReservedDirective { .. }) => {}
             _ => break,
         }
     }

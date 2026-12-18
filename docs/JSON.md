@@ -1,6 +1,6 @@
 # Native JSON backend
 
-The `//json` module parses general JSON with a checked stage2 walk over simdjson 5.1.1's structural index directly
+The `//json` module parses general JSON with a checked stage2 walk over simdjson 5.4.1's structural index directly
 into a compact word tape, with no DOM, Serde value or Java object tree in
 between. Guests read that index in place through `InteropLibrary`, embedders can
 export it into their own objects in one pass, and `snapshot()` detaches it into

@@ -428,7 +428,7 @@ fn nesting_limits_are_above_the_decoder_depth() {
 
 #[test]
 fn block_scalar_at_end_of_input_without_break() {
-    // granit-parser 2.1.0 appends "\n" here; YAML 1.2.2 [165] keeps no break at end of input.
+    // The default parser options append "\n" here; YAML 1.2.2 [165] keeps no break at end of input.
     for (input, expected) in [("- |\n  a", "a"), ("- |+\n  a", "a"), ("- >\n  a", "a"), ("- |\n  a\n", "a\n"), ("- |-\n  a", "a")] {
         let r = ok(input);
         let s = r.iter().find(|r| r.e.kind == KIND_SCALAR).unwrap();

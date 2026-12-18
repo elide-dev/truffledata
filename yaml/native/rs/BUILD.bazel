@@ -2,7 +2,7 @@ load("@rules_rust//rust:defs.bzl", "rust_library", "rust_static_library", "rust_
 
 package(default_visibility = ["//yaml:__subpackages__"])
 
-# The opt-in pure-Rust YAML parser backend (granit-parser 2.1.0). Not part of the default YAML
+# The opt-in pure-Rust YAML parser backend (granit-parser 3.1.1). Not part of the default YAML
 # library or any release archive: //yaml/native:truffledata_yaml stays on rapidyaml.
 SRCS = [
     "events.rs",

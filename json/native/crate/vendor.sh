@@ -14,5 +14,5 @@ cp "$root/bazel-bin/json/native/generated/seam.h" "$v/json/native/generated/seam
 cp "$root"/tape/native/{arena.h,ctape.h,index_memory.h,key_table.h,memory_resource.h,tape_writer.h,tape_typed.h,text_arena.h,typed_plan.h,typed_slots.h,text.cc} "$v/tape/native/"
 cp "$EXTERNAL"/+http_archive+myna/include/myna/{values.h,values.hpp} "$v/myna/include/myna/"
 cp "$EXTERNAL"/+http_archive+simdjson/singleheader/{simdjson.h,simdjson.cpp} "$v/simdjson/"
-cp "$EXTERNAL"/rules_rust++crate+crates__simdutf-0.7.0/cpp/{simdutf.h,simdutf.cpp} "$v/simdutf/"
+cp "$EXTERNAL"/rules_rust++crate+truffledata_crates__simdutf-0.7.0/cpp/{simdutf.h,simdutf.cpp} "$v/simdutf/"
 chmod -R u+w "$v"

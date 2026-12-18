@@ -16,7 +16,7 @@ release_version(
 )
 
 COMMON = [
-    "org.graalvm.truffle:truffle-api:25.7.0-elide.7",
+    "org.graalvm.truffle:truffle-api:25.7.0-elide.8",
     "org.jspecify:jspecify:1.0.1",
 ]
 
@@ -461,7 +461,7 @@ test_suite(
         "dev.elide:truffledata-protobuf-runtime:{version}",
     ] if module == "protobuf" else []) + ([
         "com.google.code.gson:gson:2.15.0",
-        "org.graalvm.polyglot:polyglot:25.7.0-elide.7",
+        "org.graalvm.polyglot:polyglot:25.7.0-elide.8",
     ] if module == "protobuf-runtime" else []) + ([
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "dev.elide:truffledata-protobuf-buffa-bindings:{version}",
@@ -514,8 +514,8 @@ test_suite(
         "csv-native",
         "csv-jvm",
     ] else []) + ([
-        "org.graalvm.sdk:nativeimage:25.7.0-elide.7",
-        "org.graalvm.sdk:word:25.7.0-elide.7",
+        "org.graalvm.sdk:nativeimage:25.7.0-elide.8",
+        "org.graalvm.sdk:word:25.7.0-elide.8",
     ] if module in [
         "cells",
         "rkyv",
@@ -558,7 +558,7 @@ maven_bom(
         "com.google.protobuf:protobuf-java:4.37.0",
         "com.google.protobuf:protobuf-java-util:4.37.0",
         "org.snakeyaml:snakeyaml-engine:3.2",
-    ] + [coordinate + ":25.7.0-elide.7" for coordinate in [
+    ] + [coordinate + ":25.7.0-elide.8" for coordinate in [
         "org.graalvm.truffle:truffle-runtime",
         "org.graalvm.polyglot:polyglot",
         "org.graalvm.js:js-language",

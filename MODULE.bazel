@@ -5,14 +5,14 @@ module(
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "rules_cc", version = "0.2.26")
-bazel_dep(name = "rules_java", version = "9.9.0")
-bazel_dep(name = "rules_jvm_external", version = "7.1")
-bazel_dep(name = "rules_shell", version = "0.8.0")
-bazel_dep(name = "protobuf", version = "36.2")
+bazel_dep(name = "rules_cc", version = "0.2.31")
+bazel_dep(name = "rules_java", version = "10.0.0")
+bazel_dep(name = "rules_jvm_external", version = "7.3")
+bazel_dep(name = "rules_shell", version = "0.10.0")
+bazel_dep(name = "protobuf", version = "37.0")
 
-bazel_dep(name = "gazelle", version = "0.47.0", dev_dependency = True)
-bazel_dep(name = "rules_go", version = "0.59.0", dev_dependency = True)
+bazel_dep(name = "gazelle", version = "0.55.0", dev_dependency = True)
+bazel_dep(name = "rules_go", version = "0.66.0", dev_dependency = True)
 
 # JavaBuilder support landed after rules_elide 0.7.0. Pin the adapter and each Elide distribution.
 bazel_dep(name = "rules_elide", version = "0.7.0")
@@ -44,12 +44,12 @@ git_override(
     remote = "https://github.com/sgammon/rules_graalvm.git",
 )
 
-GRAALVM = "25.7.0-elide.7"
+GRAALVM = "25.7.0-elide.8"
 
 GRAALVM_DISTS = {
-    "macos-aarch64": "b8bf071109c1e90bf999604c97677cddbe53f8e8c77a7d4dbb0cc9f1dd5394b9",
-    "linux-x64": "751439052d4c55031f19978d4b1a50e5cf659cd1e807d705e10f3d6181be9815",
-    "linux-aarch64": "395741704886f9ed655efce4aa495ae6d0b7f46f3d3510f8c00570edc61c93ff",
+    "macos-aarch64": "6ca52a7deadba95dc2916a06a82834993f42118c96aeae645eb7abfa131f5649",
+    "linux-x64": "c1936f30d6d1062d209105e32932c32681a2077ce36f7ce00e73bbd98fd12be2",
+    "linux-aarch64": "c862cf985e92c883e110456a725f86e5b0c527c553cc04f78066e6fe567600e7",
 }
 
 # The fork names its archives macos-aarch64, linux-amd64 and linux-aarch64.
@@ -58,9 +58,9 @@ GRAALVM_ARCHIVES = {key: key.replace("x64", "amd64") for key in GRAALVM_DISTS}
 # The EE toolchain profile (docs/NATIVE_BENCHMARKS.md): the fork's Oracle GraalVM overlay of the same release, the test and
 # run runtime under --config=ee (compilation stays on CE). Its budgets and graph expectations are tracked separately.
 GRAALVM_EE_DISTS = {
-    "macos-aarch64": "d09e825b8451ab8282bd7d3c9bd5f81b1a99f45d1086410b2777db34f1993de7",
-    "linux-x64": "cfbf2aaaa4824da62c408f8842812dd73a36cbe76a37c8a33be3ab155cf4ee49",
-    "linux-aarch64": "de12abc20516b59779ae44a9b512109e169bd498e196d5bd1c1d77e030d9f896",
+    "macos-aarch64": "864a417630efd3912297c926d0452f8f1add78dc80b027ce97d8eb294afe8b50",
+    "linux-x64": "265e140656b7087b35a0a6492aadec1dcfbd03702a3f52bd27110869bd305399",
+    "linux-aarch64": "e9211670d3e3dad15f3474ab01b2d60954a6059057f0c9cb781487cd89726235",
 }
 
 # One repository per platform and edition (graalvm_<os>_<cpu>, graalvm_ee_<os>_<cpu>), its toolchains constrained to that
@@ -170,10 +170,10 @@ maven.install(
         "org.xerial:sqlite-jdbc:3.55.0.0",
         "org.postgresql:postgresql:42.7.15",
         "com.mysql:mysql-connector-j:26.10.0",
-        "org.junit.jupiter:junit-jupiter:5.14.5",
-        "org.junit.platform:junit-platform-console:1.14.5",
-        "org.junit.platform:junit-platform-launcher:1.14.5",
-        "org.junit.platform:junit-platform-reporting:1.14.5",
+        "org.junit.jupiter:junit-jupiter:6.1.3",
+        "org.junit.platform:junit-platform-console:6.1.3",
+        "org.junit.platform:junit-platform-launcher:6.1.3",
+        "org.junit.platform:junit-platform-reporting:6.1.3",
         "org.openjdk.jmh:jmh-core:1.37",
         "org.openjdk.jmh:jmh-generator-annprocess:1.37",
         "com.google.googlejavaformat:google-java-format:2.0.0",
@@ -256,7 +256,7 @@ go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk", dev_dependency 
         name = "truffledata_go_" + goos + "_" + goarch,
         goarch = goarch,
         goos = goos,
-        version = "1.25.0",
+        version = "1.27.5",
     )
     for goos, goarch in [
         ("linux", "amd64"),
@@ -331,7 +331,7 @@ http_file(
 )
 
 # Optional Buffa backend: reproducible Rust compilation under the same RBE toolchain.
-bazel_dep(name = "rules_rust", version = "0.74.0")
+bazel_dep(name = "rules_rust", version = "0.75.0")
 
 # Match elide-dev/toolchain v2026.12.3 rustversion.
 RUST_VERSION = "beta/2026-11-28"
@@ -384,7 +384,7 @@ use_repo(rust_host, "truffledata_rust_host_tools")
 
 crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
 crate.from_cargo(
-    name = "crates",
+    name = "truffledata_crates",
     cargo_lockfile = "//:Cargo.lock",
     host_tools = "@truffledata_rust_host_tools",
     lockfile = "//:Cargo.Bazel.lock",
@@ -418,7 +418,7 @@ cc_library(
     rustc_flags = ["-Copt-level=3"],
     deps = [":native"],
 )
-use_repo(crate, "crates", simdutf_src = "crates__simdutf-0.7.0")
+use_repo(crate, crates = "truffledata_crates", simdutf_src = "truffledata_crates__simdutf-0.7.0")
 
 http_archive(
     name = "myna",
@@ -433,10 +433,10 @@ http_archive(
 http_archive(
     name = "simdjson",
     build_file = "//bazel:simdjson.BUILD",
-    sha256 = "d669fa399613c20bbf7705f057a72984331b223cd5e8d20666ef063dbf97f3e6",
-    strip_prefix = "simdjson-5.1.1",
+    sha256 = "69441a278d01f834d3af21b6298ed7943afebfd04053b3830d584b2c4149f646",
+    strip_prefix = "simdjson-5.4.1",
     type = "tar.gz",
-    urls = ["https://codeload.github.com/simdjson/simdjson/tar.gz/refs/tags/v5.1.1"],
+    urls = ["https://codeload.github.com/simdjson/simdjson/tar.gz/refs/tags/v5.4.1"],
 )
 
 # Production YAML parser (docs/superpowers/plans/2026-11-06-yaml.md D1). The overlay fixes the

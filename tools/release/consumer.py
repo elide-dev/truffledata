@@ -75,7 +75,7 @@ def main():
     element(element(pom, 'properties'), 'maven.compiler.release', '25')
     repositories = element(pom, 'repositories')
     for name, url in [('staged', (work / 'repository').as_uri()),
-                      ('elide-graalvm', 'https://maven.elide.dev/gvm-elide/25.7.0-elide.7')]:
+                      ('elide-graalvm', 'https://maven.elide.dev/gvm-elide/25.7.0-elide.8')]:
         repository = element(repositories, 'repository')
         element(repository, 'id', name)
         element(repository, 'url', url)

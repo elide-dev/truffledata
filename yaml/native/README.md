@@ -161,7 +161,7 @@ llvm-symbolizer --obj=bazel-out/rbe_linux_amd64-opt/bin/yaml/native/bench_profil
 
 ## Pure-Rust parser backend (opt-in, evaluation)
 
-A second parser behind the same seam, ABI, handler and tape: granit-parser 2.1.0
+A second parser behind the same seam, ABI, handler and tape: granit-parser 3.1.1
 (`#![forbid(unsafe_code)]`, MIT OR Apache-2.0) in `yaml/native/rs`, driven by `rust_source.h`
 when `TD_YAML_PARSER_RUST` is defined. Only the parser changes; schemas, keys, duplicates,
 merges, aliases, tags, limits, the tape, streams and typed plans are the same C++ code. It is a
@@ -208,7 +208,7 @@ Answers to the design's open questions:
 
 Known differences (all accepted; `differential_exclusions.txt` for rapidyaml, `java_kernel_excluded_rs.txt`
 and `POLICY_DIVERGENCES_RS` in `JavaKernelDifferentialTest` for the Java kernel, applied only to the
-Rust run). The rapidyaml differential: 43,392 decodes, 42,613 equal, 108 where the Rust backend adds
+Rust run). The original granit 2.1.0 differential against rapidyaml covered 43,392 decodes, 42,613 equal, 108 where the Rust backend adds
 a source span rapidyaml omits, 671 explained by 15 classes, 0 unexplained.
 
 - Spec-correct rejections rapidyaml lets through: plain scalars starting with `]`/`}`, empty anchor
@@ -227,11 +227,9 @@ a source span rapidyaml omits, 671 explained by 15 classes, 0 unexplained.
 - Messages (not contractual): under JSON, `[a]: b` reports "YAML complex key" before the schema
   error; with a retained source an empty `|1-`/`|1+` scalar keeps its span (2G84/02, /03).
 
-granit-parser 2.1.0 defects found (both worked around in `events.rs`, to report upstream):
-
-- It accepts `%TAG !e!tag:x,2000:` with no blank between handle and prefix (YAML 1.2.2 [88]).
-- It appends a line break to a clip or keep block scalar whose last content line ends the input
-  without one (`- |\n  a` reads as `"a\n"`; [165] gives `"a"`).
+The adapter checks for a blank between the `%TAG` handle and prefix (YAML 1.2.2 [88])
+and enables granit's `block_scalar_eof_without_line_feed` option so a block scalar ending
+without a line break keeps that spelling ([165]).
 
 The adapter gives granit's unsupported-`%YAML`-major and unpaired-surrogate errors the decoder's
 messages, without the parser flag, as the rapidyaml backend reports them.
