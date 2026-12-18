@@ -2,6 +2,11 @@
 
 ## [0.28.0](https://github.com/elide-dev/truffledata/compare/v0.27.0...v0.28.0) (2026-12-18)
 
+### Guest JSON
+
+* Fresh JSON sessions allocate smaller shared text buffers for wide UTF-16 and unescaped ASCII guest strings on Native Image. Shallow exports start with eight stack entries and grow to the existing depth limit.
+* [PR #210](https://github.com/elide-dev/truffledata/pull/210) measured 15–30% fewer managed bytes per parse on three fixtures against `749bbb70`. The direct session probe included creation and close. The two 1 KiB inputs were about 3% faster, while the 16 KiB result was flat. These figures predate the dependency refresh and do not measure end-to-end JavaScript performance.
+
 ### YAML
 
 * Try an experimental Rust parser behind the existing YAML decoder with [the opt-in Bazel targets](https://github.com/elide-dev/truffledata/blob/v0.28.0/yaml/native/README.md#pure-rust-parser-backend-opt-in-evaluation). Published native libraries still use rapidyaml. The shared C++ handler applies schema, alias and resource policies. There is no Native Image performance claim.
