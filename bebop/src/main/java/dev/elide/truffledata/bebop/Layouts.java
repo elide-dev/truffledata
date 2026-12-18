@@ -42,6 +42,7 @@ final class Layouts {
     static final int ARRAY = 8;
 
     final int shape;
+
     /** The primitive read by BOOL, LONG, DOUBLE, EXACT64 and EXACT128 slots. */
     final Scalar scalar;
 
@@ -90,7 +91,7 @@ final class Layouts {
                 false,
                 optional);
         case DOUBLE -> new Field(name, Field.Kind.FLOAT64, false, optional);
-        case EXACT128 -> new Field(name, Field.Kind.EXACT, false, optional);
+        case EXACT128 -> Field.integer(name, 128, scalar == Scalar.INT128, false, optional);
         case STRING, UUID -> new Field(name, Field.Kind.STRING, false, optional);
         case ROW -> new Field(name, Field.Kind.RECORD, false, optional);
         default -> new Field(name, Field.Kind.ARRAY, false, optional);
@@ -106,6 +107,7 @@ final class Layouts {
 
     final int form;
     final Schema schema;
+
     @CompilationFinal(dimensions = 1)
     final Slot[] slots;
 
@@ -113,7 +115,9 @@ final class Layouts {
     @CompilationFinal(dimensions = 1)
     final int[] offsets;
 
-    /** MESSAGE: field tags. UNION: branch discriminators (ordinal 0 is the discriminator itself). */
+    /**
+     * MESSAGE: field tags. UNION: branch discriminators (ordinal 0 is the discriminator itself).
+     */
     @CompilationFinal(dimensions = 1)
     final int[] tags;
 
@@ -148,6 +152,7 @@ final class Layouts {
   /** The elements of an array, set or map. */
   static final class ArrayLayout {
     final Slot element;
+
     /** Bytes per element, or -1 when elements vary in size. */
     final int stride;
 
@@ -169,7 +174,12 @@ final class Layouts {
   private static final int[] NO_INTS = new int[0];
 
   static final RowLayout TIMESTAMP =
-      fixed("timestamp", new String[] {"seconds", "nanos", "offset_ms"}, Scalar.INT64, Scalar.INT32, Scalar.INT32);
+      fixed(
+          "timestamp",
+          new String[] {"seconds", "nanos", "offset_ms"},
+          Scalar.INT64,
+          Scalar.INT32,
+          Scalar.INT32);
   static final RowLayout DURATION =
       fixed("duration", new String[] {"seconds", "nanos"}, Scalar.INT64, Scalar.INT32);
 
@@ -186,7 +196,8 @@ final class Layouts {
       offset += kinds[i].width();
       fields.add(slots[i].field(names[i], false));
     }
-    return new RowLayout(RowLayout.STRUCT, new Schema(type, fields), slots, offsets, NO_INTS, nodes);
+    return new RowLayout(
+        RowLayout.STRUCT, new Schema(type, fields), slots, offsets, NO_INTS, nodes);
   }
 
   private final Map<Node, RowLayout> rows = new IdentityHashMap<>();
@@ -205,7 +216,8 @@ final class Layouts {
         offsets[i] = offset;
         if (offset >= 0) offset = s.fields[i].fixed() < 0 ? -1 : offset + s.fields[i].fixed();
       }
-      return fill(node, RowLayout.STRUCT, s.name, s.names, s.fields, slots, offsets, NO_INTS, false);
+      return fill(
+          node, RowLayout.STRUCT, s.name, s.names, s.fields, slots, offsets, NO_INTS, false);
     }
     if (node instanceof MessageNode m) {
       Slot[] slots = new Slot[m.fields.length];
@@ -243,8 +255,7 @@ final class Layouts {
     List<Field> fields = new ArrayList<>();
     for (int i = 0; i < nodes.length; i++)
       fields.add(
-          shapeOnly(nodes[i])
-              .field(names[i], optional && !(form == RowLayout.UNION && i == 0)));
+          shapeOnly(nodes[i]).field(names[i], optional && !(form == RowLayout.UNION && i == 0)));
     RowLayout layout = new RowLayout(form, new Schema(type, fields), slots, offsets, tags, nodes);
     rows.put(node, layout);
     for (int i = 0; i < nodes.length; i++) slots[i] = slot(nodes[i]);
@@ -254,7 +265,8 @@ final class Layouts {
   private static Slot shapeOnly(Node node) {
     if (node instanceof ScalarNode s) return scalar(s.kind);
     if (node instanceof EnumNode e) return scalar(e.base.kind);
-    boolean array = node instanceof ArrayNode || node instanceof BytesNode || node instanceof MapNode;
+    boolean array =
+        node instanceof ArrayNode || node instanceof BytesNode || node instanceof MapNode;
     return new Slot(array ? Slot.ARRAY : Slot.ROW, Scalar.BYTE, null, null);
   }
 
@@ -286,10 +298,12 @@ final class Layouts {
       Slot[] slots = {slot(m.key), slot(m.value)};
       int[] offsets = {0, m.key.fixed()};
       Schema schema =
-          new Schema("entry", List.of(slots[0].field("key", false), slots[1].field("value", false)));
+          new Schema(
+              "entry", List.of(slots[0].field("key", false), slots[1].field("value", false)));
       RowLayout entry = new RowLayout(RowLayout.STRUCT, schema, slots, offsets, NO_INTS, parts);
       int stride = m.key.fixed() < 0 || m.value.fixed() < 0 ? -1 : m.key.fixed() + m.value.fixed();
-      return array(new ArrayLayout(new Slot(Slot.ROW, Scalar.BYTE, entry, null), stride, -1, parts));
+      return array(
+          new ArrayLayout(new Slot(Slot.ROW, Scalar.BYTE, entry, null), stride, -1, parts));
     }
     return new Slot(Slot.ROW, Scalar.BYTE, row(node), null);
   }

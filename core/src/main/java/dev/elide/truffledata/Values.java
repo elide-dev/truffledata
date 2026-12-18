@@ -6,9 +6,6 @@ import org.jspecify.annotations.Nullable;
 public final class Values {
   private Values() {}
 
-  private static final java.math.BigDecimal MAX_UINT64 =
-      new java.math.BigDecimal("18446744073709551615");
-
   @TruffleBoundary
   public static Object normalize(@Nullable Object value) {
     if (value == null) return DataNull.INSTANCE;
@@ -178,9 +175,9 @@ public final class Values {
       var width = field.constraints().integer();
       if (width != null) {
         var number = value.decimal();
-        if (number.signum() < 0
-            || number.compareTo(MAX_UINT64) > 0
-            || number.stripTrailingZeros().scale() > 0) throw violation(field, "unsigned width");
+        if (number.stripTrailingZeros().scale() > 0) throw violation(field, "integer scale");
+        if (number.compareTo(width.bigMinimum()) < 0 || number.compareTo(width.bigMaximum()) > 0)
+          throw violation(field, "integer width");
       }
       var decimal = field.constraints().decimal();
       if (decimal != null && value.decimal().signum() != 0) {

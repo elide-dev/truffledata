@@ -241,6 +241,45 @@ class ContractsTest {
     assertThrows(
         ContractViolation.class,
         () -> Values.validate(unsigned, Values.normalize(new BigDecimal("-1"))));
+
+    // 128-bit signed (INT128): [-2^127, 2^127-1]
+    Field i128 = Field.integer("i128", 128, true, false, false);
+    assertEquals(Field.Kind.EXACT, i128.kind());
+    assertEquals(new Constraints.IntegerWidth(128, true), i128.constraints().integer());
+    var i128Max = new java.math.BigInteger("170141183460469231731687303715884105727"); // 2^127 - 1
+    var i128Min = new java.math.BigInteger("-170141183460469231731687303715884105728"); // -2^127
+    Values.validate(i128, Values.normalize(i128Max));
+    Values.validate(i128, Values.normalize(i128Min));
+    Values.validate(i128, Values.normalize(java.math.BigInteger.ZERO));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(i128, Values.normalize(i128Max.add(java.math.BigInteger.ONE))));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(i128, Values.normalize(i128Min.subtract(java.math.BigInteger.ONE))));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(i128, Values.normalize(new BigDecimal("1.5"))));
+
+    // 128-bit unsigned (UINT128): [0, 2^128-1]
+    Field u128 = Field.integer("u128", 128, false, false, false);
+    assertEquals(Field.Kind.EXACT, u128.kind());
+    assertEquals(new Constraints.IntegerWidth(128, false), u128.constraints().integer());
+    var u128Max = new java.math.BigInteger("340282366920938463463374607431768211455"); // 2^128 - 1
+    Values.validate(u128, Values.normalize(u128Max));
+    Values.validate(u128, Values.normalize(java.math.BigInteger.ZERO));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(u128, Values.normalize(u128Max.add(java.math.BigInteger.ONE))));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(u128, Values.normalize(java.math.BigInteger.valueOf(-1))));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(u128, Values.normalize(new BigDecimal("1.5"))));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(i128, Values.normalize(new java.math.BigInteger("2").pow(200))));
   }
 
   @Test

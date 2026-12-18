@@ -28,7 +28,10 @@ public record Field(
     Objects.requireNonNull(constraints);
     var integer = constraints.integer();
     if (integer != null
-        && kind != (integer.bits() == 64 && !integer.signed() ? Kind.EXACT : Kind.INT64))
+        && kind
+            != (integer.bits() == 128 || (integer.bits() == 64 && !integer.signed())
+                ? Kind.EXACT
+                : Kind.INT64))
       throw new IllegalArgumentException("Integer width incompatible with kind");
     var range = constraints.integerRange();
     if (range != null) {
@@ -60,7 +63,7 @@ public record Field(
       String name, int bits, boolean signed, boolean nullable, boolean optional) {
     return new Field(
         name,
-        bits == 64 && !signed ? Kind.EXACT : Kind.INT64,
+        bits == 128 || (bits == 64 && !signed) ? Kind.EXACT : Kind.INT64,
         nullable,
         optional,
         Constraints.NONE.withInteger(new Constraints.IntegerWidth(bits, signed)));
