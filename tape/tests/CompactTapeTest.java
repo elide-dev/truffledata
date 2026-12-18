@@ -6,6 +6,7 @@ import com.oracle.truffle.api.Assumption;
 import dev.elide.myna.values.ValueTape;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CompactTapeTest {
@@ -92,6 +93,28 @@ class CompactTapeTest {
         }
       }
     }
+  }
+
+  private static Owner nestedArrays(int depth) {
+    long[] words = new long[2 * depth + 1];
+    for (int i = 0; i < depth; i++) words[i * 2] = w(8, TapeReader.WIDE, 1, words.length);
+    words[words.length - 1] = w(2, 0, 0, 0);
+    return new Owner(new HeapTape(words, new byte[0], new byte[0], new long[0], new int[0], 0));
+  }
+
+  @Test void exportStackGrowsOnceAndStillEnforcesItsDepthLimit() {
+    for (int depth : new int[]{8, 9, TapeExportNode.MAX_DEPTH}) {
+      Owner owner = nestedArrays(depth);
+      for (int repeat = 0; repeat < 2; repeat++) {
+        JavaSink sink = new JavaSink();
+        assertEquals(depth, TapeExportNode.walk(owner, 0, sink));
+        Object value = sink.result();
+        for (int i = 0; i < depth; i++) value = ((List<?>) value).get(0);
+        assertEquals(Boolean.TRUE, value);
+      }
+    }
+    Owner deep = nestedArrays(TapeExportNode.MAX_DEPTH + 1);
+    assertThrows(IllegalStateException.class, () -> TapeExportNode.walk(deep, 0, new JavaSink()));
   }
 
   @Test void cachedScalarAndArrayInteropChecksTheValueKind() throws Exception {

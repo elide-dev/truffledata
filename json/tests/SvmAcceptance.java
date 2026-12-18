@@ -892,6 +892,21 @@ public final class SvmAcceptance {
    */
   private static void textArenas() {
     var keys = new dev.elide.truffledata.tape.TruffleSink.KeyCache();
+    // ASCII and wide guest strings can use a tight arena. Escapes and Latin-1 may need more room.
+    String prefix = "a".repeat(512);
+    for (String suffix : new String[] {
+        "z", "é", "é".repeat(512), "東", "東".repeat(1024), "🍋".repeat(512), "\\u6771"}) {
+      String doc = "[\"key\",\"" + prefix + suffix + "\"]";
+      try (var session = dev.elide.truffledata.json.JsonSession.open()) {
+        var sink = new dev.elide.truffledata.tape.TruffleSink(keys);
+        session.parse(utf16(doc), sink);
+        var items = (java.util.List<?>) java.util.Objects.requireNonNull(sink.result());
+        require(utf16(prefix + (suffix.startsWith("\\") ? "東" : suffix)).equals(items.get(1)));
+        byte[] arena = latin1Storage((com.oracle.truffle.api.strings.TruffleString) items.get(0));
+        if ("z".equals(suffix)) require(arena.length == doc.length());
+        if ("東".equals(suffix)) require(arena.length == doc.length() * 2);
+      }
+    }
     String big = "y".repeat(70_000);
     byte[] doc =
         ("{\"id\":\"x\",\"\\u00e9t\\u00e9\":\"caf\\u00e9 au lait beyond sixteen bytes\",\"k\":\"\\ud83d\\ude00 中\","
