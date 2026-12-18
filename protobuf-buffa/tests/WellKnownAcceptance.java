@@ -80,6 +80,7 @@ final class WellKnownAcceptance {
                 "Any",
                 List.of(
                     "{}",
+                    "{\"@type\":\"x/google.protobuf.Timestamp\"}",
                     "{\"@type\":\"type.googleapis.com/google.protobuf.Timestamp\",\"value\":\"2000-02-29T00:00:00Z\"}",
                     "{\"name\":\"hello\",\"number\":42,\"@type\":\"custom.example/google.protobuf.Field\"}",
                     "{\"value\":[null,1,{\"x\":true}],\"@type\":\"type.googleapis.com/google.protobuf.Value\"}",
@@ -176,7 +177,6 @@ final class WellKnownAcceptance {
                 "{\"@type\":\"unknown/Nope\"}",
                 "{\"@type\":\"google.protobuf.Field\"}",
                 "{\"@type\":\"x/google.protobuf.Field\",\"@type\":\"x/google.protobuf.Field\"}",
-                "{\"@type\":\"x/google.protobuf.Timestamp\"}",
                 "{\"@type\":\"x/google.protobuf.Timestamp\",\"value\":\"2000-01-01T00:00:00Z\",\"extra\":0}"));
     for (var entry : invalid.entrySet()) {
       ProtoPlan plan = model.type("google.protobuf." + entry.getKey());

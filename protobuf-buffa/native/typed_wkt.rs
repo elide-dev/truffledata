@@ -197,9 +197,6 @@ impl<'a, 'b> Decoder<'a, 'b> {
                 }
                 json.need(b',')?;
             }
-            if !seen {
-                return Err(MALFORMED);
-            }
         }
         self.fields[i].end = self.fields.len() as u32;
         Ok(())

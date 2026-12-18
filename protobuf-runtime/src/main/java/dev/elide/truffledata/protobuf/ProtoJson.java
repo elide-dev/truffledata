@@ -365,10 +365,14 @@ final class ProtoJson {
     if (target.jsonType() == ProtoJsonType.ORDINARY) value = nested.message(target, depth + 1);
     else {
       nested.input.beginObject();
-      if (!nested.input.hasNext() || !nested.input.nextName().equals("value"))
-        throw bad("Missing Any value");
-      value = nested.message(target, depth + 1);
-      if (nested.input.hasNext()) throw bad("Unknown Any member");
+      if (!nested.input.hasNext()) {
+        value = target.newBuilder().build();
+      } else {
+        if (!nested.input.nextName().equals("value"))
+          throw bad("Unknown Any member");
+        value = nested.message(target, depth + 1);
+        if (nested.input.hasNext()) throw bad("Unknown Any member");
+      }
       nested.input.endObject();
     }
     if (nested.input.peek() != JsonToken.END_DOCUMENT) throw bad("Trailing Any input");
