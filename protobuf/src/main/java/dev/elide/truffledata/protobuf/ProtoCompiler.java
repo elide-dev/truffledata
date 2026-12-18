@@ -44,6 +44,9 @@ public final class ProtoCompiler {
               || descriptor.getOptions().getMessageSetWireFormat()))
         throw new ContractViolation("Editions/extensions/MessageSet require an explicit backend");
       List<FieldDescriptor> declared = new ArrayList<>(descriptor.getFields());
+      // Map-entry key/value fields follow stock semantics: both are always serialized, even
+      // when they equal the type default, so they carry explicit presence for encoding.
+      boolean entry = descriptor.getOptions().getMapEntry();
       for (FieldDescriptor extension : extensions)
         if (extension.getContainingType() == descriptor) {
           declared.add(extension);
@@ -83,7 +86,7 @@ public final class ProtoCompiler {
                 kind,
                 field.isRepeated(),
                 field.isMapField(),
-                field.hasPresence(),
+                field.hasPresence() || entry,
                 field.isRequired(),
                 field.isPacked(),
                 oneof == null ? -1 : oneof.getIndex(),
@@ -94,8 +97,7 @@ public final class ProtoCompiler {
       }
       result.put(
           descriptor.getFullName(),
-          new ProtoPlan.Type(
-              descriptor.getFullName(), descriptor.getOptions().getMapEntry(), fields));
+          new ProtoPlan.Type(descriptor.getFullName(), entry, fields));
     }
     if (used.size() != extensions.size())
       throw new ContractViolation("Unreachable extension descriptor");

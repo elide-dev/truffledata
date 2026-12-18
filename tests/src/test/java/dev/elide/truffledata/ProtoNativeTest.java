@@ -1270,6 +1270,78 @@ class ProtoNativeTest {
   }
 
   @Test
+  void mapEntriesWithDefaultKeyAndValueAreAlwaysSerializedMatchingStock() throws Exception {
+    var d = descriptor("truffledata.lossless.Sample");
+    var plan = plan(d.getFullName());
+    var access = new TruffleDataContracts.Access_truffledata$lossless$Sample(plan);
+    // Stock (protobuf-java) always serializes both key and value of a map entry, even when
+    // they equal the type default. The runtime plan, the descriptor-free text parser, and
+    // the generated graph codec must all produce byte-identical output so byte-level round
+    // trips against stock producers/consumers are stable. Previously default key/value
+    // fields were silently dropped from the wire (e.g. `c2 01 00` instead of
+    // `c2 01 04 08 00 10 00`).
+    for (String text :
+        List.of(
+            "counts { key: 0 value: 0 }",
+            "counts { key: 0 value: 5 }",
+            "counts { key: 5 value: 0 }",
+            "children { key: '' value {} }",
+            "children { key: '' value { a: 1 } }",
+            "children { key: 'k' value { a: 0 b: '' } }",
+            "counts { key: 0 value: 0 } children { key: '' value {} }")) {
+      var stock = DynamicMessage.newBuilder(d);
+      TextFormat.getParser().merge(text, stock);
+      byte[] expected = stock.build().toByteArray();
+      assertTrue(expected.length > 0, text);
+      // Decode stock-canonical bytes and re-encode: byte-identical round trip.
+      assertArrayEquals(expected, plan.encode(plan.decode(expected)), text);
+      // Construct via the descriptor-free text parser and encode: byte-identical to stock.
+      assertArrayEquals(expected, plan.encode(plan.parseText(text)), text);
+      // The generated graph codec agrees byte-for-byte on decode and re-encode.
+      assertArrayEquals(expected, access.decode(expected).encode(), text);
+    }
+    // The exact bug-report scenarios: default key/value must not be dropped from the wire.
+    assertArrayEquals(
+        new byte[] {(byte) 0xc2, 1, 4, 8, 0, 16, 0},
+        plan.encode(plan.parseText("counts { key: 0 value: 0 }")));
+    assertArrayEquals(
+        new byte[] {58, 4, 10, 0, 18, 0},
+        plan.encode(plan.parseText("children { key: '' value {} }")));
+    // Decoding stock-canonical bytes does not shrink them on re-encode.
+    byte[] countsStock = {(byte) 0xc2, 1, 4, 8, 0, 16, 0};
+    assertArrayEquals(countsStock, plan.encode(plan.decode(countsStock)));
+    byte[] childrenStock = {58, 4, 10, 0, 18, 0};
+    assertArrayEquals(childrenStock, plan.encode(plan.decode(childrenStock)));
+    // Standalone entry decode-encode is byte-identical, and Builder construction with
+    // explicit default values matches stock too.
+    var countsEntry = plan.nested(plan.schema().indexOf("counts"));
+    byte[] countsEntryBytes = {8, 0, 16, 0};
+    assertArrayEquals(
+        countsEntryBytes, countsEntry.encode(countsEntry.decode(countsEntryBytes)));
+    assertArrayEquals(
+        countsEntryBytes,
+        countsEntry.encode(
+            countsEntry
+                .newBuilder()
+                .set(0, Values.normalize(java.math.BigInteger.ZERO))
+                .set(1, 0L)
+                .build()));
+    var childrenEntry = plan.nested(plan.schema().indexOf("children"));
+    byte[] childrenEntryBytes = {10, 0, 18, 0};
+    assertArrayEquals(
+        childrenEntryBytes,
+        childrenEntry.encode(childrenEntry.decode(childrenEntryBytes)));
+    assertArrayEquals(
+        childrenEntryBytes,
+        childrenEntry.encode(
+            childrenEntry
+                .newBuilder()
+                .set(0, "")
+                .set(1, childrenEntry.nested(1).newBuilder().build())
+                .build()));
+  }
+
+  @Test
   void generatedSlabDecoderMatchesRuntimeProducer() {
     var plan = plan("truffledata.lossless.Sample");
     var decoder = new TruffleDataContracts.SlabDecoder_truffledata$lossless$Sample(plan);
