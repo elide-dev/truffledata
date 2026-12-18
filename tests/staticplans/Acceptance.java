@@ -72,6 +72,18 @@ public final class Acceptance {
     }
     capnp(1); // The upstream writer emits far pointers across segments.
     capnp(64);
+    // A complete frame with a far root pointing to a missing segment or landing pad.
+    for (int count : new int[] {1, 2}) {
+      int table = count * 8;
+      var frame = ByteBuffer.allocate(table + 8 * count).order(ByteOrder.LITTLE_ENDIAN);
+      frame.putInt(0, count - 1).putInt(4, 1);
+      if (count == 2) frame.putInt(8, 1);
+      for (long pointer : new long[] {((long) count << 32) | 2, ((long) (count - 1) << 32) | 10}) {
+        frame.putLong(table, pointer);
+        rejects(DecodeException.class, () -> Sample.PLAN.borrow(frame));
+        check(frame.position() == 0);
+      }
+    }
     check(Arrays.equals(new byte[] {8, 7}, Flat.PLAN.encode(Flat.PLAN.decode(new byte[] {8, 7}))));
     // rkyv::to_bytes(&vec![0x10203040u32, u32::MAX]), also exercised in the Rust producer test.
     byte[] archive =

@@ -10,6 +10,7 @@ Production build settings and performance contracts are unchanged.
 | --- | --- | --- |
 | JSON native sessions | Arbitrary UTF-8/UTF-16/Latin-1 bytes; validation/directory modes; full/partial/repeated decode, retained ownership, reset and recovery; compact-tape structural validation | libFuzzer + ASan/UBSan |
 | YAML native sessions | Arbitrary encoded input; schema, duplicate, merge and alias policies; full/partial/repeated decode, retention, reset and recovery; compact-tape structural validation | libFuzzer + ASan/UBSan |
+| YAML native sessions, Rust parser backend (opt-in, granit-parser) | The same harness and oracle over `//yaml/native:decoder_rs` (`session_rs_replay`, `session_rs_fuzz`) | libFuzzer + ASan/UBSan on C++, `-Zsanitizer=address` on Rust |
 | CSV native indexing | Arbitrary bytes and format, carry derived from preceding chunks, chunk boundaries; each host-supported kernel against scalar entries and carry | libFuzzer + ASan/UBSan |
 | External serialized slabs | Arbitrary bytes and mutations of valid slabs for nine schemas, including a recursive message; reference, bitmap, identity and public-copy agreement including logical usage | Jazzer on JVM |
 | Bebop codec | Arbitrary bytes for ten root types under the general and a strict profile; decoder, allocation-free validator and strict reference agree on acceptance and reason; accepted bytes re-encode and read in place as they decode | Jazzer on JVM |
@@ -31,7 +32,8 @@ upstream instrumented dependency add-on is currently published for that architec
 ```sh
 bazel test --config=asan //tools/fuzz:sanitizer_canary_test \
   //json/native:session_replay //yaml/native:session_replay //csv/native:index_replay
-bazel test --config=asan-rust //protobuf-buffa/native:test
+bazel test --config=asan-rust //protobuf-buffa/native:test //yaml/native/rs:test //yaml/native:session_rs_replay
+bazel test --config=fuzz-rust --nocache_test_results //yaml/native:session_rs_fuzz
 bazel test --config=fuzz --nocache_test_results \
   //json/native:session_fuzz //yaml/native:session_fuzz //csv/native:index_fuzz
 bazel test --nocache_test_results //protobuf-runtime:slab_replay //protobuf-runtime:slab_fuzz
@@ -39,7 +41,7 @@ bazel test --nocache_test_results //bebop/fuzz:replay //bebop/fuzz:campaign
 ```
 
 `*_replay` tests run without sanitizer flags as part of ordinary `//...` testing. Campaigns
-are explicit/manual Bazel targets. Native campaign binaries require `--config=fuzz` so an
+are explicit/manual Bazel targets. Native campaign binaries require `--config=fuzz` (included in `--config=fuzz-rust`) so an
 uninstrumented campaign cannot accidentally report success. `--config=fuzz` instruments native dependencies with
 `fuzzer-no-link`, with libFuzzer's main linked only into the campaign executable. ASan/UBSan
 canaries must emit their expected diagnostic and fail; a clean exit is a failing gate.

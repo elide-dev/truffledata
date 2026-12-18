@@ -5,7 +5,10 @@ package(default_visibility = ["//visibility:public"])
 
 data_java_library(
     name = "jdbc_benchmarks",
-    srcs = glob(["src/main/java/**/*.java"]),
+    srcs = [
+        "src/main/java/dev/elide/truffledata/bench/jdbc/JdbcPipelineBenchmark.java",
+        "src/main/java/dev/elide/truffledata/bench/jdbc/package-info.java",
+    ],
     plugins = ["//bazel:jmh_processor"],
     deps = [
         "//benchmarks:language",

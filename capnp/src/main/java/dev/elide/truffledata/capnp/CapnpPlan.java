@@ -40,7 +40,7 @@ public final class CapnpPlan<R> {
       if (words < 1 || words * 8L != length - 8 || words > limits.traversalLimitInWords)
         throw new DecodeException("Invalid single-segment extent or traversal limit");
       ByteBuffer segment = bytes.slice(start + 8, length - 8).order(ByteOrder.LITTLE_ENDIAN);
-      return new MessageReader(new ByteBuffer[] {segment}, limits).getRoot(root);
+      return readRoot(new ByteBuffer[] {segment});
     }
     long count = Integer.toUnsignedLong(countMinusOne) + 1;
     if (count > 512) throw new DecodeException("Too many segments");
@@ -60,6 +60,18 @@ public final class CapnpPlan<R> {
       offset += size;
     }
     if (offset != length) throw new DecodeException("Trailing data after frame");
-    return new MessageReader(segments, limits).getRoot(root);
+    return readRoot(segments);
+  }
+
+  private R readRoot(ByteBuffer[] segments) {
+    var message = new MessageReader(segments, limits);
+    try {
+      return message.getRoot(root);
+    } catch (IndexOutOfBoundsException invalid) {
+      // capnproto-java follows far pointers before checking the landing pad bounds.
+      var failure = new DecodeException("Root pointer outside the message segments");
+      failure.initCause(invalid);
+      throw failure;
+    }
   }
 }

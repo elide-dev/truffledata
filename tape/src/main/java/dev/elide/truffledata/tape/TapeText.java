@@ -4,6 +4,7 @@ import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.myna.values.ValueTape;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +31,7 @@ public final class TapeText {
   // zero header: text kinds are nonzero), loaded on first use. The tape is immutable while bound.
   private long header;
   // Open containers of the export walk: exclusive end node, sign bit set for objects.
-  final long[] ends = new long[TapeExportNode.MAX_DEPTH];
+  long[] ends = new long[8];
   // YAML frames and tag cursors grow during warm-up, then exports reuse them without allocation.
   AliasExport.@Nullable State aliasState;
   private byte[] scratch = EMPTY;
@@ -41,6 +42,13 @@ public final class TapeText {
 
   TapeText(TapeOwner owner) {
     this.owner = owner;
+  }
+
+  /** Only deep exports need the full stack, and later exports on this cursor reuse it. */
+  @TruffleBoundary
+  long[] growEnds() {
+    ends = Arrays.copyOf(ends, TapeExportNode.MAX_DEPTH);
+    return ends;
   }
 
   /** Rebinds a session's cursor to its next borrowed document. */

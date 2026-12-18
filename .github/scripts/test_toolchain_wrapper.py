@@ -13,7 +13,7 @@ class CompilerWrapperPaths(unittest.TestCase):
     def setUp(self):
         self.scratch = tempfile.TemporaryDirectory(prefix='cc-wrapper-')
         self.addCleanup(self.scratch.cleanup)
-        self.root = Path(self.scratch.name)
+        self.root = Path(self.scratch.name).resolve()  # Match the physical cwd seen by the wrapper on macOS.
         self.execroot = self.root / 'execroot'
         self.execroot.mkdir()
         self.commands = self.root / 'commands'

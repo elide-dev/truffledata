@@ -117,9 +117,12 @@ public final class TapeExportNode extends Node {
       }
       int tag = TapeReader.valueKind(word);
       if (tag == ValueTape.OBJECT || tag == ValueTape.ARRAY) {
-        if (depth == MAX_DEPTH) {
-          CompilerDirectives.transferToInterpreter();
-          throw depthLimit(owner);
+        if (depth == ends.length) {
+          if (depth == MAX_DEPTH) {
+            CompilerDirectives.transferToInterpreter();
+            throw depthLimit(owner);
+          }
+          ends = text.growEnds();
         }
         int field = TapeReader.field(word);
         long count = field == TapeReader.MAX_COUNT ? tape.length(cursor) : field;

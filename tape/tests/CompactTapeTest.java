@@ -6,6 +6,7 @@ import com.oracle.truffle.api.Assumption;
 import dev.elide.myna.values.ValueTape;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CompactTapeTest {
@@ -92,6 +93,54 @@ class CompactTapeTest {
         }
       }
     }
+  }
+
+  private static Owner nestedArrays(int depth) {
+    long[] words = new long[2 * depth + 1];
+    for (int i = 0; i < depth; i++) words[i * 2] = w(8, TapeReader.WIDE, 1, words.length);
+    words[words.length - 1] = w(2, 0, 0, 0);
+    return new Owner(new HeapTape(words, new byte[0], new byte[0], new long[0], new int[0], 0));
+  }
+
+  @Test void exportStackGrowsOnceAndStillEnforcesItsDepthLimit() {
+    for (int depth : new int[]{8, 9, TapeExportNode.MAX_DEPTH}) {
+      Owner owner = nestedArrays(depth);
+      TapeText cursor = new TapeText(owner);
+      owner.adoptCursor(cursor);
+      long[] initial = cursor.ends;
+      assertEquals(8, initial.length);
+      for (int repeat = 0; repeat < 2; repeat++) {
+        long[] before = cursor.ends;
+        JavaSink sink = new JavaSink();
+        assertEquals(depth, TapeExportNode.walk(owner, 0, sink));
+        if (depth == 8 || repeat > 0) assertSame(before, cursor.ends);
+        else assertNotSame(initial, cursor.ends);
+        Object value = sink.result();
+        for (int i = 0; i < depth; i++) value = ((List<?>) value).get(0);
+        assertEquals(Boolean.TRUE, value);
+      }
+    }
+    Owner deep = nestedArrays(TapeExportNode.MAX_DEPTH + 1);
+    assertThrows(IllegalStateException.class, () -> TapeExportNode.walk(deep, 0, new JavaSink()));
+  }
+
+  @Test void growthPreservesObjectKeysAndDifferentParentEnds() {
+    // {"a":[[[[[[[[true]]]]]]]],"b":false} grows at the eighth nested array.
+    long[] words = new long[22];
+    words[0] = w(9, TapeReader.WIDE, 2, words.length);
+    words[2] = w(7, TapeReader.ASCII | TapeReader.KEY, 1, 0);
+    for (int i = 3; i < 19; i += 2) words[i] = w(8, TapeReader.WIDE, 1, 20);
+    words[19] = w(2, 0, 0, 0);
+    words[20] = w(7, TapeReader.ASCII | TapeReader.KEY, 1, 1);
+    words[21] = w(1, 0, 0, 0);
+    Owner owner = new Owner(new HeapTape(words, new byte[0], new byte[]{'a', 'b'}, new long[0], new int[0], 4));
+    JavaSink sink = new JavaSink();
+    assertEquals(9, TapeExportNode.walk(owner, 0, sink));
+    var result = (java.util.Map<?, ?>) sink.result();
+    assertEquals(Boolean.FALSE, result.get("b"));
+    Object value = result.get("a");
+    for (int i = 0; i < 8; i++) value = ((List<?>) value).get(0);
+    assertEquals(Boolean.TRUE, value);
   }
 
   @Test void cachedScalarAndArrayInteropChecksTheValueKind() throws Exception {

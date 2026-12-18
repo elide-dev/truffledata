@@ -299,3 +299,13 @@ Use paired Native Image evidence for performance decisions. Land after green
 CI, use the shared release signer for the tag and both distributions, publish
 to Elide Maven and GitHub and verify the public artifacts. Central remains
 deferred under #28. Keep transport implementation outside TruffleData.
+
+# 0.28.0 release authorization
+
+Sam requested including #107, fixing filed bugs, updating dependencies and issuing
+a release after green main CI. Track Trufflecheck separately. Use the shared signer
+for the tag, Elide Maven and GitHub, verify the published artifacts and keep Central
+deferred under #28. Do not move builds or staging to unclemax without permission.
+Sam subsequently requested reviewing and enhancing #210 for this release.
+The paired direct Native Image measurements are recorded in #210. CodSpeed's
+#107 wall-time alert compared unlike machines across all 13 changed cases.

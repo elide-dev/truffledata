@@ -1,6 +1,6 @@
 # Native JSON decoder
 
-The C++ decoder runs its checked stage2 grammar over simdjson 5.1.1's stage1 structural index into the compact tape, without an intermediate DOM. Myna ABI v4 is available on demand for interchange. Typed plans write fixed scalar
+The C++ decoder runs its checked stage2 grammar over simdjson 5.4.1's stage1 structural index into the compact tape, without an intermediate DOM. Myna ABI v4 is available on demand for interchange. Typed plans write fixed scalar
 slots instead. Both sit behind one versioned C ABI, `json.seam` (application ABI 10),
 which generates the direct SVM `@CFunction` bindings and JVM FFM handles. The Java
 owners, guest interop, export and snapshot contracts are described in

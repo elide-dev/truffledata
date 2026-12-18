@@ -892,6 +892,31 @@ public final class SvmAcceptance {
    */
   private static void textArenas() {
     var keys = new dev.elide.truffledata.tape.TruffleSink.KeyCache();
+    // ASCII and wide guest strings can use a tight arena. Escapes and Latin-1 may need more room.
+    String prefix = "a".repeat(512);
+    for (String suffix : new String[] {
+        "z", "é", "é".repeat(512), "東", "東".repeat(1024), "🍋".repeat(512), "\\u6771"}) {
+      String doc = "[\"key\",\"" + prefix + suffix + "\"]";
+      try (var session = dev.elide.truffledata.json.JsonSession.open()) {
+        var sink = new dev.elide.truffledata.tape.TruffleSink(keys);
+        session.parse(utf16(doc), sink);
+        var items = (java.util.List<?>) java.util.Objects.requireNonNull(sink.result());
+        require(utf16(prefix + (suffix.startsWith("\\") ? "東" : suffix)).equals(items.get(1)));
+        byte[] arena = latin1Storage((com.oracle.truffle.api.strings.TruffleString) items.get(0));
+        if ("z".equals(suffix)) require(arena.length == doc.length());
+        if ("東".equals(suffix)) require(arena.length == doc.length() * 2);
+        // A smaller second parse must not overwrite the previous shared storage, even
+        // when the first parse used a tight buffer and both inputs use the same encoding.
+        var next = new dev.elide.truffledata.tape.TruffleSink(keys);
+        String replacement = "[\"new\",\"" + suffix + "\"]";
+        session.parse(utf16(replacement), next);
+        var later = (java.util.List<?>) java.util.Objects.requireNonNull(next.result());
+        require(utf16("new").equals(later.get(0)));
+        require(latin1Storage((com.oracle.truffle.api.strings.TruffleString) later.get(0)) != arena);
+        require(utf16("key").equals(items.get(0)));
+        require(utf16(prefix + (suffix.startsWith("\\") ? "東" : suffix)).equals(items.get(1)));
+      }
+    }
     String big = "y".repeat(70_000);
     byte[] doc =
         ("{\"id\":\"x\",\"\\u00e9t\\u00e9\":\"caf\\u00e9 au lait beyond sixteen bytes\",\"k\":\"\\ud83d\\ude00 中\","

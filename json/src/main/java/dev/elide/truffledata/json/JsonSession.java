@@ -1,6 +1,7 @@
 package dev.elide.truffledata.json;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
+import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.json.generated.JsonConstants;
 import dev.elide.truffledata.json.generated.JsonConstants.DecodeFlags;
@@ -177,6 +178,18 @@ public final class JsonSession extends TapeSession<JsonMessage> {
     @Override
     protected void decode(MemorySegment data, long length) {
       throw new UnsupportedOperationException("Static-image sessions decode byte arrays");
+    }
+
+    @Override
+    protected long textCapacity(int length, int encoding, @Nullable TruffleString ascii) {
+      // One UTF-16 input unit produces at most one output unit. Quotes pay for alignment.
+      if (encoding == UTF16) return length;
+      // ASCII guest input can widen only through escapes. For Latin-1 the native converter
+      // reserves the decoded UTF-8 byte count before trying the compact representation.
+      if (ascii != null
+          && ascii.byteIndexOfCodePointUncached('\\', 0, length, TruffleString.Encoding.UTF_8) < 0)
+        return length;
+      return super.textCapacity(length, encoding, ascii);
     }
 
     @Override
