@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.28.0](https://github.com/elide-dev/truffledata/compare/v0.27.0...v0.28.0) (2026-12-18)
+
+### YAML
+
+* Try an experimental Rust parser behind the existing YAML decoder with [the opt-in Bazel targets](https://github.com/elide-dev/truffledata/blob/v0.28.0/yaml/native/README.md#pure-rust-parser-backend-opt-in-evaluation). Published native libraries still use rapidyaml. The shared C++ handler applies schema, alias and resource policies. There is no Native Image performance claim.
+
+### Fixes
+
+* Reject malformed Cap’n Proto root pointers with `DecodeException` on both single-segment and multi-segment frames.
+* Size protobuf slab budgets using the schema, retain default map keys and values on the wire, accept lowercase group names in text format and handle type-only well-known `Any` payloads. Reject invalid oneofs in well-known types.
+* End streamed borrows before clearing tracking, read compact numbers without source spans on alias-free formats, enforce Bebop’s 128-bit integer bounds and finish open CSV records before writing deferred headers.
+
+### Dependencies
+
+* The BOM targets Elide GraalVM `25.7.0-elide.8`. Update the GraalVM repository URL alongside the BOM. Myna remains at 0.28.0 and the Elide toolchain at 2026.12.3.
+* Update simdjson to 5.4.1, including the standalone JSON crate, and refresh the Bazel, Rust and Java test dependencies.
+
 ## [0.27.0](https://github.com/elide-dev/truffledata/compare/v0.26.0...v0.27.0) (2026-12-17)
 
 ### Features
