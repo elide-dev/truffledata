@@ -128,7 +128,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-rkyv-bindings` | Generated native bindings, pulled in by the rkyv reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.8`**. The example below uses the 0.28.0 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.8`**. The example below uses the 0.28.1 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -139,17 +139,22 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.8")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.28.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.28.1"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.28.0](https://github.com/elide-dev/truffledata/releases/tag/v0.28.0) includes
+[Release 0.28.1](https://github.com/elide-dev/truffledata/releases/tag/v0.28.1) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
 Buffa, JSON, YAML, CSV and rkyv native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+
+Release **0.28.1** updates the opt-in Truffle cells runtime to Myna 0.28.1 for
+parent cleanup, buffer coercion and unsigned argument fixes. Each Javadoc JAR now
+includes [Elide Doclet](https://github.com/elide-dev/doclet) HTML and Markdown
+pages, `llms.txt` and a versioned `api.json` model.
 
 Release **0.28.0** fixes protobuf compatibility, Cap’n Proto frame rejection, CSV headers,
 Bebop integer bounds and tape borrowing. The [experimental Rust YAML parser](yaml/native/README.md#pure-rust-parser-backend-opt-in-evaluation)

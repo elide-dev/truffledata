@@ -9,7 +9,7 @@ import java.util.Objects;
 
 /**
  * Thread-confined YAML parser, arena, and borrowed-document lifetime: the native decoder (static
- * archive in a native image, {@code yaml_shared} through {@link YamlJvm} on a JVM) or the pure-Java
+ * archive in a native image, {@code yaml_shared} through {@code YamlJvm} on a JVM) or the pure-Java
  * kernel ({@code truffledata-yaml-java}), which implement the same semantics.
  */
 public final class YamlSession extends TapeSession<YamlMessage> {

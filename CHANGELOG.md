@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.28.1](https://github.com/elide-dev/truffledata/compare/v0.28.0...v0.28.1) (2026-12-18)
+
+### API documentation
+
+* Browse the [Elide Doclet 0.10.0](https://github.com/elide-dev/doclet/releases/tag/v0.10.0) reference offline by extracting a Javadoc JAR and opening `index.html`. Each JAR also includes Markdown pages, `llms.txt`, `llms-full.txt` and `api.json`.
+
+### Fixes
+
+* Update the shared Truffle cells runtime to [Myna 0.28.1](https://github.com/elide-dev/myna/releases/tag/v0.28.1). A failing parent destructor no longer prevents sibling cleanup. Call-scoped coercions report guest errors for buffers without a size, and strict unsigned parameters accept raw bits from results and constants.
+* The four cells routes remain opt-in. GraalVM and the Elide toolchain are unchanged.
+
 ## [0.28.0](https://github.com/elide-dev/truffledata/compare/v0.27.0...v0.28.0) (2026-12-18)
 
 ### Guest JSON

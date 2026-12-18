@@ -48,6 +48,8 @@ def classifier_attachments(static, shared, neutral = {}, manifests = False):
         for setting, (classifier, extension, bitcode) in CLASSIFIERS.items()
     })
 
+_NODE_TOOLCHAIN = "@rules_nodejs//nodejs:toolchain_type"
+
 def _publication_impl(ctx):
     version = ctx.attr._version[VersionInfo].value
     if not version or any([c not in "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-" for c in version.elems()]):
@@ -89,17 +91,19 @@ def _publication_impl(ctx):
     licenses = ctx.files._licenses + ctx.files.extra_licenses
     for suffix, source in [(".jar", info.runtime_output_jars[0]), ("-sources.jar", info.source_jars[0]), ("-javadoc.jar", info.source_jars[0])]:
         output = ctx.actions.declare_file(prefix + suffix)
+        docs = suffix == "-javadoc.jar"
+        renderer = [ctx.file._doclet, ctx.toolchains[_NODE_TOOLCHAIN].nodeinfo.node] if docs else []
         ctx.actions.run(
             executable = ctx.executable._publication,
             arguments = [
-                "javadoc" if suffix == "-javadoc.jar" else "jar",
+                "javadoc" if docs else "jar",
                 output.path,
                 runtime.java_home,
                 source.path,
                 ":".join([f.path for f in info.transitive_compile_time_jars.to_list()]),
-            ] + [f.path for f in licenses],
+            ] + ([artifact, version] if docs else []) + [f.path for f in renderer + licenses],
             inputs = depset([source] + licenses, transitive = [info.transitive_compile_time_jars]),
-            tools = runtime.files,
+            tools = depset(renderer, transitive = [runtime.files]),
             outputs = [output],
             mnemonic = "PublicationJar",
         )
@@ -183,8 +187,10 @@ native_attachments = rule(
 
 maven_publication = rule(
     implementation = _publication_impl,
+    toolchains = [_NODE_TOOLCHAIN],
     attrs = {
         "library": attr.label(providers = [JavaInfo], mandatory = True),
+        "_doclet": attr.label(default = "@elide_doclet//file", allow_single_file = True, cfg = "exec"),
         "_publication": attr.label(default = "//bazel:publication.sh", executable = True, cfg = "exec", allow_single_file = True),
         "_java_runtime": attr.label(default = "@bazel_tools//tools/jdk:current_java_runtime", cfg = "exec"),
         "extra_licenses": attr.label_list(allow_files = True),

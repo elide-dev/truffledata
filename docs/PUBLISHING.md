@@ -366,6 +366,10 @@ linux-aarch64 RBE and locally on macOS; linux-x86_64 runs them in `bazel test //
 The working publisher adds Javadoc jars, Gradle `.module` metadata, and
 `MIT OR Apache-2.0` license metadata and resources. Javadocs are generated from
 the same source jars and dependency classpaths as the binary publication.
+Starting with 0.28.1, Bazel runs [Elide Doclet](https://github.com/elide-dev/doclet)
+with a pinned Node.js toolchain. Extract a module's Javadoc JAR and open
+`index.html` to browse its API offline. The archive also includes Markdown pages,
+`llms.txt`, `llms-full.txt` and the module's `api.json` model.
 Gradle metadata carries API/runtime variants and BOM constraints; consumers
 still configure the Elide repository for the GraalVM fork dependencies.
 

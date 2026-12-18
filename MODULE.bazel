@@ -1,6 +1,6 @@
 module(
     name = "truffledata",
-    version = "0.28.0",  # x-release-please-version
+    version = "0.28.1",  # x-release-please-version
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
@@ -323,6 +323,19 @@ http_archive(
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
+# The Elide Doclet renders its bundled site with Node on the execution platform.
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "24.22.1")
+
+http_file(
+    name = "elide_doclet",
+    downloaded_file_path = "elide-doclet.jar",
+    sha256 = "b1307bf3e167296970cc68afde342c42b7d4437278ebdb57f610d82cb410144b",
+    urls = ["https://maven.elide.dev/dev/elide/elide-doclet/0.10.0/elide-doclet-0.10.0.jar"],
+)
+
 http_file(
     name = "protovalidate_schema",
     downloaded_file_path = "validate.proto",
@@ -423,10 +436,10 @@ use_repo(crate, crates = "truffledata_crates", simdutf_src = "truffledata_crates
 http_archive(
     name = "myna",
     build_file = "//bazel:myna.BUILD",
-    sha256 = "645493483dc6ff2b0af8c96aec7bee2290fcef690e93bf1e13805e8be0828a21",
-    strip_prefix = "myna-0.28.0",
+    sha256 = "b2464fbf8804b1b1e70b79adb047293ead9796b8daa2289d2037cb89a0c9ea3c",
+    strip_prefix = "myna-0.28.1",
     type = "tar.gz",
-    urls = ["https://github.com/elide-dev/myna/releases/download/v0.28.0/myna-source-0.28.0.tar.gz"],
+    urls = ["https://github.com/elide-dev/myna/releases/download/v0.28.1/myna-source-0.28.1.tar.gz"],
 )
 
 # Production JSON adapter: match the parser qualified by Myna's value ABI tests.

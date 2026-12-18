@@ -157,6 +157,12 @@ class PublicationTest(unittest.TestCase):
                     self.assertEqual(get('version'), version if coordinate.startswith('dev.elide:') else locked_versions[coordinate])
                 self.assertEqual(actual, expected)
                 if module != 'bom':
+                    with zipfile.ZipFile(str(prefix) + '-javadoc.jar') as docs:
+                        model = json.loads(docs.read('api.json'))
+                        self.assertEqual(model['module']['name'], artifact)
+                        self.assertEqual(model['module']['version'], version)
+                        for page in ('index.html', 'index.md', 'llms.txt', 'llms-full.txt', 'assets/apidocs.css'):
+                            self.assertTrue(docs.read(page).strip(), (artifact, page))
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         names = jar.namelist()
                         self.assertTrue(any(n.endswith('.class') for n in names))

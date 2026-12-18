@@ -309,3 +309,11 @@ deferred under #28. Do not move builds or staging to unclemax without permission
 Sam subsequently requested reviewing and enhancing #210 for this release.
 The paired direct Native Image measurements are recorded in #210. CodSpeed's
 #107 wall-time alert compared unlike machines across all 13 changed cases.
+
+# 0.28.1 release authorization
+
+Sam requested Myna 0.28.1, a direct push to main once Myna is public, and a
+TruffleData 0.28.1 release after green main checks. Use the shared release signer
+for the tag and both distributions. Verify the public Elide Maven and GitHub files.
+Central remains deferred under #28. Keep work local to this Mac and standard CI
+and BuildBuddy workers. Do not use unclemax without Sam's permission.
