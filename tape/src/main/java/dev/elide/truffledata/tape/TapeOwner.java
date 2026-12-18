@@ -259,13 +259,13 @@ public abstract class TapeOwner {
   @TruffleBoundary
   final String numberText(long node) {
     check();
-    if (!format().hasAliases()) return lexicalText(node);
     // A 0 lexical span is the tape ABI's "producer has no source token" state: quoted and block
     // scalars published under retainSource=false (the YAML default), including tagged numbers
     // such as !!int "..." or !!float "...". The pooled digits of a DECIMAL and the compact
     // value of every other number kind still spell the number, so answer from them rather than
     // throwing out of number interop. "Number spelling is available regardless" (docs/YAML.md).
     if (lexical(node) == 0) return numberFallback(node);
+    if (!format().hasAliases()) return lexicalText(node);
     // Preserve exact decimal digits when the input already has JSON grammar. YAML-specific
     // spellings normalize without rounding through binary64; radix/sexagesimal forms use bits.
     String spelling = lexicalText(node).replace("_", "");
