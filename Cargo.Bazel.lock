@@ -1,5 +1,5 @@
 {
-  "checksum": "7d2f31e7f5e842ae287acbf2663e545cada311786329f9f3f07bc94c2317fd17",
+  "checksum": "b9a81291e359e22e383e628315936780d4d34ae3fff00a8f8c246332d0b94ef8",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"
@@ -13,6 +13,35 @@
     ]
   },
   "crates": {
+    "arraydeque 0.5.1": {
+      "common_attrs": {
+        "edition": "2021"
+      },
+      "library_target_name": "arraydeque",
+      "license": "MIT/Apache-2.0",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "arraydeque",
+      "package_url": "https://github.com/andylokandy/arraydeque",
+      "repository": {
+        "Http": {
+          "sha256": "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236",
+          "url": "https://static.crates.io/crates/arraydeque/0.5.1/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "arraydeque",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "0.5.1"
+    },
     "bitflags 2.13.2": {
       "common_attrs": {
         "edition": "2021"
@@ -410,6 +439,49 @@
         }
       ],
       "version": "0.1.5"
+    },
+    "granit-parser 2.1.0": {
+      "common_attrs": {
+        "crate_features": [
+          "error_messages",
+          "std"
+        ],
+        "deps": [
+          {
+            "id": "arraydeque 0.5.1",
+            "target": "arraydeque"
+          },
+          {
+            "id": "smallvec 1.16.6",
+            "target": "smallvec"
+          }
+        ],
+        "edition": "2021"
+      },
+      "library_target_name": "granit_parser",
+      "license": "MIT OR Apache-2.0",
+      "license_file": "LICENSE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "granit-parser",
+      "package_url": "https://github.com/bourumir-wyngs/granit-parser",
+      "repository": {
+        "Http": {
+          "sha256": "05f05586d4d4df3d47123207826c40b252728b438a1a07bad3c01ee6bea401df",
+          "url": "https://static.crates.io/crates/granit-parser/2.1.0/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "granit_parser",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "2.1.0"
     },
     "hashbrown 0.15.5": {
       "common_attrs": {
@@ -1398,6 +1470,35 @@
       ],
       "version": "0.1.5"
     },
+    "smallvec 1.16.6": {
+      "common_attrs": {
+        "edition": "2018"
+      },
+      "library_target_name": "smallvec",
+      "license": "MIT OR Apache-2.0",
+      "license_file": "LICENSE-APACHE",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "smallvec",
+      "package_url": "https://github.com/smallvec/smallvec",
+      "repository": {
+        "Http": {
+          "sha256": "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59",
+          "url": "https://static.crates.io/crates/smallvec/1.16.6/download"
+        }
+      },
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "smallvec",
+            "crate_root": "src/lib.rs"
+          }
+        }
+      ],
+      "version": "1.16.6"
+    },
     "smoothutf8 0.2.3": {
       "common_attrs": {
         "edition": "2021"
@@ -1726,6 +1827,34 @@
       ],
       "version": "0.1.0"
     },
+    "truffledata-yaml-parser 0.1.0": {
+      "common_attrs": {
+        "deps": [
+          {
+            "id": "granit-parser 2.1.0",
+            "target": "granit_parser"
+          }
+        ],
+        "edition": "2024"
+      },
+      "library_target_name": "truffledata_yaml_parser",
+      "license": "MIT OR Apache-2.0",
+      "license_ids": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "name": "truffledata-yaml-parser",
+      "repository": null,
+      "targets": [
+        {
+          "Library": {
+            "crate_name": "truffledata_yaml_parser",
+            "crate_root": "lib.rs"
+          }
+        }
+      ],
+      "version": "0.1.0"
+    },
     "unicode-ident 1.0.27": {
       "common_attrs": {
         "edition": "2021"
@@ -1800,6 +1929,7 @@
     "bytes 1.12.2",
     "csv 1.4.0",
     "csv-core 0.1.13",
+    "granit-parser 2.1.0",
     "rkyv 0.8.18",
     "serde_json 1.0.157",
     "simdutf 0.7.0"
@@ -1808,6 +1938,7 @@
   "workspace_members": {
     "truffledata-buffa 0.2.0": "protobuf-buffa/native",
     "truffledata-csv-probe 0.1.0": "benchmarks/comparison/csv-probe",
-    "truffledata-rkyv 0.1.0": "rkyv/native"
+    "truffledata-rkyv 0.1.0": "rkyv/native",
+    "truffledata-yaml-parser 0.1.0": "yaml/native/rs"
   }
 }
