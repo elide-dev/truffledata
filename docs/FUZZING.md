@@ -32,7 +32,8 @@ upstream instrumented dependency add-on is currently published for that architec
 ```sh
 bazel test --config=asan //tools/fuzz:sanitizer_canary_test \
   //json/native:session_replay //yaml/native:session_replay //csv/native:index_replay
-bazel test --config=asan-rust //protobuf-buffa/native:test
+bazel test --config=asan-rust //protobuf-buffa/native:test //yaml/native/rs:test //yaml/native:session_rs_replay
+bazel test --config=fuzz-rust --nocache_test_results //yaml/native:session_rs_fuzz
 bazel test --config=fuzz --nocache_test_results \
   //json/native:session_fuzz //yaml/native:session_fuzz //csv/native:index_fuzz
 bazel test --nocache_test_results //protobuf-runtime:slab_replay //protobuf-runtime:slab_fuzz
@@ -40,7 +41,7 @@ bazel test --nocache_test_results //bebop/fuzz:replay //bebop/fuzz:campaign
 ```
 
 `*_replay` tests run without sanitizer flags as part of ordinary `//...` testing. Campaigns
-are explicit/manual Bazel targets. Native campaign binaries require `--config=fuzz` so an
+are explicit/manual Bazel targets. Native campaign binaries require `--config=fuzz` (included in `--config=fuzz-rust`) so an
 uninstrumented campaign cannot accidentally report success. `--config=fuzz` instruments native dependencies with
 `fuzzer-no-link`, with libFuzzer's main linked only into the campaign executable. ASan/UBSan
 canaries must emit their expected diagnostic and fail; a clean exit is a failing gate.
