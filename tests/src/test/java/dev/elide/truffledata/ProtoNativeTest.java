@@ -956,6 +956,37 @@ class ProtoNativeTest {
   }
 
   @Test
+  void descriptorFreeTextGroupAcceptsCanonicalLowercaseAndCapitalizedSpellings()
+      throws Exception {
+    var legacy = descriptor("truffledata.lossless.Legacy");
+    var legacyPlan = plan(legacy.getFullName());
+    for (String accepted :
+        List.of(
+            "Old { value: 9 } status: FIRST",
+            "old { value: 9 } status: FIRST")) {
+      var stockExpected = DynamicMessage.newBuilder(legacy);
+      TextFormat.getParser().merge(accepted, stockExpected);
+      assertEquals(
+          stockExpected.build(),
+          DynamicMessage.parseFrom(legacy, legacyPlan.encode(legacyPlan.parseText(accepted))),
+          accepted);
+    }
+    assertArrayEquals(
+        legacyPlan.encode(legacyPlan.parseText("Old { value: 9 } status: FIRST")),
+        legacyPlan.encode(legacyPlan.parseText("old { value: 9 } status: FIRST")));
+    String allCaps = "OLD { value: 9 } status: FIRST";
+    assertThrows(
+        TextFormat.ParseException.class,
+        () -> TextFormat.getParser().merge(allCaps, DynamicMessage.newBuilder(legacy)));
+    assertThrows(ContractViolation.class, () -> legacyPlan.parseText(allCaps), allCaps);
+    String partial = "oldish { value: 9 } status: FIRST";
+    assertThrows(
+        TextFormat.ParseException.class,
+        () -> TextFormat.getParser().merge(partial, DynamicMessage.newBuilder(legacy)));
+    assertThrows(ContractViolation.class, () -> legacyPlan.parseText(partial), partial);
+  }
+
+  @Test
   void descriptorFreeTextRejectsMalformedAndBudgetedInputs() {
     var plan = plan("truffledata.lossless.Sample");
     for (String text :

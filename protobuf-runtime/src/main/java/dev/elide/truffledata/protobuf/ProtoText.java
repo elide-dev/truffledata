@@ -93,11 +93,12 @@ final class ProtoText {
       int ordinal = -1;
       for (int i = 0; i < plan.size(); i++) {
         var field = plan.field(i);
-        String textName =
-            field.kind() == ProtoPlan.Kind.GROUP
-                ? field.typeName().substring(field.typeName().lastIndexOf('.') + 1)
-                : field.name();
-        if (textName.equals(name)) {
+        boolean matches = field.name().equals(name);
+        if (!matches && field.kind() == ProtoPlan.Kind.GROUP) {
+          String typeName = field.typeName();
+          matches = typeName.substring(typeName.lastIndexOf('.') + 1).equals(name);
+        }
+        if (matches) {
           ordinal = i;
           break;
         }

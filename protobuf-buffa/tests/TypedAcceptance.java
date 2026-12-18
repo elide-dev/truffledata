@@ -1985,6 +1985,20 @@ final class TypedAcceptance {
                     contract.encode(contract.decode(unknown)), contract.encode(parsed.snapshot())),
                 "unknown enum snapshot");
           }
+          try (var cap = compiled.parseText("Old { value: 9 } status: FIRST", NATIVE);
+              var low = compiled.parseText("old { value: 9 } status: FIRST", NATIVE)) {
+            equal(contract.parseText("Old { value: 9 } status: FIRST"), cap.row());
+            equal(contract.parseText("old { value: 9 } status: FIRST"), low.row());
+            Acceptance.check(
+                Arrays.equals(contract.encode(cap.snapshot()), contract.encode(low.snapshot())),
+                "lowercase and capitalized group spellings produce identical bytes");
+          }
+          Acceptance.rejects(
+              () -> compiled.parseText("OLD { value: 9 } status: FIRST", NATIVE),
+              ContractViolation.class);
+          Acceptance.rejects(
+              () -> compiled.parseText("oldish { value: 9 } status: FIRST", NATIVE),
+              ContractViolation.class);
         }
       }
     }

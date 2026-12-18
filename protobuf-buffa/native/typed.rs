@@ -88,7 +88,16 @@ impl<'a> Schema<'a> {
         let mut found = None;
         for i in 0..self.word(self.ty(ty)?)? {
             let f = self.field(ty, i)?;
-            if f.schema.text(f.at + 24)? == name || (json && f.schema.text(f.at + 32)? == name) {
+            let text_name = f.schema.text(f.at + 24)?;
+            let matches = text_name == name
+                || (json && f.schema.text(f.at + 32)? == name)
+                || (f.kind()? == 10
+                    && name.len() == text_name.len()
+                    && name
+                        .bytes()
+                        .zip(text_name.bytes())
+                        .all(|(n, t)| n == t.to_ascii_lowercase()));
+            if matches {
                 if found.is_some() {
                     return Err(MALFORMED);
                 }
@@ -850,5 +859,91 @@ mod tests {
             assert!(decode(&schema(5), input.as_bytes(), 2, &mut [], 100, 100, 4, 4096).is_err());
         }
         assert!(decode(&schema(9), &[10, 1, 255], 0, &mut [], 100, 100, 4, 1024).is_err());
+    }
+
+    fn group_schema() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for word in [
+            0x54444233u32,
+            1,
+            12,
+            1,
+            0,
+            0,
+            0,
+            7,
+            10,
+            0,
+            0,
+            0,
+            0,
+            68,
+            3,
+            71,
+            3,
+        ] {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        bytes.extend_from_slice(b"Oldold");
+        bytes
+    }
+
+    #[test]
+    fn group_field_text_name_matches_lowercase_and_capitalized_spellings() {
+        let s = group_schema();
+        let schema = Schema(&s);
+        assert_eq!(schema.name(0, "Old", false).unwrap().ordinal, 0);
+        assert_eq!(schema.name(0, "old", false).unwrap().ordinal, 0);
+        assert_eq!(schema.name(0, "Old", true).unwrap().ordinal, 0);
+        assert_eq!(schema.name(0, "old", true).unwrap().ordinal, 0);
+        assert!(matches!(schema.name(0, "OLD", false), Err(MALFORMED)));
+        assert!(matches!(schema.name(0, "OLD", true), Err(MALFORMED)));
+        for token in ["Other", "older", "oLd", "Oldish", "ol", "Oldy", "old "].into_iter() {
+            assert!(
+                matches!(schema.name(0, token, false), Err(MALFORMED)),
+                "text path: expected rejection of {token:?}"
+            );
+            assert!(
+                matches!(schema.name(0, token, true), Err(MALFORMED)),
+                "json path: expected rejection of {token:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn group_field_end_to_end_text_accepts_both_spellings_and_rejects_all_caps() {
+        let s = group_schema();
+        for input in ["Old <>", "old <>"].into_iter() {
+            let mut payload = [0u8; 64];
+            let index = decode(
+                &s,
+                input.as_bytes(),
+                Format::TEXT.0,
+                &mut payload,
+                100,
+                100,
+                4,
+                1024,
+            )
+            .unwrap_or_else(|e| panic!("parsing {input:?} failed: {:?}", e));
+            assert_eq!(index.len(), 1, "expected exactly one field for {input:?}");
+            assert_eq!(
+                (index[0].number, index[0].wire),
+                (1, 10),
+                "expected group field kind and ordinal for {input:?}"
+            );
+            assert_eq!(index[0].length, 0, "empty group body for {input:?}");
+            assert_eq!(index[0].end, 1, "group field closes at itself when empty for {input:?}");
+        }
+        let mut payload = [0u8; 64];
+        for input in [b"OLD <>".as_slice(), b"Other <>".as_slice(), b"ol <>".as_slice()].into_iter() {
+            assert!(
+                matches!(
+                    decode(&s, input, Format::TEXT.0, &mut payload, 100, 100, 4, 1024),
+                    Err(MALFORMED)
+                ),
+                "expected end-to-end rejection of {input:?}"
+            );
+        }
     }
 }
