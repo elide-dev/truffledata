@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.oracle.truffle.api.Assumption;
 import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.interop.UnsupportedMessageException;
+import com.oracle.truffle.api.strings.TruffleString;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
@@ -21,8 +22,11 @@ import org.junit.jupiter.api.Test;
  *
  * <p>These tests build the tapes by hand (no native library) through the published {@link
  * TapeBuilder} over a YAML-format owner that takes its lexical span from the tape itself, so the
- * {@code hasAliases()} branch of {@link TapeOwner#numberText(long)} is the one exercised. The
- * end-to-end behavior across both YAML kernels is covered by
+ * {@code hasAliases()} branch of {@link TapeOwner#numberText(long)} is the one exercised. Span-0
+ * numbers are also covered on an alias-free owner built through the public {@link TapeBorrow} with
+ * {@code TapeFormat.of("JSON")} (no alias metadata, so {@code hasAliases()} is false), pinning the
+ * contract that the 0-span fallback answers from the compact value / pooled digits on every format.
+ * The end-to-end behavior across both YAML kernels is covered by
  * {@code yaml/tests/YamlDecimalZeroSpanTest.java}.
  */
 class TapeBuilderDecimalRawSpanTest {
@@ -72,6 +76,19 @@ class TapeBuilderDecimalRawSpanTest {
     long raw = ((long) 0 << 32) | token.length;
     b.decimalValue(token, raw, 0);
     return owner(b.build(0)).root();
+  }
+
+  /** An alias-free (JSON-format, no alias metadata) tape built through the public TapeBorrow surface. */
+  private static TapeValue zeroSpanDecimalAliasFree(String digits) {
+    TapeBuilder b = new TapeBuilder(new byte[0]);
+    b.decimalValue(digits.getBytes(StandardCharsets.UTF_8), 0, 0);
+    return new TapeBorrow(b.build(0), TapeFormat.of("JSON")).root();
+  }
+
+  private static TapeValue zeroSpanI64AliasFree(long value) {
+    TapeBuilder b = new TapeBuilder(new byte[0]);
+    b.longValue(value, 0, 0);
+    return new TapeBorrow(b.build(0), TapeFormat.of("JSON")).root();
   }
 
   @Test void decimalZeroSpanAnswersNumberTextAndStringValueFromPooledDigits() {
@@ -215,6 +232,82 @@ class TapeBuilderDecimalRawSpanTest {
     assertTrue(interop.fitsInBigInteger(v));
     assertEquals(BIG_INT, interop.asBigInteger(v));
     assertEquals(BIG, v.numberText());
+  }
+
+  // ---- alias-free owner: the !hasAliases() branch of numberText (TapeFormat.of("JSON")) ----
+  // A 0 raw span is a documented-valid producer state (tape ABI: "0 when the producer has none").
+  // These pin that the span-0 fallback answers from the compact value / pooled digits on every
+  // format, not only alias-bearing owners.
+
+  @Test void aliasFreeSpan0DecimalAnswersNumberTextAndStringValueFromPooledDigits() {
+    TapeValue v = zeroSpanDecimalAliasFree(BIG);
+    assertEquals(TapeValue.Kind.NUMBER, v.kind());
+    // numberText() is the documented "available regardless" surface; the pooled digits answer.
+    assertEquals(BIG, v.numberText());
+    assertEquals(BIG, v.stringValue());
+  }
+
+  @Test void aliasFreeSpan0DecimalFitsAndConvertsAsBigIntegerFromPooledDigits() throws Exception {
+    TapeValue v = zeroSpanDecimalAliasFree(BIG);
+    var interop = InteropLibrary.getUncached();
+    assertTrue(interop.isNumber(v));
+    // fitsIn* must return a boolean, never throw an IllegalStateException through the boundary.
+    assertTrue(interop.fitsInBigInteger(v));
+    assertEquals(BIG_INT, interop.asBigInteger(v));
+    assertFalse(interop.fitsInLong(v));
+    assertThrows(UnsupportedMessageException.class, () -> interop.asLong(v));
+    assertFalse(interop.fitsInInt(v));
+    assertThrows(UnsupportedMessageException.class, () -> interop.asInt(v));
+    assertFalse(interop.fitsInDouble(v));
+    assertThrows(UnsupportedMessageException.class, () -> interop.asDouble(v));
+  }
+
+  @Test void aliasFreeSpan0I64AnswersNumberTextAndInteropFromTheCompactValue() throws Exception {
+    TapeValue v = zeroSpanI64AliasFree(42);
+    var interop = InteropLibrary.getUncached();
+    // numberText() answers from the compact value rather than the (absent) source token; a
+    // decimalText-only fallback would throw "Not a number" here, guarding the all-number-kinds
+    // branch of numberFallback on the alias-free path.
+    assertEquals("42", v.numberText());
+    assertTrue(interop.fitsInLong(v));
+    assertEquals(42L, interop.asLong(v));
+    assertTrue(interop.fitsInInt(v));
+    assertEquals(42, interop.asInt(v));
+    assertTrue(interop.fitsInBigInteger(v));
+    assertEquals(BigInteger.valueOf(42L), interop.asBigInteger(v));
+    assertTrue(interop.fitsInDouble(v));
+    assertEquals(42.0, interop.asDouble(v));
+  }
+
+  @Test void aliasFreeSpan0DecimalExportSpellingMatchesNumberText() {
+    // TapeText.toJavaString()/toTruffleString() route DECIMAL through owner.numberText(at); the
+    // fix must propagate to export sinks, not just the direct numberText()/interop surfaces.
+    TapeValue v = zeroSpanDecimalAliasFree(BIG);
+    DecimalSink sink = new DecimalSink();
+    v.export(sink);
+    assertEquals(BIG, sink.java);
+    assertEquals(BIG, sink.truffle);
+  }
+
+  /** Captures a DECIMAL export event's spelling through both Java String and TruffleString sinks. */
+  private static final class DecimalSink implements TapeSink {
+    String java;
+    String truffle;
+
+    @Override public void beginObject(long members) {}
+    @Override public void key(TapeText key) {}
+    @Override public void beginArray(long elements) {}
+    @Override public void end() {}
+    @Override public void nullValue() {}
+    @Override public void booleanValue(boolean value) {}
+    @Override public void longValue(long value) {}
+    @Override public void doubleValue(double value) {}
+    @Override public void unsignedValue(long bits) {}
+    @Override public void decimalValue(TapeText token) {
+      java = token.toJavaString();
+      truffle = token.toTruffleString(TruffleString.Encoding.UTF_8).toJavaStringUncached();
+    }
+    @Override public void stringValue(TapeText text) {}
   }
 }
 
