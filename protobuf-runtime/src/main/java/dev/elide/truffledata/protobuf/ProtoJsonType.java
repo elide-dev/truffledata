@@ -71,7 +71,8 @@ public enum ProtoJsonType {
       if (field.kind() != expected[i]
           || field.repeated() != repeated
           || field.required()
-          || field.map() != (type == STRUCT)) throw bad();
+          || field.map() != (type == STRUCT)
+          || (field.oneof() >= 0 && type != VALUE)) throw bad();
     }
     if (type == LIST_VALUE
         && !plan.field(plan.ordinal(1)).typeName().equals("google.protobuf.Value")) throw bad();

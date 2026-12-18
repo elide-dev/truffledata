@@ -57,6 +57,7 @@ java_test(
         "src/test/java/dev/elide/truffledata/protobuf/SlabCodecTest.java",
         "src/test/java/dev/elide/truffledata/protobuf/SlabReference.java",
         "src/test/java/dev/elide/truffledata/protobuf/SlabVerifierTest.java",
+        "src/test/java/dev/elide/truffledata/protobuf/WellKnownTypeSchemaTest.java",
     ],
     args = [
         "--class",
@@ -67,6 +68,8 @@ java_test(
         "dev.elide.truffledata.protobuf.ProjectionTest",
         "--class",
         "dev.elide.truffledata.protobuf.SlabVerifierTest",
+        "--class",
+        "dev.elide.truffledata.protobuf.WellKnownTypeSchemaTest",
     ],
     data = [":golden_slabs"],
     jvm_flags = [
