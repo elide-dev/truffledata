@@ -62,6 +62,12 @@ class TapeSessionCloseTest {
     }
 
     @Override
+    protected long textCapacity(int length, int encoding,
+        com.oracle.truffle.api.strings.TruffleString ascii) {
+      throw new AssertionError("capacity requested before input budget check");
+    }
+
+    @Override
     protected TapeTextArena textArena(byte[] array) {
       throw new AssertionError("textArena");
     }
@@ -125,6 +131,19 @@ class TapeSessionCloseTest {
         throw new AssertionError("unexpected status " + status);
       }
     };
+  }
+
+  @Test
+  void overBudgetSharedParseRejectsBeforeSizingOrDecoding() {
+    var backend = new CountingBackend(document());
+    try (var open = session(backend)) {
+      var sink = new TruffleSink(new TruffleSink.KeyCache());
+      var input = new byte[(1 << 20) + 1];
+      assertTrue(sink.sharedText());
+      var failure = assertThrows(IllegalArgumentException.class, () -> open.parse(input, sink));
+      assertEquals("JSON input limit", failure.getMessage());
+    }
+    assertEquals(1, backend.releases);
   }
 
   /** A no-op stream handle: {@code lendStreamed} stores {@code by} but never calls back into it. */

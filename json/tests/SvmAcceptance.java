@@ -905,6 +905,16 @@ public final class SvmAcceptance {
         byte[] arena = latin1Storage((com.oracle.truffle.api.strings.TruffleString) items.get(0));
         if ("z".equals(suffix)) require(arena.length == doc.length());
         if ("東".equals(suffix)) require(arena.length == doc.length() * 2);
+        // A smaller second parse must not overwrite the previous shared storage, even
+        // when the first parse used a tight buffer and both inputs use the same encoding.
+        var next = new dev.elide.truffledata.tape.TruffleSink(keys);
+        String replacement = "[\"new\",\"" + suffix + "\"]";
+        session.parse(utf16(replacement), next);
+        var later = (java.util.List<?>) java.util.Objects.requireNonNull(next.result());
+        require(utf16("new").equals(later.get(0)));
+        require(latin1Storage((com.oracle.truffle.api.strings.TruffleString) later.get(0)) != arena);
+        require(utf16("key").equals(items.get(0)));
+        require(utf16(prefix + (suffix.startsWith("\\") ? "東" : suffix)).equals(items.get(1)));
       }
     }
     String big = "y".repeat(70_000);
