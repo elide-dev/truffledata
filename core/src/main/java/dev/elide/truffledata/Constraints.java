@@ -20,17 +20,52 @@ public record Constraints(
 
   public record IntegerWidth(int bits, boolean signed) {
     public IntegerWidth {
-      if (bits != 8 && bits != 16 && bits != 32 && bits != 64)
-        throw new IllegalArgumentException("Integer width must be 8, 16, 32 or 64");
+      if (bits != 8 && bits != 16 && bits != 32 && bits != 64 && bits != 128)
+        throw new IllegalArgumentException("Integer width must be 8, 16, 32, 64 or 128");
     }
 
+    /**
+     * The inclusive lower bound as a {@code long}. Only valid for widths whose minimum fits in 64
+     * bits; 128-bit integers ({@code bits == 128}) require {@link #bigMinimum()} and exact storage.
+     */
     public long minimum() {
+      if (bits > 64)
+        throw new IllegalStateException("Integers wider than 64 bits require exact storage");
       return signed ? bits == 64 ? Long.MIN_VALUE : -(1L << (bits - 1)) : 0;
     }
 
+    /**
+     * The inclusive upper bound as a {@code long}. Only valid for widths whose maximum fits in 64
+     * bits; unsigned 64-bit and all 128-bit integers require {@link #bigMaximum()} and exact
+     * storage.
+     */
     public long maximum() {
+      if (bits > 64)
+        throw new IllegalStateException("Integers wider than 64 bits require exact storage");
       if (!signed && bits == 64) throw new IllegalStateException("UINT64 requires exact storage");
       return signed ? bits == 64 ? Long.MAX_VALUE : (1L << (bits - 1)) - 1 : (1L << bits) - 1;
+    }
+
+    /**
+     * The inclusive lower bound as a {@link java.math.BigDecimal}, valid for every admissible
+     * width.
+     */
+    public java.math.BigDecimal bigMinimum() {
+      return signed
+          ? new java.math.BigDecimal(java.math.BigInteger.ONE.shiftLeft(bits - 1).negate())
+          : java.math.BigDecimal.ZERO;
+    }
+
+    /**
+     * The inclusive upper bound as a {@link java.math.BigDecimal}, valid for every admissible
+     * width.
+     */
+    public java.math.BigDecimal bigMaximum() {
+      return signed
+          ? new java.math.BigDecimal(
+              java.math.BigInteger.ONE.shiftLeft(bits - 1).subtract(java.math.BigInteger.ONE))
+          : new java.math.BigDecimal(
+              java.math.BigInteger.ONE.shiftLeft(bits).subtract(java.math.BigInteger.ONE));
     }
   }
 

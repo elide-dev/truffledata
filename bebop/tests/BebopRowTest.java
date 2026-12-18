@@ -11,7 +11,9 @@ import com.oracle.truffle.api.interop.InvalidArrayIndexException;
 import com.oracle.truffle.api.interop.UnknownIdentifierException;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
 import dev.elide.truffledata.Accessor;
+import dev.elide.truffledata.Batch;
 import dev.elide.truffledata.ContractViolation;
+import dev.elide.truffledata.Constraints;
 import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.ExactNumber;
 import dev.elide.truffledata.Field;
@@ -19,6 +21,8 @@ import dev.elide.truffledata.Missing;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.Values;
 import dev.elide.truffledata.bebop.BebopException.Kind;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -31,7 +35,8 @@ final class BebopRowTest {
   @Test
   void everyTypeReadsAsItDecodes() {
     Random r = new Random(0x0B0E);
-    for (BebopCodec codec : new BebopCodec[] {general(ref("Everything")), Fixtures.strict(ref("Everything"))}) {
+    for (BebopCodec codec :
+        new BebopCodec[] {general(ref("Everything")), Fixtures.strict(ref("Everything"))}) {
       for (int i = 0; i < 1500; i++) {
         byte[] bytes = codec.encode(Gen.value(r, ref("Everything"), 0));
         BebopDocument doc = codec.adopt(bytes);
@@ -66,7 +71,8 @@ final class BebopRowTest {
     // Only validated bytes become documents.
     assertEquals(
         Kind.MALFORMED,
-        assertThrows(BebopException.class, () -> general(ref("Point")).open(hex("0000803f"))).kind());
+        assertThrows(BebopException.class, () -> general(ref("Point")).open(hex("0000803f")))
+            .kind());
   }
 
   @Test
@@ -83,9 +89,15 @@ final class BebopRowTest {
     assertEquals(42L, DATA.readLong(row, 0));
     assertTrue(DATA.readBoolean(row, 1));
     assertTrue(DATA.isPresent(row, 1));
-    assertEquals(true, assertThrows(UnexpectedResultException.class, () -> DATA.readLong(row, 1)).getResult());
-    assertEquals(42L, assertThrows(UnexpectedResultException.class, () -> DATA.readBoolean(row, 0)).getResult());
-    assertEquals(42L, assertThrows(UnexpectedResultException.class, () -> DATA.readDouble(row, 0)).getResult());
+    assertEquals(
+        true,
+        assertThrows(UnexpectedResultException.class, () -> DATA.readLong(row, 1)).getResult());
+    assertEquals(
+        42L,
+        assertThrows(UnexpectedResultException.class, () -> DATA.readBoolean(row, 0)).getResult());
+    assertEquals(
+        42L,
+        assertThrows(UnexpectedResultException.class, () -> DATA.readDouble(row, 0)).getResult());
     assertEquals(42L, INTEROP.readMember(row, "user_id"));
     assertEquals(true, INTEROP.readArrayElement(row, 1));
     assertEquals(2, INTEROP.getArraySize(row));
@@ -94,13 +106,19 @@ final class BebopRowTest {
     assertSame(schema, absent.schema());
     assertFalse(DATA.isPresent(absent, 1));
     assertSame(Missing.INSTANCE, DATA.read(absent, 1));
-    assertSame(Missing.INSTANCE, assertThrows(UnexpectedResultException.class, () -> DATA.readBoolean(absent, 1)).getResult());
+    assertSame(
+        Missing.INSTANCE,
+        assertThrows(UnexpectedResultException.class, () -> DATA.readBoolean(absent, 1))
+            .getResult());
     assertFalse(INTEROP.isMemberReadable(absent, "include_profile"));
-    assertThrows(UnknownIdentifierException.class, () -> INTEROP.readMember(absent, "include_profile"));
+    assertThrows(
+        UnknownIdentifierException.class, () -> INTEROP.readMember(absent, "include_profile"));
     assertThrows(InvalidArrayIndexException.class, () -> INTEROP.readArrayElement(absent, 1));
     BebopRow empty = codec.open(hex("01000000 00")).row();
     assertFalse(empty.present(0));
-    assertSame(Missing.INSTANCE, assertThrows(UnexpectedResultException.class, () -> DATA.readLong(empty, 0)).getResult());
+    assertSame(
+        Missing.INSTANCE,
+        assertThrows(UnexpectedResultException.class, () -> DATA.readLong(empty, 0)).getResult());
 
     BebopCodec table = general(ref("Table"));
     BebopRecord value =
@@ -121,7 +139,12 @@ final class BebopRowTest {
     Object second = INTEROP.readArrayElement(rows, 1);
     assertEquals(8L, INTEROP.readMember(second, "id"));
     assertEquals(-1.5, DATA.readDouble(second, 1));
-    assertEquals(7L, assertThrows(UnexpectedResultException.class, () -> DATA.readDouble(INTEROP.readArrayElement(rows, 0), 0)).getResult());
+    assertEquals(
+        7L,
+        assertThrows(
+                UnexpectedResultException.class,
+                () -> DATA.readDouble(INTEROP.readArrayElement(rows, 0), 0))
+            .getResult());
     assertFalse(DATA.readBoolean(second, 2));
     assertThrows(InvalidArrayIndexException.class, () -> INTEROP.readArrayElement(rows, 2));
     assertThrows(InvalidArrayIndexException.class, () -> INTEROP.readArrayElement(rows, -1));
@@ -134,7 +157,8 @@ final class BebopRowTest {
     Values.requireInterop(blob);
     Values.requireInterop(rows);
     for (int i = 0; i < schema.size(); i++) Values.validate(schema.field(i), row.get(i));
-    for (int i = 0; i < root.schema().size(); i++) Values.validate(root.schema().field(i), root.get(i));
+    for (int i = 0; i < root.schema().size(); i++)
+      Values.validate(root.schema().field(i), root.get(i));
   }
 
   @Test
@@ -153,9 +177,12 @@ final class BebopRowTest {
     assertEquals(2.25, score.readDouble(row));
     assertTrue(flag.readBoolean(row));
     assertTrue(id.present(row));
-    assertEquals(9L, assertThrows(UnexpectedResultException.class, () -> id.readDouble(row)).getResult());
-    assertEquals(9L, assertThrows(UnexpectedResultException.class, () -> id.readBoolean(row)).getResult());
-    assertEquals(2.25, assertThrows(UnexpectedResultException.class, () -> score.readLong(row)).getResult());
+    assertEquals(
+        9L, assertThrows(UnexpectedResultException.class, () -> id.readDouble(row)).getResult());
+    assertEquals(
+        9L, assertThrows(UnexpectedResultException.class, () -> id.readBoolean(row)).getResult());
+    assertEquals(
+        2.25, assertThrows(UnexpectedResultException.class, () -> score.readLong(row)).getResult());
     // Another layout, even of an equal type, is rejected without being read.
     BebopRow foreign = general(ref("Point")).open(hex("0000803f 00000040")).row();
     assertFalse(id.accepts(foreign));
@@ -169,7 +196,12 @@ final class BebopRowTest {
     // Lengths: strings in UTF-16 units, arrays in elements.
     BebopCodec table = general(ref("Table"));
     BebopRow root =
-        table.open(table.encode(new BebopRecord("Table", null, List.of("a", "bcd"), List.of(1L, 2L), hex("0102"), null))).row();
+        table
+            .open(
+                table.encode(
+                    new BebopRecord(
+                        "Table", null, List.of("a", "bcd"), List.of(1L, 2L), hex("0102"), null)))
+            .row();
     assertEquals(2, root.accessor(1).length(root));
     assertEquals(2, root.accessor(3).length(root));
     BebopCodec request = general(ref("Request"));
@@ -197,6 +229,151 @@ final class BebopRowTest {
     return out;
   }
 
+  /**
+   * The bebop-derived schema for INT128/UINT128 must state the real domain: a 128-bit signed or
+   * unsigned integer, not a bare exact number. Values the codec's own encoder rejects must also
+   * fail the published contract's validation.
+   */
+  @Test
+  void int128FieldsCarryWidthConstraintsRejectingInvalidValues() {
+    BebopCodec codec = general(ref("Everything"));
+    Schema schema =
+        codec.open(codec.encode(Gen.value(new Random(1), ref("Everything"), 0))).row().schema();
+    int i128at = schema.indexOf("i128");
+    int u128at = schema.indexOf("u128");
+    assertTrue(i128at >= 0 && u128at >= 0);
+
+    Field i128 = schema.field(i128at);
+    Field u128 = schema.field(u128at);
+    assertEquals(Field.Kind.EXACT, i128.kind());
+    assertEquals(Field.Kind.EXACT, u128.kind());
+    assertEquals(new Constraints.IntegerWidth(128, true), i128.constraints().integer());
+    assertEquals(new Constraints.IntegerWidth(128, false), u128.constraints().integer());
+
+    // Valid boundary values are accepted.
+    BigInteger signedMax = BigInteger.ONE.shiftLeft(127).subtract(BigInteger.ONE);
+    BigInteger signedMin = BigInteger.ONE.shiftLeft(127).negate();
+    BigInteger unsignedMax = BigInteger.ONE.shiftLeft(128).subtract(BigInteger.ONE);
+    Values.validate(i128, new ExactNumber(new BigDecimal(signedMax)));
+    Values.validate(i128, new ExactNumber(new BigDecimal(signedMin)));
+    Values.validate(i128, new ExactNumber(BigDecimal.ZERO));
+    Values.validate(u128, new ExactNumber(new BigDecimal(unsignedMax)));
+    Values.validate(u128, new ExactNumber(BigDecimal.ZERO));
+
+    // Fractional values are rejected by both signed and unsigned 128-bit fields.
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(i128, new ExactNumber(new BigDecimal("1.5"))));
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(u128, new ExactNumber(new BigDecimal("1.5"))));
+
+    // Sign violations: UINT128 must reject negatives.
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(u128, new ExactNumber(new BigDecimal("-1"))));
+
+    // Out-of-range values beyond the 128-bit domain.
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            Values.validate(i128, new ExactNumber(new BigDecimal(signedMax.add(BigInteger.ONE)))));
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            Values.validate(
+                i128, new ExactNumber(new BigDecimal(signedMin.subtract(BigInteger.ONE)))));
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            Values.validate(
+                u128, new ExactNumber(new BigDecimal(unsignedMax.add(BigInteger.ONE)))));
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            Values.validate(u128, new ExactNumber(new BigDecimal(BigInteger.valueOf(2).pow(200)))));
+
+    // For contrast: the 64-bit unsigned field is still constrained correctly.
+    int u64at = schema.indexOf("u64");
+    assertTrue(u64at >= 0);
+    Field u64 = schema.field(u64at);
+    assertEquals(new Constraints.IntegerWidth(64, false), u64.constraints().integer());
+    assertThrows(
+        ContractViolation.class,
+        () -> Values.validate(u64, new ExactNumber(new BigDecimal("1.5"))));
+    Values.validate(u64, new ExactNumber(new BigDecimal("18446744073709551615")));
+  }
+
+  /** The ingestion gate rejects values the 128-bit column cannot hold. */
+  @Test
+  void batchCopyOfRejectsInvalidInt128Values() {
+    BebopCodec codec = general(ref("Everything"));
+    Schema schema =
+        codec.open(codec.encode(Gen.value(new Random(2), ref("Everything"), 0))).row().schema();
+    int i128at = schema.indexOf("i128");
+    int u128at = schema.indexOf("u128");
+    assertTrue(i128at >= 0 && u128at >= 0);
+
+    // A valid 128-bit integer is accepted by the ingestion gate.
+    Object[] valid = new Object[schema.size()];
+    valid[i128at] = new ExactNumber(new BigDecimal("12345"));
+    valid[u128at] = new ExactNumber(new BigDecimal("67890"));
+    Batch validBatch =
+        Batch.copyOf(
+            Schema.of(schema.field(i128at), schema.field(u128at)),
+            java.util.Collections.singletonList(new Object[] {valid[i128at], valid[u128at]}),
+            dev.elide.truffledata.Limits.DEFAULT);
+    assertEquals(1, validBatch.size());
+
+    // A fractional value is rejected at ingestion time (previously stored verbatim).
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            Batch.copyOf(
+                Schema.of(schema.field(i128at)),
+                java.util.Collections.singletonList(
+                    new Object[] {new ExactNumber(new BigDecimal("1.5"))}),
+                dev.elide.truffledata.Limits.DEFAULT));
+
+    // A sign-violating value is rejected at ingestion time.
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            Batch.copyOf(
+                Schema.of(schema.field(u128at)),
+                java.util.Collections.singletonList(
+                    new Object[] {new ExactNumber(new BigDecimal("-1"))}),
+                dev.elide.truffledata.Limits.DEFAULT));
+
+    // An out-of-range value is rejected at ingestion time.
+    assertThrows(
+        ContractViolation.class,
+        () ->
+            Batch.copyOf(
+                Schema.of(schema.field(u128at)),
+                java.util.Collections.singletonList(
+                    new Object[] {new ExactNumber(new BigDecimal(BigInteger.valueOf(2).pow(200)))}),
+                dev.elide.truffledata.Limits.DEFAULT));
+  }
+
+  /**
+   * Strict mode's per-field audit validates read results against the schema. A decoded bebop row's
+   * 128-bit values are always valid integers produced by the decoder, so the audit passes.
+   */
+  @Test
+  void strictModeAuditAcceptsDecodedInt128Values() {
+    Random r = new Random(3);
+    BebopCodec codec = general(ref("Everything"));
+    byte[] bytes = codec.encode(Gen.value(r, ref("Everything"), 0));
+    BebopRow row = codec.adopt(bytes).row();
+    // The audit every read result against the declared field contract.
+    for (int i = 0; i < row.schema().size(); i++)
+      Values.validate(row.schema().field(i), row.get(i));
+    // Under -Dtruffledata.strict the DataLibrary audit asserts row.schema() matches; the per-field
+    // value check now enforces the 128-bit domain, but decoded values always satisfy it.
+    assertSame(row.schema(), DATA.getSchema(row));
+  }
+
   /** Every directory kind and boundary width, through the allocation-free field lookup. */
   @Test
   void fieldLookupMatchesTheIndex() {
@@ -208,18 +385,22 @@ final class BebopRowTest {
       while (tags.size() < n) tags.add(1 + r.nextInt(span));
       BebopSchema.TaggedField[] fields = new BebopSchema.TaggedField[n];
       int f = 0;
-      for (int tag : tags) fields[f++] = new BebopSchema.TaggedField(tag, "f" + tag, BebopType.array(BYTE));
+      for (int tag : tags)
+        fields[f++] = new BebopSchema.TaggedField(tag, "f" + tag, BebopType.array(BYTE));
       BebopSchema schema = BebopSchema.builder().message("M", fields).build();
-      BebopCodec codec = BebopCodec.compile(schema, ref("M"), BebopProfile.GENERAL, BebopLimits.DEFAULT);
+      BebopCodec codec =
+          BebopCodec.compile(schema, ref("M"), BebopProfile.GENERAL, BebopLimits.DEFAULT);
       Object[] values = new Object[n];
       int big = r.nextInt(3);
       for (int i = 0; i < n; i++)
-        if (r.nextInt(4) != 0) values[i] = new byte[i == 0 && big > 0 ? (big == 1 ? 300 : 70_000) : r.nextInt(4)];
+        if (r.nextInt(4) != 0)
+          values[i] = new byte[i == 0 && big > 0 ? (big == 1 ? 300 : 70_000) : r.nextInt(4)];
       BebopRecord record = new BebopRecord("M", values);
       BebopRow row = codec.adopt(codec.encode(record)).row();
       for (int i = 0; i < n; i++) {
         assertEquals(values[i] != null, row.present(i), "round " + round + " field " + i);
-        if (values[i] != null) assertEquals(((byte[]) values[i]).length, ((BebopArray) row.get(i)).size());
+        if (values[i] != null)
+          assertEquals(((byte[]) values[i]).length, ((BebopArray) row.get(i)).size());
       }
     }
   }
