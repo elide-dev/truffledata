@@ -145,9 +145,12 @@ public final class CsvWriter implements Flushable, Closeable {
    * One record per row, fields in schema order: STRING values as text, INT64, FLOAT64 and BOOLEAN as
    * numbers and booleans, nulls as the null string. Trailing missing fields (flexible short rows) are
    * omitted; other missing fields print as null. When the format names columns from the first record
-   * and nothing was printed yet, the schema names come first as the header record.
+   * and the first record has not ended yet, the schema names come first as the header record. A
+   * record left open by {@link #print} is ended first, as {@link #printComment} does, so the schema
+   * names never merge into the caller's record.
    */
   public void printBatch(CsvBatch batch) throws IOException {
+    if (!newRecord) println();
     if (headerPending) {
       for (int i = 0; i < batch.schema().size(); i++) print(batch.schema().field(i).name());
       endRecord();

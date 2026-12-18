@@ -435,7 +435,7 @@ try (CsvWriter writer = CsvWriter.open(out, CsvFormat.Predefined.POSTGRESQL_CSV.
 | `new CsvWriter(Appendable, format)`, `CsvWriter.open(OutputStream, format)` (UTF-8) | Prints the header comments, then the explicit header names unless `skipHeaderRecord` |
 | `print(value)`, `println()`, `printRecord(values…)` | Values are `CharSequence`, `Number` (unquoted under `NON_NUMERIC`), other objects (`toString()`) or null (the first null string; `ALL` quotes it) |
 | `printComment(text)` | One `marker + space` line per comment line; nothing without a comment marker |
-| `printBatch(batch)` | Rows in order. When the format names columns from the first record and nothing was printed yet, the schema names print first as the header record |
+| `printBatch(batch)` | Rows in order. When the format names columns from the first record and the first record has not ended yet, the schema names come first as the header record. A record left open by `print` is ended first, as `printComment` does, so the schema names never merge into the caller's record |
 | `recordCount()`, `flush()`, `close()` | As in Commons; `close()` closes a closeable target |
 
 The quote modes work as in Commons:
