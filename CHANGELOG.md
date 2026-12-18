@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.27.1](https://github.com/elide-dev/truffledata/compare/v0.27.0...v0.27.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **bebop:** constrain INT128/UINT128 schema fields to their 128-bit integer domain ([#205](https://github.com/elide-dev/truffledata/issues/205)) ([e6ea8e7](https://github.com/elide-dev/truffledata/commit/e6ea8e74dbb3d849bcc97d7a9ef7cd3b98ed17bf))
+* **csv:** end a caller-open record before emitting the deferred printBatch header ([#199](https://github.com/elide-dev/truffledata/issues/199)) ([cda88aa](https://github.com/elide-dev/truffledata/commit/cda88aa371703b91a70760d5abbe83d9870d3eeb))
+* **protobuf:** accept canonical lowercase group field names in text format ([#207](https://github.com/elide-dev/truffledata/issues/207)) ([5dea7af](https://github.com/elide-dev/truffledata/commit/5dea7afbfa5ee4b35fc846251802deeb3f9a80ca))
+* **protobuf:** accept well-known-type Any payloads with only [@type](https://github.com/type) ([#206](https://github.com/elide-dev/truffledata/issues/206)) ([7e77b29](https://github.com/elide-dev/truffledata/commit/7e77b29b62d7322d5731bd740f408eb777e48568))
+* **protobuf:** always serialize map-entry key/value even when default ([#202](https://github.com/elide-dev/truffledata/issues/202)) ([3fefeaf](https://github.com/elide-dev/truffledata/commit/3fefeafeea23dd62cd0855a2e8d8e1b3b43569a5))
+* **protobuf:** make slab byte budget schema-aware in SlabLimits.forInput ([#201](https://github.com/elide-dev/truffledata/issues/201)) ([749bbb7](https://github.com/elide-dev/truffledata/commit/749bbb70045321a287a493c398fb62fa7700700f))
+* **protobuf:** reject oneof fields in non-VALUE well-known-type schemas ([#200](https://github.com/elide-dev/truffledata/issues/200)) ([8f78a44](https://github.com/elide-dev/truffledata/commit/8f78a4417867da84d523e3a3e0e43a40d4aeb6ff))
+* **tape:** answer span-0 numbers on alias-free formats from compact value ([#203](https://github.com/elide-dev/truffledata/issues/203)) ([2b02139](https://github.com/elide-dev/truffledata/commit/2b021394203accf8980a7784e4ff067e7bdc381f))
+* **tape:** end the streamed borrow before clearing tracking in retainStreamed ([#204](https://github.com/elide-dev/truffledata/issues/204)) ([4653885](https://github.com/elide-dev/truffledata/commit/46538858f9941585a864e98ef9fdb5976e0dfd8f))
+
 ## [0.27.0](https://github.com/elide-dev/truffledata/compare/v0.26.0...v0.27.0) (2026-12-17)
 
 ### Features
