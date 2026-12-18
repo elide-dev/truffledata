@@ -214,6 +214,9 @@ public final class ProtoDescriptors {
         Node node = info.node();
         if (node.has(5, 2) || node.has(6, 2) || node.message(7).number(1, 0) != 0)
           throw bad("Extensions/MessageSet require an explicit backend");
+        // Map-entry key/value fields follow stock semantics: both are always serialized, even
+        // when they equal the type default, so they carry explicit presence for encoding.
+        boolean entry = mapEntry(node);
         List<ProtoPlan.FieldPlan> fields = new ArrayList<>();
         var fieldSlots = info.node().slots(2, 2);
         int oneofs = info.node().slots(8, 2).size();
@@ -259,7 +262,7 @@ public final class ProtoDescriptors {
               repeated
                   && kind == ProtoPlan.Kind.MESSAGE
                   && mapEntry(Objects.requireNonNull(messages.get(typeName)).node());
-          boolean presence = !repeated && (!proto3 || kind.message() || oneof >= 0 || optional);
+          boolean presence = !repeated && (entry || !proto3 || kind.message() || oneof >= 0 || optional);
           Node options = field.message(8);
           boolean packed =
               options.has(2, 0) ? options.number(2, 0) != 0 : proto3 && repeated && kind.packable();
@@ -308,7 +311,7 @@ public final class ProtoDescriptors {
                       fallback);
           fields.add(definition);
         }
-        definitions.add(new ProtoPlan.Type(info.name(), mapEntry(info.node()), fields));
+        definitions.add(new ProtoPlan.Type(info.name(), entry, fields));
       }
       return new ProtoPlan.Model(language, definitions, limits, depth, wireLimit);
     }

@@ -35,7 +35,16 @@ class ProtoDescriptorsTest {
             plan.matchesDefinition(ProtoCompiler.definitions(List.of(descriptor)).getFirst()),
             descriptor.getFullName());
         pending.addAll(descriptor.getNestedTypes());
-        if (!descriptor.getOptions().getMapEntry()
+        // Map entries with scalar key/value are included: stock and the runtime both
+        // serialize every on-wire field even when it equals the type default. Map entries
+        // whose value is a message are excluded because the runtime synthesizes an empty
+        // value for absent message fields (see Reader.message empty-value synthesis), which
+        // intentionally diverges from stock's empty default instance; that behavior is
+        // exercised byte-for-byte by ProtoNativeTest instead.
+        boolean messageValued =
+            descriptor.getOptions().getMapEntry()
+                && descriptor.findFieldByNumber(2).getType() == FieldDescriptor.Type.MESSAGE;
+        if (!messageValued
             && descriptor.getFields().stream().noneMatch(FieldDescriptor::isRequired)) {
           var message = DynamicMessage.getDefaultInstance(descriptor);
           assertArrayEquals(
