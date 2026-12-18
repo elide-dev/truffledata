@@ -96,7 +96,7 @@ class PolicyTest {
             Map.entry("TapeMember.java", 2), // Path encoding and lookup failure diagnostics.
             Map.entry(
                 "TapeText.java",
-                4), // Sink-side materialization: String, TruffleString, copy, compare.
+                5), // String, TruffleString, copy, compare, and one-time export stack growth.
             Map.entry(
                 "TapeTextArena.java", 1), // TruffleString over a session text arena (sink side).
             Map.entry(
@@ -224,6 +224,12 @@ class PolicyTest {
               Files.readString(path.resolveSibling("package-info.java"))
                   .contains("@org.jspecify.annotations.NullMarked"),
               path.toString());
+          if (path.getFileName().toString().equals("TapeText.java")) {
+            // The extra boundary belongs only to the cold resize at depth nine.
+            assertTrue(
+                Pattern.compile("@TruffleBoundary\\s+long\\[\\] growEnds\\(\\)").matcher(source).find(),
+                "Keep export stack growth outside the compiled tape walk");
+          }
           int boundaries = source.split("@TruffleBoundary", -1).length - 1;
           assertEquals(
               budgets.getOrDefault(path.getFileName().toString(), 0).intValue(),
