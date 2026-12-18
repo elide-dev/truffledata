@@ -15,11 +15,7 @@ build --compilation_mode=opt
 build --@rules_rust//rust/toolchain/channel=beta
 build --@rules_rust//rust/settings:lto=thin
 # Elide LLVM toolchains supply clang/lld and the Bazel ThinLTO backend tools.
-# rules_cc requires ELF start/end-lib for ThinLTO indexing. Enable it on Linux hosts
-# and Linux execution platforms (including from macOS). The Darwin release archive
-# transition supplies -flto=thin directly for the Mach-O linker.
-build:linux --features=thin_lto
-build:remote_macos --features=-thin_lto
+build --features=thin_lto
 build --incompatible_strict_action_env
 build --nojava_header_compilation
 build --experimental_java_classpath=off
