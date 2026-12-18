@@ -241,7 +241,7 @@ bazel test //yaml/native/rs:test //yaml/conformance:yaml_test_suite_rs //yaml/na
   //yaml/native:stream_test_rs //yaml/native:api_test_rs //yaml/native:session_rs_replay \
   //yaml/tests:jvm_rs
 bazel test --config=asan-rust //yaml/native/rs:test //yaml/native:session_rs_replay
-bazel test --config=fuzz --@rules_rust//rust/settings:extra_rustc_flags=-Zsanitizer=address,-Zexternal-clangrt \
+bazel test --config=fuzz-rust \
   --nocache_test_results --test_env=TD_FUZZ_SECONDS=900 --test_timeout=1200 //yaml/native:session_rs_fuzz
 cargo test --manifest-path yaml/native/rs/Cargo.toml   # YAML_TEST_SUITE_INPUTS=<in.yaml paths> for the suite
 ```
