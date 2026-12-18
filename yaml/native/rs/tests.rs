@@ -439,6 +439,8 @@ fn block_scalar_at_end_of_input_without_break() {
 #[test]
 fn decoder_equivalent_errors() {
     for (input, message) in [
+        ("!<> v", "YAML invalid tag"),
+        ("a: !<> v", "YAML invalid tag"),
         ("%YAML 2.0\n--- x\n", "unsupported YAML version (only 1.x)"),
         ("\"\\ud800\"\n", "unpaired surrogate in a YAML quoted scalar"),
         ("\"\\udc00\"\n", "unpaired surrogate in a YAML quoted scalar"),

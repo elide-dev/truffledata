@@ -333,7 +333,17 @@ final class JavaKernelDifferentialTest {
         String name = root.relativize(input.getParent()).toString();
         if (name.startsWith("name/") || name.startsWith("tags/")) continue;
         cases++;
-        account(name, compare(sessions, name, Files.readAllBytes(input), true, true), excluded, stale, failures);
+        var mismatches = compare(sessions, name, Files.readAllBytes(input), true, true);
+        // Granit emits the collection key before its scalar. Engine validates the scalar first.
+        // Pin both rejections so acceptance or a different error still fails the differential.
+        if ("rust".equals(System.getProperty("yaml.kernel.backend"))
+            && Set.of("4FJ6", "6BFJ", "LX3P", "Q9WF").contains(name)) {
+          assertEquals(
+              name + " [json stream]\n  native: reject IllegalArgumentException: YAML complex key|YAML complex key"
+                  + "\n  java:   reject IllegalArgumentException: YAML JSON schema|YAML JSON schema: plain scalar is not a JSON null, boolean or number",
+              mismatches.remove("json"));
+        }
+        account(name, mismatches, excluded, stale, failures);
       }
     } finally {
       close(sessions);

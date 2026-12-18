@@ -277,6 +277,9 @@ impl<'a> Batcher<'a> {
         use granit_parser::ErrorKind as K;
         let mut failure = Failure::scan(error);
         let decoder_message = match error.kind() {
+            K::MissingTagUri if self.input.get(failure.offset as usize..).is_some_and(|s| s.starts_with("!<>")) => {
+                Some("YAML invalid tag")
+            }
             K::UnsupportedYamlMajorVersion => Some("unsupported YAML version (only 1.x)"),
             K::InvalidLowSurrogate | K::MissingLowSurrogate | K::UnpairedLowSurrogate => {
                 Some("unpaired surrogate in a YAML quoted scalar")
