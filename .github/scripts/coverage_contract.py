@@ -323,6 +323,7 @@ SVM_ONLY_METHODS = {
         'JsonSession$SvmBackend::validate ([B)V',
         'JsonSession$SvmBackend::call ([BIIILdev/elide/truffledata/json/JsonSession$SvmTextArena;)V',
         'JsonSession$SvmBackend::decode (Ljava/lang/foreign/MemorySegment;J)V',
+        'JsonSession$SvmBackend::textCapacity (IILcom/oracle/truffle/api/strings/TruffleString;)J',
         'JsonSession$SvmBackend::textArena ([B)Ldev/elide/truffledata/tape/TapeTextArena;',
         'JsonSession$SvmBackend::borrow ()Ldev/elide/truffledata/tape/TapeBorrow;',
         'JsonSession$SvmBackend::retain ()Ldev/elide/truffledata/json/JsonMessage;',

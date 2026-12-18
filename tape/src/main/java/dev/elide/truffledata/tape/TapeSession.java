@@ -70,6 +70,14 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     /** Decodes {@code length} bytes of a native segment the caller keeps alive for the call. */
     protected abstract void decode(MemorySegment data, long length);
 
+    /**
+     * Initial arena size in bytes. The UTF-8 view of an ASCII guest string is available as
+     * {@code ascii} for formats that can prove a tighter bound. Other inputs pass null.
+     */
+    protected long textCapacity(int length, int encoding, @Nullable TruffleString ascii) {
+      return 2L * length + 16;
+    }
+
     /** A text arena over {@code array}, or null when this runtime writes none. */
     protected abstract @Nullable TapeTextArena textArena(byte[] array);
 
@@ -134,7 +142,7 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
   // streams, which ends it first.
   private @Nullable TapeBorrow streamed;
   private @Nullable TapeStream<M> streamedBy;
-  private final List<TapeStream<M>> streams = new ArrayList<>(1);
+  private final List<TapeStream<M>> streams = new ArrayList<>(0);
 
   /**
    * A session confined to the calling thread over {@code backend}; {@code format} names it in
@@ -201,20 +209,17 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
   }
 
   /** Decodes into the session; the borrowed result is valid until the next session call. */
-  private Backend<M> decodeInto(
-      byte[] data, int offset, int length, int encoding, @Nullable TapeTextArena shared, boolean directories) {
-    Backend<M> open = prepare(data, offset, length, encoding, directories);
-    open.decode(data, offset, length, encoding, shared);
+  private Backend<M> decodeInto(byte[] data, int offset, int length) {
+    Backend<M> open = prepare(data, offset, length, UTF8, true);
+    open.decode(data, offset, length, UTF8, null);
     return open;
   }
 
   /** The text arena for the next shared-text parse of {@code length} input bytes, if any. */
-  private @Nullable TapeTextArena textArena(int length) {
-    Backend<M> open = check();
-    // Initial estimate; JSON proves this bound. Other producers negotiate decoded text
-    // capacity and grow the arena before exposing any strings (tape/native/text_arena.h).
-    long need = 2L * length + 16;
-    if (need > Integer.MAX_VALUE) throw new IllegalArgumentException(format + " input limit");
+  private @Nullable TapeTextArena textArena(
+      Backend<M> open, int length, int encoding, @Nullable TruffleString ascii) {
+    long need = open.textCapacity(length, encoding, ascii);
+    if (need < 0 || need > Integer.MAX_VALUE) throw new IllegalArgumentException(format + " input limit");
     TapeTextArena text = arena;
     // A string still references the previous array: never overwrite it.
     if (text == null || text.shared || text.array.length < need) {
@@ -318,7 +323,7 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
    */
   @TruffleBoundary
   public final void parse(byte[] utf8, int offset, int length, TapeSink sink) {
-    parse(utf8, offset, length, UTF8, sink);
+    parse(utf8, offset, length, UTF8, null, sink);
   }
 
   /**
@@ -334,9 +339,11 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     Objects.requireNonNull(sink);
     TruffleString.Encoding stored;
     int encoding;
+    boolean ascii = false;
     if (text.isCompatibleToUncached(TruffleString.Encoding.UTF_16)) {
       TruffleString.CodeRange range = text.getCodeRangeUncached(TruffleString.Encoding.UTF_16);
       if (range == TruffleString.CodeRange.ASCII) {
+        ascii = true;
         stored = TruffleString.Encoding.UTF_8;
         encoding = UTF8;
       } else if (range == TruffleString.CodeRange.LATIN_1) {
@@ -356,14 +363,18 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     if (encoding == UTF8 && !view.isValidUncached(TruffleString.Encoding.UTF_8))
       throw new IllegalArgumentException("Invalid UTF-8 " + format + " input");
     InternalByteArray bytes = view.getInternalByteArrayUncached(stored);
-    parse(bytes.getArray(), bytes.getOffset(), bytes.getLength(), encoding, sink);
+    parse(bytes.getArray(), bytes.getOffset(), bytes.getLength(), encoding, ascii ? view : null, sink);
   }
 
-  private void parse(byte[] data, int offset, int length, int encoding, TapeSink sink) {
+  private void parse(
+      byte[] data, int offset, int length, int encoding, @Nullable TruffleString ascii, TapeSink sink) {
     Objects.requireNonNull(sink);
     Objects.checkFromIndexSize(offset, length, data.length);
-    TapeTextArena shared = sink.sharedText() ? textArena(length) : null;
-    export(decodeInto(data, offset, length, encoding, shared, false), shared, sink);
+    boolean share = sink.sharedText();
+    Backend<M> open = prepare(data, offset, length, encoding, false);
+    TapeTextArena shared = share ? textArena(open, length, encoding, ascii) : null;
+    open.decode(data, offset, length, encoding, shared);
+    export(open, shared, sink);
   }
 
   /**
@@ -392,7 +403,7 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
   @TruffleBoundary
   public final <R> R with(byte[] utf8, Function<TapeValue, R> reader) {
     Objects.requireNonNull(reader);
-    Backend<M> open = decodeInto(utf8, 0, utf8.length, UTF8, null, true);
+    Backend<M> open = decodeInto(utf8, 0, utf8.length);
     TapeBorrow lent = lend(open, null);
     try {
       return reader.apply(lent.root());
@@ -410,7 +421,7 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
   /** Decodes {@code length} bytes at {@code offset} into an independently owned message. */
   @TruffleBoundary
   public final M decode(byte[] utf8, int offset, int length) {
-    return decodeInto(utf8, offset, length, UTF8, null, true).retain();
+    return decodeInto(utf8, offset, length).retain();
   }
 
   /** Validates {@code utf8} under the session's limits and retains nothing. */
@@ -440,7 +451,9 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
       endStreamed(open);
       try {
         // Streams borrow the native session: close them first (their views fail from now on).
-        for (TapeStream<M> stream : List.copyOf(streams)) stream.close();
+        if (!streams.isEmpty()) {
+          for (TapeStream<M> stream : List.copyOf(streams)) stream.close();
+        }
       } finally {
         backend = null;
         open.release();
