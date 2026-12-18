@@ -440,6 +440,52 @@ class SlabCodecTest {
   }
 
   @Test
+  void schemaAwareBudgetDecodesRepeatedWideSubmessages() {
+    ProtoPlan.FieldPlan[] childFields = new ProtoPlan.FieldPlan[8];
+    for (int i = 0; i < childFields.length; i++)
+      childFields[i] = LayoutTest.scalar("f" + i, i + 1, ProtoPlan.Kind.INT64, true);
+    var plan =
+        LayoutTest.model(
+                LayoutTest.type("Root", LayoutTest.message("kids", 16, "Child", true)),
+                LayoutTest.type("Child", childFields))
+            .type("Root");
+    Layout layout = plan.layout();
+    assertEquals(72, layout.recordBytes(1));
+    // The schema-aware budget scales with the widest record (72 bytes), not the fixed 16x.
+    assertTrue(
+        SlabLimits.forInput(layout, 100).maxSlabBytes() > 16L * 100 + 4096,
+        "wide-record budget must exceed the fixed 16x formula");
+    // N=145 (wire 435) was the exact rejection boundary with the old 16x+4KiB formula
+    // (budget 11056 < needed ~11080); every default entry point must now decode it.
+    for (int count : new int[] {1, 16, 144, 145, 200}) {
+      var wire = LayoutTest.wire();
+      for (int i = 0; i < count; i++) wire.message(16, LayoutTest.wire());
+      byte[] input = wire.bytes();
+      byte[] expected = SlabReference.decode(layout, input);
+      assertArrayEquals(expected, SlabCodec.decode(layout, input), "SlabCodec count=" + count);
+      assertArrayEquals(
+          expected, SlabMessage.decode(plan, input).slabCopy(), "SlabMessage count=" + count);
+      assertArrayEquals(expected, plan.decodeSlab(input).slabCopy(), "decodeSlab count=" + count);
+    }
+    // field 1: 2 wire bytes per empty submessage is the absolute worst-case amplification.
+    var lowField =
+        LayoutTest.model(
+                LayoutTest.type("Root", LayoutTest.message("kids", 1, "Child", true)),
+                LayoutTest.type("Child", childFields))
+            .type("Root");
+    for (int count : new int[] {1, 100, 500}) {
+      var wire = LayoutTest.wire();
+      for (int i = 0; i < count; i++) wire.message(1, LayoutTest.wire());
+      byte[] input = wire.bytes();
+      byte[] expected = SlabReference.decode(lowField.layout(), input);
+      assertArrayEquals(
+          expected, SlabCodec.decode(lowField.layout(), input), "field1 count=" + count);
+      int budget = SlabLimits.forInput(lowField.layout(), input.length).maxSlabBytes();
+      assertTrue(budget >= expected.length, "field1 count=" + count + " budget=" + budget);
+    }
+  }
+
+  @Test
   void utf8ValidationAndUnitsMatchStrictDecoder() {
     for (String text :
         List.of(
