@@ -228,8 +228,9 @@ a source span rapidyaml omits, 671 explained by 15 classes, 0 unexplained.
   error; with a retained source an empty `|1-`/`|1+` scalar keeps its span (2G84/02, /03).
 
 The adapter checks for a blank between the `%TAG` handle and prefix (YAML 1.2.2 [88])
-and enables granit's `block_scalar_eof_without_line_feed` option so a block scalar ending
-without a line break keeps that spelling ([165]).
+and removes the synthetic trailing break on an unterminated nonblank content line ([165]).
+The global granit option also changes whitespace-only final lines, so the adapter keeps
+the suite's JEF9/02 and L24T/01 behavior by handling only the nonblank case.
 
 The adapter gives granit's unsupported-`%YAML`-major and unpaired-surrogate errors the decoder's
 messages, without the parser flag, as the rapidyaml backend reports them.

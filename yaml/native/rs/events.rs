@@ -119,7 +119,7 @@ fn clamp(value: usize) -> u32 {
 /// defaults (255), above the decoder's own depth limit (at most 128), so the handler's limit error
 /// is the one users see. Implicit keys keep YAML's 1024-character limit.
 pub fn options() -> granit_parser::Options {
-    granit_parser::options! { strict_indentation: true, block_scalar_eof_without_line_feed: true, emit_anchor_events: true, emit_unresolved_aliases: true }
+    granit_parser::options! { strict_indentation: true, emit_anchor_events: true, emit_unresolved_aliases: true }
 }
 
 /// One document stream's records, pulled batch by batch.
@@ -238,6 +238,12 @@ impl<'a> Batcher<'a> {
                     r.flags |= FLAG_EMPTY | FLAG_TEXT_IN_INPUT;
                     r.text_offset = r.raw_offset;
                     r.text_length = 0;
+                } else if self.fabricated_final_break(r.style, &span, &text) {
+                    // granit-parser by default appends a line break to a clip or keep block scalar whose
+                    // last content line ends the input without one; YAML 1.2.2 [165]
+                    // (b-chomped-last: b-as-line-feed | end-of-input) keeps none.
+                    let trimmed = text.get(..text.len() - 1).unwrap_or("");
+                    (r.text_offset, r.text_length) = push(scratch, trimmed.as_bytes())?;
                 } else {
                     self.text(&mut r, &text, scratch)?;
                 }
@@ -302,6 +308,18 @@ impl<'a> Batcher<'a> {
             failure.offset = clamp(self.input.len());
         }
         failure
+    }
+
+    fn fabricated_final_break(&self, style: u8, span: &Span, text: &str) -> bool {
+        if !matches!(style, STYLE_LITERAL | STYLE_FOLDED) || !text.ends_with('\n') {
+            return false;
+        }
+        if span.end.byte_offset() != Some(self.input.len()) || self.input.ends_with(['\n', '\r']) {
+            return false;
+        }
+        // The input's last line is content of this scalar (not a blank line).
+        let last = self.input.rsplit('\n').next().unwrap_or("");
+        !last.trim_matches([' ', '\t']).is_empty()
     }
 
     // Position and raw span of an event.

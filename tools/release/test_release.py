@@ -48,6 +48,11 @@ class PublicationTest(unittest.TestCase):
         pom = next((base / 'core/dev/elide/truffledata-core').glob('*/*.pom'))
         version = pom.parent.name
         lock = json.loads(Path('maven_install.json').read_text())
+        locked_versions = {}
+        for entry in lock['artifacts']:
+            coordinate, resolved = entry[0].rsplit(':', 1)
+            self.assertNotIn(coordinate, locked_versions)
+            locked_versions[coordinate] = resolved
         # One Bazel invocation builds one platform's attachments; publish.sh stages the others beside them.
         classifiers = built_classifiers(base)
         self.assertEqual(len(classifiers), 1)
@@ -149,7 +154,7 @@ class PublicationTest(unittest.TestCase):
                     coordinate = get('groupId') + ':' + get('artifactId')
                     actual.add(coordinate)
                     self.assertEqual(get('scope'), 'compile')
-                    self.assertEqual(get('version'), version if coordinate.startswith('dev.elide:') else lock['artifacts'][coordinate]['version'])
+                    self.assertEqual(get('version'), version if coordinate.startswith('dev.elide:') else locked_versions[coordinate])
                 self.assertEqual(actual, expected)
                 if module != 'bom':
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
