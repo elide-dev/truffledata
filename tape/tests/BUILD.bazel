@@ -9,6 +9,7 @@ java_test(
         "TapeBuilderDecimalRawSpanTest.java",
         "TapeOwnerTest.java",
         "TapeSessionCloseTest.java",
+        "TapeSessionRetainPinnedTest.java",
     ],
     args = [
         "--class",
@@ -21,6 +22,8 @@ java_test(
         "dev.elide.truffledata.tape.TapeBuilderDecimalRawSpanTest",
         "--class",
         "dev.elide.truffledata.tape.TapeSessionCloseTest",
+        "--class",
+        "dev.elide.truffledata.tape.TapeSessionRetainPinnedTest",
     ],
     jvm_flags = [
         "-Dpolyglot.engine.WarnInterpreterOnly=false",

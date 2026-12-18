@@ -270,9 +270,13 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     TapeBorrow lent = streamed;
     if (lent == null || streamedBy != by)
       throw new IllegalStateException("No " + format + " stream document to retain");
+    // End the streamed borrow before clearing its tracking: a pinned export refuses the end
+    // (see endStreamed), and the refusal must leave the borrow tracked so the next call retries
+    // it. Clearing streamed/streamedBy first would discard the borrow on a refusal, defeating the
+    // pin guard (and a later close would release the session under a still-running walk).
+    lent.end();
     streamed = null;
     streamedBy = null;
-    lent.end();
     return open.retain();
   }
 
