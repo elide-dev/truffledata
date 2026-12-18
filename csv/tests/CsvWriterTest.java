@@ -147,6 +147,62 @@ final class CsvWriterTest {
     assertTrue(back.row(0).getBoolean(2));
   }
 
+  /** Interleaving the low-level print API with printBatch must not merge the header into the open
+   * record. The open record is ended first (as printComment does); the header then prints on its own. */
+  @Test
+  void printInterleavedWithBatch() throws IOException {
+    // Schema a,b; one data row 1,2 ( RFC4180 consumes the header record at parse time).
+    CsvBatch batch = Csv.parse(utf8("a,b\n1,2\n"), CsvFormat.RFC4180);
+
+    // A record left open by print() is ended first, so the deferred schema names never merge.
+    StringBuilder withPrint = new StringBuilder();
+    try (CsvWriter writer = new CsvWriter(withPrint, CsvFormat.RFC4180)) {
+      writer.print("x");
+      writer.printBatch(batch);
+      // The header record and the data row are counted; the println that ended the open
+      // record is not, mirroring printComment.
+      assertEquals(2, writer.recordCount());
+    }
+    assertEquals("x\r\na,b\r\n1,2\r\n", withPrint.toString());
+
+    // Multiple print() values stay as one open record, ended before the header.
+    StringBuilder twoValues = new StringBuilder();
+    try (CsvWriter writer = new CsvWriter(twoValues, CsvFormat.RFC4180)) {
+      writer.print("x");
+      writer.print("y");
+      writer.printBatch(batch);
+    }
+    assertEquals("x,y\r\na,b\r\n1,2\r\n", twoValues.toString());
+
+    // printRecord ends the caller's record itself and clears headerPending: no header prints,
+    // so the clean interleaving is unaffected by the open-record boundary handling.
+    StringBuilder ended = new StringBuilder();
+    try (CsvWriter writer = new CsvWriter(ended, CsvFormat.RFC4180)) {
+      writer.printRecord("x", "y");
+      writer.printBatch(batch);
+    }
+    assertEquals("x,y\r\n1,2\r\n", ended.toString());
+
+    // A record opened by print() after a printBatch() is ended before the next batch; the header
+    // is printed once, on the first printBatch.
+    StringBuilder afterBatch = new StringBuilder();
+    try (CsvWriter writer = new CsvWriter(afterBatch, CsvFormat.RFC4180)) {
+      writer.printBatch(batch);
+      writer.print("z");
+      writer.printBatch(batch);
+    }
+    assertEquals("a,b\r\n1,2\r\nz\r\n1,2\r\n", afterBatch.toString());
+
+    // null prints the null string (or nothing) the same way under interleaving; it does not
+    // leak the header into the caller's record either.
+    StringBuilder nullValue = new StringBuilder();
+    try (CsvWriter writer = new CsvWriter(nullValue, CsvFormat.RFC4180)) {
+      writer.print(null);
+      writer.printBatch(batch);
+    }
+    assertEquals("\r\na,b\r\n1,2\r\n", nullValue.toString());
+  }
+
   private static byte[] utf8(String s) {
     return s.getBytes(StandardCharsets.UTF_8);
   }
