@@ -150,31 +150,35 @@ def stage(publications, repository, version, natives=(), classifiers=tuple(CLASS
                     shutil.copyfile(original, alias)
                     checksums(alias)
         metadata = target.parent / 'maven-metadata.xml'
-        if metadata.exists():
-            root = ET.parse(metadata).getroot()
-            if root.findtext('groupId') != 'dev.elide' or root.findtext('artifactId') != artifact:
-                raise ValueError('Mismatched existing metadata')
-        else:
-            root = ET.Element('metadata')
-            ET.SubElement(root, 'groupId').text = 'dev.elide'
-            ET.SubElement(root, 'artifactId').text = artifact
-        versioning = root.find('versioning')
-        if versioning is None:
-            versioning = ET.SubElement(root, 'versioning')
-        versions = versioning.find('versions')
-        if versions is None:
-            versions = ET.SubElement(versioning, 'versions')
-        if version not in [v.text for v in versions]:
-            ET.SubElement(versions, 'version').text = version
-        # Releases are serialized and latest/release identify the most recently published release.
-        for key, value in [('latest', version), ('release', version), ('lastUpdated', datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S'))]:
-            element = versioning.find(key)
-            if element is None:
-                element = ET.SubElement(versioning, key)
-            element.text = value
-        ET.indent(root)
-        ET.ElementTree(root).write(metadata, encoding='utf-8', xml_declaration=True)
-        checksums(metadata)
+        update_metadata(metadata, artifact, version)
+
+
+def update_metadata(metadata, artifact, version):
+    if metadata.exists():
+        root = ET.parse(metadata).getroot()
+        if root.findtext('groupId') != 'dev.elide' or root.findtext('artifactId') != artifact:
+            raise ValueError('Mismatched existing metadata')
+    else:
+        root = ET.Element('metadata')
+        ET.SubElement(root, 'groupId').text = 'dev.elide'
+        ET.SubElement(root, 'artifactId').text = artifact
+    versioning = root.find('versioning')
+    if versioning is None:
+        versioning = ET.SubElement(root, 'versioning')
+    versions = versioning.find('versions')
+    if versions is None:
+        versions = ET.SubElement(versioning, 'versions')
+    if version not in [v.text for v in versions]:
+        ET.SubElement(versions, 'version').text = version
+    # Releases are serialized and latest/release identify the most recently published release.
+    for key, value in [('latest', version), ('release', version), ('lastUpdated', datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S'))]:
+        element = versioning.find(key)
+        if element is None:
+            element = ET.SubElement(versioning, key)
+        element.text = value
+    ET.indent(root)
+    ET.ElementTree(root).write(metadata, encoding='utf-8', xml_declaration=True)
+    checksums(metadata)
 
 
 if __name__ == '__main__':

@@ -38,6 +38,7 @@ workflows:
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
         - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+        - 'elide-tools/r2-upload-action@b59314040b32715ae31337cdbb7418582ade7cff'
     '.github/workflows/security.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
@@ -88,6 +89,11 @@ dependencies:
         commit: 'sha1-9d9f57e54c20ec26feadc960d2e4265a131da709'
         owner_id: 61103134
         repo_id: 1453533635
+    'elide-tools/r2-upload-action@b59314040b32715ae31337cdbb7418582ade7cff':
+        ref: 'main'
+        commit: 'sha1-b59314040b32715ae31337cdbb7418582ade7cff'
+        owner_id: 61103134
+        repo_id: 1116410607
     'step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43':
         ref: 'v2.22.3'
         commit: 'sha1-46b06cea07f9e64621fdf066ba77ac6915163d43'

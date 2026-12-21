@@ -53,6 +53,31 @@ remains open. Use the Elide repository configuration below. The
 Central deployment and exact ZIP hash for a later authorized retry. Do not rerun
 `publish.sh 0.10.0 --publish` against the already published immutable version.
 
+## Automatic releases
+
+A release-please merge on protected main starts publication when CI produces a new
+signed stable tag. The tag must point to the exact tested commit. The workflow
+never creates, moves or deletes a tag. It checks an already published release's
+asset inventory and leaves it untouched.
+
+1. CI runs the staging gates with Linux and macOS BuildBuddy workers. The shared
+   signer signs the qualified Maven files and GitHub downloads in one run.
+2. The main-only `release` environment supplies `MAVEN_R2_ACCOUNT_ID`,
+   `MAVEN_R2_ACCESS_KEY_ID` and `MAVEN_R2_SECRET_ACCESS_KEY` for the
+   `elide-maven` bucket. After verifying OpenPGP signatures and checking all
+   existing versions, the R2 action uploads payloads. Every public file must
+   match before metadata is uploaded and verified.
+3. The workflow attaches downloads, checksums and signatures to the draft.
+   It compares the entire inventory before publishing and again afterwards.
+   Publication is the last write, so immutable GitHub releases are supported.
+
+Use **Re-run failed jobs** for a failed draft attachment. If Maven upload has
+started, inspect the bucket first. Existing version directories stop automatic
+Maven writes, including after a partial upload. Preserve the original qualified
+files and repair only missing objects after checking existing bytes. Do not run
+a second publisher. The manual signing workflow remains available for recovery.
+Central is excluded from this workflow under #28.
+
 ## Release PR lockfile
 
 After release-please creates or updates the TruffleData PR, the main CI workflow
@@ -81,7 +106,9 @@ tools/release/publish.sh 0.23.0
 
 The staging command builds the prebuilt natives for Linux amd64 and arm64 GNU, CSV and YAML static musl on both Linux architectures, and macOS Arm64 (Linux on BuildBuddy RBE, macOS locally, so run it on an Apple silicon Mac; see [Prebuilt natives](#prebuilt-natives)), gates them with `tools/release/check_natives.py`, and prints a unique directory under `build/release-repo.*`; the collected per-platform build outputs and member manifests stay beside it in `build/release-repo.*.natives`. Each library artifact includes its binary jar (including generated Truffle implementations), source jar, POM, and MD5/SHA-1/SHA-256/SHA-512 checksums. Source jars come from the library's JavaInfo, rather than an independently maintained source list. The default Bazel version is `0.23.0-SNAPSHOT` for checks; the release script requires an explicit immutable version and refuses snapshots.
 
-## Upload
+## Legacy upload including Central (deferred)
+
+Do not use this path for automated Elide Maven releases. It also publishes to Central.
 
 The publisher follows Komodo's deployment: `rclone` remote `elide:`, bucket `elide-maven`, public URL `https://maven.elide.dev`. Provision rclone credentials outside the repository. If your configured remote has a different name, set `MAVEN_BUCKET`, for example `MAVEN_BUCKET=r2:elide-maven tools/release/publish.sh 0.23.0 --publish`. The publishing host needs Bash, Python 3, curl, rclone and Bazelisk; compilation and tests retain the normal hermetic Bazel toolchains and RBE settings. The small repository-layout check runs with Python 3 from the pinned remote executor image.
 

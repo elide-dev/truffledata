@@ -1,5 +1,15 @@
 name: Sign and publish qualified release downloads
 on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      target:
+        type: string
+        default: automatic
+      checksum:
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -17,11 +27,11 @@ on:
         default: downloads
 permissions: {}
 concurrency:
-  group: sign-downloads-${{ inputs.tag }}
+  group: truffledata-publication
   cancel-in-progress: false
 jobs:
   stage:
-    if: github.ref == 'refs/heads/main' && github.ref_protected
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     permissions:
       # GitHub exposes draft releases only to credentials with push access.
@@ -94,8 +104,112 @@ jobs:
           name: release-assets
           path: assets
           if-no-files-found: error
+  qualify:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    outputs:
+      draft: ${{ steps.guard.outputs.draft }}
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release/automatic.py guard
+      - if: steps.guard.outputs.draft == 'true'
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY || secrets.BUILDBUDDY_APIKEY }}
+        run: |
+          test -n "$BUILDBUDDY_API_KEY"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          .github/scripts/configure-buildbuddy.sh
+          .github/scripts/install-bazelisk.sh
+      - id: build
+        if: steps.guard.outputs.draft == 'true'
+        env:
+          REMOTE_MACOS: '1'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          tools/release/publish.sh "${TAG#v}" --stage
+          test -z "$(git status --porcelain)"
+      - if: steps.guard.outputs.draft == 'true'
+        env:
+          REPO: ${{ steps.build.outputs.repo }}
+        run: python3 tools/release/automatic.py prepare
+      - if: steps.guard.outputs.draft == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-assets
+          path: assets
+          if-no-files-found: error
+  maven:
+    needs: [qualify, sign]
+    if: >-
+      !cancelled() && needs.sign.result == 'success' && github.event_name == 'push' &&
+      needs.qualify.outputs.draft == 'true'
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-assets
+          path: assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ needs.sign.outputs.artifact }}
+          path: signed
+      - run: sudo apt-get update -qq && sudo apt-get install -y rclone
+      - name: Verify OpenPGP signatures and check all module versions before writing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RCLONE_CONFIG_MAVEN_TYPE: s3
+          RCLONE_CONFIG_MAVEN_PROVIDER: Cloudflare
+          RCLONE_CONFIG_MAVEN_ENDPOINT: https://${{ secrets.MAVEN_R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_MAVEN_ACCESS_KEY_ID: ${{ secrets.MAVEN_R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_MAVEN_SECRET_ACCESS_KEY: ${{ secrets.MAVEN_R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_MAVEN_NO_CHECK_BUCKET: 'true'
+        run: python3 tools/release/automatic.py assemble
+      - name: Publish Maven payloads
+        uses: elide-tools/r2-upload-action@b59314040b32715ae31337cdbb7418582ade7cff
+        with:
+          path: payloads/dev/elide
+          target: dev/elide
+          bucket: elide-maven
+          account-id: ${{ secrets.MAVEN_R2_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.MAVEN_R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.MAVEN_R2_SECRET_ACCESS_KEY }}
+      - run: python3 tools/release/automatic.py payloads
+      - name: Publish Maven metadata
+        uses: elide-tools/r2-upload-action@b59314040b32715ae31337cdbb7418582ade7cff
+        with:
+          path: metadata/dev/elide
+          target: dev/elide
+          bucket: elide-maven
+          account-id: ${{ secrets.MAVEN_R2_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.MAVEN_R2_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.MAVEN_R2_SECRET_ACCESS_KEY }}
+      - run: python3 tools/release/automatic.py metadata
   sign:
-    needs: stage
+    needs: [stage, qualify]
+    if: >-
+      !cancelled() && (needs.stage.result == 'success' ||
+      (needs.qualify.result == 'success' && needs.qualify.outputs.draft == 'true'))
     permissions:
       actions: read
       contents: read
@@ -104,8 +218,10 @@ jobs:
     with:
       scheme: ${{ inputs.target == 'maven' && 'openpgp' || 'both' }}
   attach:
-    if: inputs.target == 'downloads'
-    needs: sign
+    if: >-
+      !cancelled() && needs.sign.result == 'success' &&
+      (inputs.target == 'downloads' || needs.maven.result == 'success')
+    needs: [sign, maven]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -119,6 +235,13 @@ jobs:
         with:
           name: release-assets
           path: originals
+      - name: Select the GitHub downloads from the combined signing input
+        if: inputs.target == 'automatic'
+        run: |
+          mv originals combined
+          mv combined/downloads originals
+          mv signed/signatures signed/combined
+          mv signed/combined/downloads signed/signatures
       - name: Verify the complete signed asset set and publish the draft
         env:
           TAG: ${{ inputs.tag }}
@@ -150,6 +273,24 @@ jobs:
           digest signed/release-key.asc >> signatures.tsv
           cat originals.tsv signatures.tsv | LC_ALL=C sort > expected.tsv
           inventory > remote.tsv
+          if [[ "${{ github.event_name }}" == push ]]; then
+            object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha')
+            gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg sha "$GITHUB_SHA" '.verification.verified and .object.sha == $sha'
+            # Upload only missing originals. Never replace a changed original.
+            batch=()
+            while IFS=$'\t' read -r name checksum; do
+              if ! grep -qF -- "$name"$'\t' remote.tsv; then
+                batch+=("originals/$name")
+              fi
+              if (( ${#batch[@]} == 8 )); then
+                gh release upload "$TAG" "${batch[@]}"
+                batch=()
+                sleep 5
+              fi
+            done < originals.tsv
+            if (( ${#batch[@]} )); then gh release upload "$TAG" "${batch[@]}"; fi
+            inventory > remote.tsv
+          fi
           # On retry, existing sidecars may be replaced only on this draft.
           awk -F '\t' 'NR==FNR {sig[$1]; next} !($1 in sig)' signatures.tsv remote.tsv > remote-originals.tsv
           diff -u originals.tsv remote-originals.tsv
@@ -182,5 +323,8 @@ jobs:
           if (( ${#batch[@]} )); then upload_batch "${batch[@]}"; fi
           inventory > remote.tsv
           diff -u expected.tsv remote.tsv
-          gh release edit "$TAG" --draft=false
+          test "$(gh release view "$TAG" --json isDraft,databaseId --jq 'select(.isDraft) | .databaseId')" = "$id"
+          gh api --method PATCH "repos/$GH_REPO/releases/$id" -F draft=false --silent
           gh api "repos/$GH_REPO/releases/$id" --jq .draft | grep -qx false
+          inventory > public.tsv
+          diff -u expected.tsv public.tsv
