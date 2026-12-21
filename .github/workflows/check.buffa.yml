@@ -12,6 +12,21 @@ permissions:
   contents: read
   id-token: write
 jobs:
+  cargo:
+    name: Single Rust runtime
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked -p truffledata-buffa
+      - run: tests/cargo-link/check.sh
   test:
     name: Static SVM and Java fallback
     runs-on: ubuntu-24.04
@@ -38,6 +53,9 @@ jobs:
       - name: Preserve JUnit
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/reports.py junit
+      # Changing --platforms repoints bazel-testlogs. Collect the native report first.
+      - name: Verify Cargo snapshots against both Myna ABI classes
+        run: tests/cargo-link/check-bindings.sh
       - name: Upload results to Codecov
         if: ${{ !cancelled() && hashFiles('build/reports/junit.xml') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

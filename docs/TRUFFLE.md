@@ -208,3 +208,35 @@ The test interpreter metadata uses build-time initialization; applying the old b
 runtime initialization policy to the benchmark package prevented the new root from being
 usable by the native JIT. The benchmark now keeps only its workload holder initialized at
 runtime, and prints the runtime-compilation method inventory for audit.
+
+## Typed reads across guest calls
+
+Use a typed read such as `ReadLongNode.execute` at a stable `DirectCallNode`
+site. Pass the primitive to the callee and consume its result immediately as the
+same primitive. Pass rows by reference. Owner, thread and lease checks still
+apply on every read. Passing a borrowed row never extends its lifetime.
+
+For nullable fields, check presence first, then handle a non-primitive result
+separately. A present field can still be null. A typed library read can signal
+`UnexpectedResultException`. Keep `Missing` and `DataNull` out of a hot
+primitive return profile. Mixing these objects with primitives can invalidate
+the caller's and callee's speculations. Generic interop exposes object results.
+
+The [25.7.0-elide.12 run](https://app.buildbuddy.io/invocation/d3ac8f77-ce3f-4459-8317-2659b23a5401)
+passed `//tests:jit_matrix` and `//benchmarks:native_smoke`. The test disables
+guest inlining in a separate context and requires both roots to execute as
+compiled roots. The caller reads a long outside the wrapper cache, adds a
+varying offset, and passes the result and row. The callee reads the row again
+and returns the sum. The caller consumes 128 results per host entry.
+
+On Linux x86-64 Native Image the measured allocation was 0.125 bytes per
+guest call for batch, static and dynamic rows separately, including host
+results. The gate permits at most one byte per guest call averaged over
+131,072 calls. This excludes an escaping box or argument array on every
+call. It does not identify the machine calling convention or prove zero
+allocation. The JVM gate checks compilation and results only.
+
+The bound excludes polymorphic sites, slab and CSV rows, other primitive
+types, nullable returns, interop, indirect calls and host-to-native Myna calls.
+The matrix tests separate polymorphic reads and rejected inputs. It does
+not measure deoptimizations or allocation across those call shapes.

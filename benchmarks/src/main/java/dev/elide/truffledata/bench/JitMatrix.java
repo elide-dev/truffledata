@@ -5,6 +5,7 @@ import com.google.protobuf.Type;
 import com.oracle.truffle.api.CompilerDirectives;
 import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.interop.*;
+import com.oracle.truffle.api.nodes.DirectCallNode;
 import com.oracle.truffle.api.nodes.RootNode;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
 import com.oracle.truffle.api.object.*;
@@ -84,6 +85,7 @@ public final class JitMatrix {
   record Case(String name, Op op, Object receiver, int index, String member, Object expected) {}
 
   public static void run(boolean requireCompiled) throws Exception {
+    directCalls(requireCompiled);
     try (Context context =
         Context.newBuilder("td-bench")
             .allowExperimentalOptions(true)
@@ -127,6 +129,104 @@ public final class JitMatrix {
         } finally {
           for (Case test : cases)
             if (test.receiver() instanceof JdbcCursor cursor) cursor.closeFromHost();
+        }
+      } finally {
+        context.leave();
+      }
+    }
+  }
+
+  // Keep both roots compiled separately. Inlining can eliminate boxing even without typed calls.
+  private static final class ReturnLong extends RootNode {
+    @Child private ReadLongNode read = ReadLongNode.create();
+    boolean compiled;
+
+    ReturnLong() {
+      super(BenchmarkLanguage.current().language());
+    }
+
+    @Override
+    public Object execute(VirtualFrame frame) {
+      Object[] args = frame.getArguments();
+      long value = read.execute(args[0], 2) + (long) args[1];
+      compiled = CompilerDirectives.inCompiledCode() && CompilerDirectives.inCompilationRoot();
+      return value;
+    }
+  }
+
+  private static final class CallLong extends RootNode {
+    @Child private DirectCallNode call;
+    @Child private ReadLongNode read = ReadLongNode.create();
+    boolean compiled;
+
+    CallLong(ReturnLong callee) {
+      super(BenchmarkLanguage.current().language());
+      call = DirectCallNode.create(callee.getCallTarget());
+    }
+
+    @Override
+    public Object execute(VirtualFrame frame) {
+      Object row = frame.getArguments()[0];
+      long sum = 0;
+      for (int i = 0; i < 128; i++) {
+        sum += (long) call.call(row, read.execute(row, 2) + i);
+      }
+      compiled = CompilerDirectives.inCompiledCode() && CompilerDirectives.inCompilationRoot();
+      return sum;
+    }
+  }
+
+  private static void directCalls(boolean requireCompiled) throws Exception {
+    try (Context context =
+        Context.newBuilder("td-bench")
+            .allowExperimentalOptions(true)
+            .option("engine.BackgroundCompilation", "false")
+            .option("engine.CompilationFailureAction", "Throw")
+            .option("compiler.TreatPerformanceWarningsAsErrors", "all")
+            .option("compiler.MaximumGraalGraphSize", "10000")
+            .option("compiler.Inlining", "false")
+            .option("engine.SingleTierCompilationThreshold", "100")
+            .option("engine.MultiTier", "false")
+            .option("engine.Compilation", Boolean.toString(requireCompiled))
+            .build()) {
+      context.initialize("td-bench");
+      context.enter();
+      try {
+        var schema = Schema.of(Field.requiredLong("a"), Field.requiredLong("b"), Field.requiredLong("n"));
+        Object[] values = {1L, 2L, 100000L};
+        var object = new MatrixObject(Shape.newBuilder().layout(MatrixObject.class, java.lang.invoke.MethodHandles.lookup()).build());
+        for (int i = 0; i < values.length; i++)
+          DynamicObject.PutNode.getUncached().execute(object, schema.field(i).name(), values[i]);
+        AbstractRow[] rows = {
+          Batch.copyOf(schema, Collections.singletonList(values), Limits.DEFAULT).row(0),
+          new StaticLayout(BenchmarkLanguage.current().language(), schema, Limits.DEFAULT).create(values),
+          new DynamicRecord(object, schema)
+        };
+        for (AbstractRow row : rows) {
+          ReturnLong callee = new ReturnLong();
+          CallLong caller = new CallLong(callee);
+          var target = caller.getCallTarget();
+          Object[] args = {row};
+          long expected = 128 * 200000L + 127 * 64;
+          for (int i = 0; i < (requireCompiled ? 1500 : 4); i++) {
+            if ((long) target.call(args) != expected) throw new AssertionError("direct call sum");
+          }
+          if (requireCompiled && !(caller.compiled && callee.compiled))
+            throw new AssertionError("Expected two independently compiled roots");
+          if (requireCompiled && org.graalvm.nativeimage.ImageInfo.inImageRuntimeCode()) {
+            var bean = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+            bean.setThreadAllocatedMemoryEnabled(true);
+            long thread = Thread.currentThread().threadId();
+            long before = bean.getThreadAllocatedBytes(thread);
+            long total = 0;
+            for (int i = 0; i < 1024; i++) total += (long) target.call(args);
+            long delta = bean.getThreadAllocatedBytes(thread) - before;
+            if (total != 1024 * expected || before < 0 || delta < 0 || !caller.compiled || !callee.compiled)
+              throw new AssertionError("Invalid direct call measurement");
+            System.out.println("JIT_DIRECT " + row.getClass().getName() + " bytes/call=" + delta / 131072.0);
+            // One host result per 128 calls. Even one escaping box per guest call exceeds this.
+            if (delta > 131072) throw new AssertionError("Guest call allocation: " + delta);
+          }
         }
       } finally {
         context.leave();

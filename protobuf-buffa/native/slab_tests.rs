@@ -386,6 +386,8 @@ fn google_type() -> Vec<T> {
 fn goldens() -> Vec<(&'static str, Vec<T>, Vec<u8>, Vec<u8>)> {
     let read = |name: &str, ext: &str| {
         let path = format!("protobuf-runtime/src/test/resources/slab/{name}.{ext}");
+        #[cfg(cargo_seam)]
+        let path = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
         std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
     };
     [
@@ -2082,4 +2084,9 @@ fn projection_ffi_normal_and_critical_match_without_allocations() {
         assert_eq!((status,allocations),(0,0)); assert_eq!(output,expected);
         assert_eq!(result.bytes,expected.len() as u64);
     }
+}
+
+#[cfg(buffa_probe)]
+mod lazy_probe {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/probe.rs"));
 }

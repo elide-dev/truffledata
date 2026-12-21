@@ -570,3 +570,26 @@ checks), `//benchmarks/comparison:consumer_cells_call_shape` (the symbol-bearing
 image: the cells backend reaches the producer through `decodeSlab_Cell.invoke`, or has it inlined
 and calls the native binding directly, and calls no `_Cell_execute*` symbol), and `//benchmarks/comparison:consumer_native_smoke_cells` (the 132-cell
 consumer smoke matrix on the cells route).
+
+## One Rust runtime in an embedder
+
+For a single Rust static library, depend on `truffledata-buffa`,
+`truffledata-json-native` and `truffledata-csv-native` from the same release tag.
+Use `default-features = false, features = ["simdutf-crate"]` on JSON and CSV
+as in the [link fixture](../tests/cargo-link/Cargo.toml). Cargo unifies
+simdutf 0.7.0 and the embedder controls the allocator, C++ runtime and profiles.
+Link only the final host archive. Adding the separately published Rust static
+archives to this link can bring in another copy of the runtime.
+
+Bazel generates the Rust seam at build time. Cargo consumes checked-in outputs
+for the two ABI classes. On a Myna update, refresh the JSON and CSV headers
+using their vendor scripts. Copy Buffa's generated seam_types.rs and seam_impl.rs
+to protobuf-buffa/native/cargo for x86-64 Linux, then copy the Linux Arm64
+outputs as aapcs64.rs and aapcs64_impl.rs. macOS Arm64 shares the first class.
+Run `tests/cargo-link/check-bindings.sh` to compare with the Java binding
+generator and `tests/cargo-link/check.sh` to link all three crates into a C++
+executable. Myna supplies generated ABI files and headers here. There is no
+separate myna-values Cargo dependency to pin.
+
+See the [lazy view feasibility probe](../benchmarks/comparison/buffa-lazy/README.md)
+for the strict-validation decision and paired native measurements.

@@ -1,0 +1,10 @@
+syntax = "proto3";
+package probe;
+message Child { string label = 1; int64 count = 2; }
+message Row {
+  int64 id = 1;
+  string name = 2;
+  Child child = 3;
+  repeated Child items = 4;
+  bytes data = 5;
+}

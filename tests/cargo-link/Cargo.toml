@@ -1,0 +1,16 @@
+[package]
+name = "truffledata-link-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+path = "lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+truffledata-buffa = { path = "../../protobuf-buffa/native" }
+truffledata-json-native = { path = "../../json/native/crate", default-features = false, features = ["simdutf-crate"] }
+truffledata-csv-native = { path = "../../csv/native/crate", default-features = false, features = ["simdutf-crate"] }
