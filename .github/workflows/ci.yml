@@ -54,3 +54,22 @@ jobs:
       contents: read
       id-token: write
     uses: elide-dev/build-infra/.github/workflows/release-please.yml@b92090c2407487ab5571c1bf8a6e4993fa4efb12
+
+  release-lock:
+    name: Refresh release PR Bazel lock
+    needs: release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release.outputs.prs_created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-bazelisk.sh
+      - name: Commit the version-dependent extension digest
+        env:
+          RELEASE_PRS: ${{ needs.release.outputs.prs }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/refresh_release_lock.py

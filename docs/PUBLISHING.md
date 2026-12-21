@@ -53,6 +53,22 @@ remains open. Use the Elide repository configuration below. The
 Central deployment and exact ZIP hash for a later authorized retry. Do not rerun
 `publish.sh 0.10.0 --publish` against the already published immutable version.
 
+## Release PR lockfile
+
+After release-please creates or updates the TruffleData PR, the main CI workflow
+queries the GraalVM toolchain with the proposed module version. It commits changed
+Bazel extension usage digests to the release branch. The initial checks can start
+before this commit lands.
+The job stops on conflicting lockfile edits, other module changes, or a concurrent
+branch update. The benchmark driver still rejects any change to its inputs during
+the native build.
+
+Check CI on the **latest** release commit. GitHub may request approval for
+[workflows triggered by the Actions token](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow).
+To reproduce the refresh from the release branch, run
+`bazel query --config=local --lockfile_mode=update @graalvm_linux_amd64_toolchains//:all`
+and inspect `git diff -- MODULE.bazel.lock`.
+
 ## Stage and inspect
 
 ```sh
