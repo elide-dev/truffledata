@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.3](https://github.com/elide-dev/truffledata/compare/v0.28.2...v0.28.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* restore Cargo native builds and gate direct guest calls ([#218](https://github.com/elide-dev/truffledata/issues/218)) ([303bc37](https://github.com/elide-dev/truffledata/commit/303bc37e5fbff2d2b6bf06e18dfbd90b92a3b966)), refs [#37](https://github.com/elide-dev/truffledata/issues/37) [#93](https://github.com/elide-dev/truffledata/issues/93) [#154](https://github.com/elide-dev/truffledata/issues/154) [#88](https://github.com/elide-dev/truffledata/issues/88)
+
 ## [0.28.2](https://github.com/elide-dev/truffledata/compare/v0.28.1...v0.28.2) (2026-12-21)
 
 
