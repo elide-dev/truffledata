@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.2](https://github.com/elide-dev/truffledata/compare/v0.28.1...v0.28.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* support virtual-thread YAML parsing, correct Trufflecheck and update toolchains ([#213](https://github.com/elide-dev/truffledata/issues/213)) ([6a5138c](https://github.com/elide-dev/truffledata/commit/6a5138c2f69b5d1a00cc47edb3863fd69939dadf)), refs [#212](https://github.com/elide-dev/truffledata/issues/212) [#142](https://github.com/elide-dev/truffledata/issues/142) [#143](https://github.com/elide-dev/truffledata/issues/143) [#144](https://github.com/elide-dev/truffledata/issues/144) [#145](https://github.com/elide-dev/truffledata/issues/145) [#146](https://github.com/elide-dev/truffledata/issues/146) [#164](https://github.com/elide-dev/truffledata/issues/164) [#165](https://github.com/elide-dev/truffledata/issues/165) [#169](https://github.com/elide-dev/truffledata/issues/169)
+
 ## [0.28.1](https://github.com/elide-dev/truffledata/compare/v0.28.0...v0.28.1) (2026-12-18)
 
 ### API documentation
