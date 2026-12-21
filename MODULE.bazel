@@ -14,25 +14,17 @@ bazel_dep(name = "protobuf", version = "37.1")
 bazel_dep(name = "gazelle", version = "0.55.0", dev_dependency = True)
 bazel_dep(name = "rules_go", version = "0.66.0", dev_dependency = True)
 
-# JavaBuilder support landed after rules_elide 0.7.0. Pin the adapter and each Elide distribution.
+# This revision includes JavaBuilder and the verified 1.7.0-rc.2 distribution hashes.
 bazel_dep(name = "rules_elide", version = "0.7.0")
 archive_override(
     module_name = "rules_elide",
-    integrity = "sha256-45px5H5DlFKasbn66kMhVgE+1w/jrTOW/JrkRC3SNjY=",
-    strip_prefix = "rules_elide-a4ed40d092d21f8f4aaafa2eecba60398bbaf817",
-    urls = ["https://github.com/elide-dev/rules_elide/archive/a4ed40d092d21f8f4aaafa2eecba60398bbaf817.tar.gz"],
+    integrity = "sha256-uvktgCkQqH0RvoxYggF7Bn8Rze2spgO4MSzBtAFHI3g=",
+    strip_prefix = "rules_elide-18f8bcbb6c27773ae53da01f3610b00182000e09",
+    urls = ["https://github.com/elide-dev/rules_elide/archive/18f8bcbb6c27773ae53da01f3610b00182000e09.tar.gz"],
 )
 
 elide = use_extension("@rules_elide//elide:extensions.bzl", "elide")
-elide.use(
-    version = "1.6.4",
-    integrity = {
-        "linux_amd64": "sha256-2q8OHbWxi6C/u4GTu7LCyw9zCpROY/wZFh/PRA1DOaE=",
-        "linux_arm64": "sha256-xDOX5ThZd2hBuP00+goWrmGKYwvijqJVnJfE7H1YsTk=",
-        "macos_arm64": "sha256-fzMBYX4yTbd24RY5BJ+I1BrWqZQda3m3ecGzDQJ0yhE=",
-    },
-    url_template = "https://github.com/elide-dev/elide/releases/download/v{version}/elide.{os}-{cpu}.{ext}",
-)
+elide.install(version = "1.7.0-rc.2")
 use_repo(elide, "elide_linux_amd64", "elide_linux_arm64", "elide_macos_arm64", "elide_toolchains")
 register_toolchains("@elide_toolchains//:all")
 
@@ -375,7 +367,6 @@ rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 rust.toolchain(
     edition = "2024",
     extra_target_triples = [],
-    rust_analyzer_version = RUST_VERSION,
     rustfmt_version = RUST_VERSION,
     sha256s = RUST_SHA256S,
     versions = [RUST_VERSION],
