@@ -2,8 +2,9 @@
 # `cc` (written by MODULE.bazel's patch_cmds) runs bin/clang, which loads the host triple's cfg: target, sysroot,
 # compiler-rt, libunwind, libc++ and lld. The toolchain() registrations live in //bazel/toolchains, so a bundle is
 # fetched only when its platform is selected.
+load("@darwin_cc_config//:unix_cc_toolchain_config.bzl", darwin_config = "cc_toolchain_config")
 load("@rules_cc//cc:defs.bzl", "cc_toolchain")
-load("@rules_cc//cc/private/toolchain:unix_cc_toolchain_config.bzl", "cc_toolchain_config")
+load("@rules_cc//cc/private/toolchain:unix_cc_toolchain_config.bzl", linux_config = "cc_toolchain_config")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -34,6 +35,8 @@ filegroup(
     name = "bin",
     srcs = glob(["bin/**"]),
 )
+
+cc_toolchain_config = darwin_config if DARWIN else linux_config
 
 cc_toolchain_config(
     name = "config",

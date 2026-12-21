@@ -13,7 +13,7 @@ java_plugin(
 java_plugin(
     name = "trufflecheck",
     data = glob(["trufflecheck/*"]),
-    deps = ["@maven//:dev_elide_trufflecheck_errorprone"],
+    deps = ["@trufflecheck//:rules"],
 )
 
 TRUFFLE_PROCESSORS = [

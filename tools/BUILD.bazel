@@ -12,28 +12,44 @@ data_java_library(
     ],
 )
 
+JAVAC_FLAGS = ["--add-exports=jdk.compiler/com.sun.tools.javac.%s=ALL-UNNAMED" % p for p in [
+    "api",
+    "file",
+    "main",
+    "model",
+    "parser",
+    "processing",
+    "tree",
+    "util",
+    "code",
+    "comp",
+]] + [
+    "--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED",
+    "--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED",
+]
+
 java_test(
     name = "nullness_probe",
-    jvm_flags = ["--add-exports=jdk.compiler/com.sun.tools.javac.%s=ALL-UNNAMED" % p for p in [
-        "api",
-        "file",
-        "main",
-        "model",
-        "parser",
-        "processing",
-        "tree",
-        "util",
-        "code",
-        "comp",
-    ]] + [
-        "--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED",
-        "--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED",
-    ],
+    jvm_flags = JAVAC_FLAGS,
     main_class = "dev.elide.truffledata.tools.NullnessProbe",
     use_testrunner = False,
     runtime_deps = [
         ":nullness_probe_lib",
         "@maven//:com_google_errorprone_error_prone_core",
         "@maven//:com_uber_nullaway_nullaway",
+    ],
+)
+
+java_test(
+    name = "trufflecheck_probe",
+    srcs = ["TrufflecheckProbe.java"],
+    jvm_flags = JAVAC_FLAGS,
+    main_class = "dev.elide.truffledata.tools.TrufflecheckProbe",
+    use_testrunner = False,
+    deps = [
+        "@maven//:com_google_errorprone_error_prone_check_api",
+        "@maven//:com_google_errorprone_error_prone_core",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@trufflecheck//:rules",
     ],
 )
