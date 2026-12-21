@@ -73,3 +73,15 @@ jobs:
           RELEASE_PRS: ${{ needs.release.outputs.prs }}
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/refresh_release_lock.py
+
+  publish:
+    needs: release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release.outputs.release_created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+    secrets: inherit

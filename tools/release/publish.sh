@@ -29,7 +29,7 @@ mkdir -p build
 repo=$(mktemp -d "$PWD/build/release-repo.XXXXXX")
 natives=$repo.natives
 mkdir -p "$natives"
-if [[ $host != Darwin-arm64 && -z ${MACOS_NATIVES:-} ]]; then
+if [[ $host != Darwin-arm64 && -z ${MACOS_NATIVES:-} && ${REMOTE_MACOS:-0} != 1 ]]; then
   echo 'The macos-aarch64 natives build locally on an Apple silicon Mac; elsewhere set MACOS_NATIVES (see the header).' >&2
   exit 1
 fi
@@ -58,7 +58,11 @@ BAZEL="$bazel" python3 .github/scripts/jit_gate.py --probes-only
 # library by dlopen) and the JVM consumers of the published shared libraries.
 platform_gates=(//tools/release:native_consumers //tools/release:reader_consumer //tools/release:buffa_consumer //tools/release:json_consumer //tools/release:yaml_consumer //tools/release:csv_kernel_consumer)
 "$bazel" test --config=remote_arm64 "${platform_gates[@]}" "$flag"
-[[ $host != Darwin-arm64 ]] || "$bazel" test --config=local "${platform_gates[@]}" "$flag"
+if [[ $host == Darwin-arm64 ]]; then
+  "$bazel" test --config=local "${platform_gates[@]}" "$flag"
+elif [[ ${REMOTE_MACOS:-0} == 1 ]]; then
+  "$bazel" test --config=remote_macos "${platform_gates[@]}" "$flag"
+fi
 for config in remote_musl remote_arm64_musl; do
   "$bazel" test --config="$config" //csv/native:api_test //csv/native:index_test //tools/release:csv_archive_test //tools/release:csv_musl_c_static_test //tools/release:csv_musl_c_thinlto_test \
     //yaml/native:api_test //yaml/native:input_test //yaml/native:stream_test //tools/release:yaml_archive_test //tools/release:yaml_musl_c_static_test //tools/release:yaml_musl_c_thinlto_test "$flag"
@@ -83,6 +87,8 @@ collect linux-x86_64-musl --config=remote_musl
 collect linux-aarch64-musl --config=remote_arm64_musl
 if [[ $host == Darwin-arm64 ]]; then
   collect macos-aarch64 --config=local
+elif [[ ${REMOTE_MACOS:-0} == 1 ]]; then
+  collect macos-aarch64 --config=remote_macos
 else
   cp -RL "$MACOS_NATIVES" "$natives/macos-aarch64"
 fi
@@ -112,6 +118,7 @@ python3 tools/release/native_bundle.py --repository "$repo" --version "$version"
   --llvm-bin "$llvm" --output "$bundles" --revision "$revision" --source-date-epoch "$epoch" ${dirty[@]+"${dirty[@]}"}
 echo "Staged native bundles: $bundles"
 echo "Staged Maven repository: $repo"
+if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "repo=$repo" >> "$GITHUB_OUTPUT"; fi
 [[ $mode == --publish ]] || exit 0
 # Validate a signed Central deployment before making the release discoverable.
 # CENTRAL_CREDENTIALS_FILE may point to private JSON or Maven publishing settings XML.
