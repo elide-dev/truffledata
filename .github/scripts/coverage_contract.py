@@ -179,7 +179,7 @@ SVM_ONLY_METHODS = {
         'SvmSessionBackend$Storage::run ()V',
         'SvmSessionBackend$Storage::span (J)J',
         'SvmSessionBackend$NativeText::entry (J)J',
-        'SvmSessionBackend$NativeText::write (Ldev/elide/truffledata/yaml/generated/Yaml$YamlSession;)V',
+        'SvmSessionBackend$NativeText::write (Ldev/elide/truffledata/yaml/generated/Yaml$YamlSession;Ldev/elide/truffledata/yaml/generated/Yaml$YamlTextResult;)V',
         'SvmSessionBackend::borrow ()Ldev/elide/truffledata/tape/TapeBorrow;',
         'SvmSessionBackend::check (ILdev/elide/truffledata/yaml/generated/Yaml$YamlResult;)V',
         # Readers of a native result's message, metadata tables and text (generated record accessors).
