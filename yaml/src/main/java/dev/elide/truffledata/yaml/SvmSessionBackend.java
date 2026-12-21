@@ -12,7 +12,6 @@ import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.graalvm.nativeimage.PinnedObject;
-import org.graalvm.nativeimage.StackValue;
 import org.graalvm.nativeimage.UnmanagedMemory;
 import org.graalvm.nativeimage.c.type.CCharPointer;
 import org.graalvm.nativeimage.c.type.CIntPointer;
@@ -27,20 +26,27 @@ final class SvmSessionBackend extends YamlSession.Backend {
   private boolean directories = true;
   private final Yaml.YamlSession session;
   private final Yaml.YamlResult result;
+  // Session-confined scratch shared by both static routes. StackValue cannot run on virtual threads.
+  final Yaml.YamlTextResult textResult;
 
   SvmSessionBackend(YamlOptions options) {
     this.options = options;
     Yaml.YamlOptionsStruct o = UnmanagedMemory.calloc(Yaml.YamlOptionsStruct.SIZE);
     if (o.isNull()) throw new OutOfMemoryError("YAML options allocation");
     Yaml.YamlResult allocated = WordFactory.nullPointer();
+    Yaml.YamlTextResult text = WordFactory.nullPointer();
     try {
       allocated = UnmanagedMemory.calloc(Yaml.YamlResult.SIZE);
       if (allocated.isNull()) throw new OutOfMemoryError("YAML result allocation");
+      text = UnmanagedMemory.calloc(Yaml.YamlTextResult.SIZE);
+      if (text.isNull()) throw new OutOfMemoryError("YAML text result allocation");
+      textResult = text;
       writeOptions(o, options);
       session = Yaml.session_create(o);
       if (session.isNull()) throw new OutOfMemoryError("YAML session allocation");
       result = allocated;
     } catch (RuntimeException | Error failure) {
+      if (text.isNonNull()) UnmanagedMemory.free(text);
       if (allocated.isNonNull()) UnmanagedMemory.free(allocated);
       throw failure;
     } finally {
@@ -133,7 +139,7 @@ final class SvmSessionBackend extends YamlSession.Backend {
               (VoidPointer) result);
     }
     check(status, result);
-    if (text != null) ((NativeText) text).write(session);
+    if (text != null) ((NativeText) text).write(session, textResult);
   }
 
   static void check(int status, Yaml.YamlResult result) {
@@ -160,8 +166,7 @@ final class SvmSessionBackend extends YamlSession.Backend {
     private CLongPointer table = WordFactory.nullPointer();
     NativeText(byte[] bytes) { super(bytes); }
 
-    void write(Yaml.YamlSession session) {
-      Yaml.YamlTextResult output = StackValue.get(Yaml.YamlTextResult.SIZE);
+    void write(Yaml.YamlSession session, Yaml.YamlTextResult output) {
       for (;;) {
         int status;
         byte[] bytes = array();
@@ -293,6 +298,7 @@ final class SvmSessionBackend extends YamlSession.Backend {
   @Override
   protected void release() {
     Yaml.session_release(session);
+    UnmanagedMemory.free(textResult);
     UnmanagedMemory.free(result);
   }
 

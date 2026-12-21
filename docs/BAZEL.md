@@ -16,6 +16,19 @@ native header generation. Look for `[elide-javabuilder]` in the build log to see
 compiler handled an action. Keep the Truffle processors, Error Prone, NullAway and
 Trufflecheck settings in `bazel/java.bzl` on both paths.
 
+### Trufflecheck regressions
+
+Bazel builds the Trufflecheck 0.2.0 source archive with `bazel/trufflecheck.patch`.
+The archive matches the submodule and works on a checkout without submodules.
+Run `bazel test //tools:trufflecheck_probe` to compile positive and negative examples
+for #142–#146, #164, #165 and #169. The constructor exclusion (#143) already ships in
+0.2.0. The opt-in mutable field check tracks local array aliases, JDK bulk writes
+and nested or derived methods in the same compilation unit. It cannot infer writes
+in separately compiled subclasses or arbitrary external helpers.
+
+When a published checker passes this probe, switch the plugin and probe back to
+the Maven artifact together and remove the source archive, BUILD overlay and patch.
+
 ## Execution and caches
 
 `bazel build` and `bazel test` default to `--config=remote`: Linux amd64 targets and execution platform, BuildBuddy RBE, Firecracker isolation, a digest-pinned executor image, and no network inside build actions. All compilation/test toolchains are declared Bazel inputs. Remote execution failure does not silently fall back to a local compiler.

@@ -9,7 +9,6 @@ import dev.elide.truffledata.yaml.generated.Yaml;
 import dev.elide.truffledata.yaml.generated.YamlConstants.Status;
 import java.lang.foreign.MemorySegment;
 import org.graalvm.nativeimage.PinnedObject;
-import org.graalvm.nativeimage.StackValue;
 import org.graalvm.nativeimage.UnmanagedMemory;
 import org.graalvm.nativeimage.c.type.CLongPointer;
 import org.graalvm.word.Pointer;
@@ -116,7 +115,7 @@ final class CellsSvmSessionBackend extends YamlSession.Backend {
     }
 
     void write() {
-      Yaml.YamlTextResult output = StackValue.get(Yaml.YamlTextResult.SIZE);
+      Yaml.YamlTextResult output = backend.textResult;
       for (; ; ) {
         int status;
         byte[] bytes = array();

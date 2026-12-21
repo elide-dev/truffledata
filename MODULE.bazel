@@ -5,11 +5,11 @@ module(
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "rules_cc", version = "0.2.29")
+bazel_dep(name = "rules_cc", version = "0.2.31")
 bazel_dep(name = "rules_java", version = "10.0.0")
 bazel_dep(name = "rules_jvm_external", version = "7.3")
 bazel_dep(name = "rules_shell", version = "0.10.0")
-bazel_dep(name = "protobuf", version = "37.0")
+bazel_dep(name = "protobuf", version = "37.1")
 
 bazel_dep(name = "gazelle", version = "0.55.0", dev_dependency = True)
 bazel_dep(name = "rules_go", version = "0.66.0", dev_dependency = True)
@@ -44,12 +44,12 @@ git_override(
     remote = "https://github.com/sgammon/rules_graalvm.git",
 )
 
-GRAALVM = "25.7.0-elide.8"
+GRAALVM = "25.7.0-elide.12"
 
 GRAALVM_DISTS = {
-    "macos-aarch64": "6ca52a7deadba95dc2916a06a82834993f42118c96aeae645eb7abfa131f5649",
-    "linux-x64": "c1936f30d6d1062d209105e32932c32681a2077ce36f7ce00e73bbd98fd12be2",
-    "linux-aarch64": "c862cf985e92c883e110456a725f86e5b0c527c553cc04f78066e6fe567600e7",
+    "macos-aarch64": "04cc2a3caec4bb5e9873eaed099885631fb4e395164c62a7ce8e3d5752947aee",
+    "linux-x64": "f5a491ea3f191e16f1cadad52939fae01e52a59c2eadc505fb013dec2ab3a914",
+    "linux-aarch64": "c0c33a9e45d959ec3f9775a4e992a0bb5f66b9a7498700d689d3ee02377444a2",
 }
 
 # The fork names its archives macos-aarch64, linux-amd64 and linux-aarch64.
@@ -58,9 +58,9 @@ GRAALVM_ARCHIVES = {key: key.replace("x64", "amd64") for key in GRAALVM_DISTS}
 # The EE toolchain profile (docs/NATIVE_BENCHMARKS.md): the fork's Oracle GraalVM overlay of the same release, the test and
 # run runtime under --config=ee (compilation stays on CE). Its budgets and graph expectations are tracked separately.
 GRAALVM_EE_DISTS = {
-    "macos-aarch64": "864a417630efd3912297c926d0452f8f1add78dc80b027ce97d8eb294afe8b50",
-    "linux-x64": "265e140656b7087b35a0a6492aadec1dcfbd03702a3f52bd27110869bd305399",
-    "linux-aarch64": "e9211670d3e3dad15f3474ab01b2d60954a6059057f0c9cb781487cd89726235",
+    "macos-aarch64": "8bacc3e304ff1288f21d631f8f9fbaeff3ecfab73d2d8d8c757c66768346d547",
+    "linux-x64": "1dacb1b21ec4b524cf9513054cd2ae11d6f67f49fbcb6e6508214f21b73c9b69",
+    "linux-aarch64": "9e491a6981ecfe3a7678e563f5b5256db5d1bfe4020bb47626ef3e3c8626f322",
 }
 
 # One repository per platform and edition (graalvm_<os>_<cpu>, graalvm_ee_<os>_<cpu>), its toolchains constrained to that
@@ -160,13 +160,10 @@ maven.install(
         "com.uber.nullaway:nullaway:0.14.4",
         "com.google.errorprone:error_prone_core:2.54.0",
         "com.google.errorprone:error_prone_type_annotations:2.54.0",
-        # Truffle/Native Image Error Prone rules (//bazel:trufflecheck); same release as the
-        # third_party/trufflecheck submodule, which carries the agent skill and profiles.
-        "dev.elide:trufflecheck-errorprone:0.2.0",
         "com.google.code.gson:gson:2.15.0",
-        "com.google.protobuf:protobuf-java:4.37.0",
-        "com.google.protobuf:protobuf-java-util:4.37.0",
-        "com.h2database:h2:2.5.252",
+        "com.google.protobuf:protobuf-java:4.37.1",
+        "com.google.protobuf:protobuf-java-util:4.37.1",
+        "com.h2database:h2:2.6.260",
         "org.xerial:sqlite-jdbc:3.55.0.0",
         "org.postgresql:postgresql:42.7.15",
         "com.mysql:mysql-connector-j:26.10.0",
@@ -344,7 +341,7 @@ http_file(
 )
 
 # Optional Buffa backend: reproducible Rust compilation under the same RBE toolchain.
-bazel_dep(name = "rules_rust", version = "0.75.0")
+bazel_dep(name = "rules_rust", version = "0.76.1")
 
 # Match elide-dev/toolchain v2026.12.3 rustversion.
 RUST_VERSION = "beta/2026-11-28"
@@ -429,17 +426,30 @@ cc_library(
     crate = "simdutf",
     gen_build_script = "off",
     rustc_flags = ["-Copt-level=3"],
-    deps = [":native"],
+    # Resolve the C++ library inside the generated simdutf repository.
+    link_deps_str = [":native"],
 )
 use_repo(crate, crates = "truffledata_crates", simdutf_src = "truffledata_crates__simdutf-0.7.0")
+
+# Match third_party/trufflecheck without requiring a recursive checkout on CI.
+# Return to the published plugin when it includes the checker fixes in this patch.
+http_archive(
+    name = "trufflecheck",
+    build_file = "//bazel:trufflecheck.BUILD",
+    patch_args = ["-p1"],
+    patches = ["//bazel:trufflecheck.patch"],
+    sha256 = "1103c321c6b756767af0e822d609163e8914fa6c098788bda5562a1c49db8275",
+    strip_prefix = "trufflecheck-0.2.0",
+    urls = ["https://github.com/elide-dev/trufflecheck/archive/refs/tags/v0.2.0.tar.gz"],
+)
 
 http_archive(
     name = "myna",
     build_file = "//bazel:myna.BUILD",
-    sha256 = "b2464fbf8804b1b1e70b79adb047293ead9796b8daa2289d2037cb89a0c9ea3c",
-    strip_prefix = "myna-0.28.1",
+    sha256 = "2d111d173a22e85ca32e9c51926a79ff30d7eaf1650755049062a33e07391177",
+    strip_prefix = "myna-0.29.0",
     type = "tar.gz",
-    urls = ["https://github.com/elide-dev/myna/releases/download/v0.28.1/myna-source-0.28.1.tar.gz"],
+    urls = ["https://github.com/elide-dev/myna/releases/download/v0.29.0/myna-source-0.29.0.tar.gz"],
 )
 
 # Production JSON adapter: match the parser qualified by Myna's value ABI tests.

@@ -45,6 +45,8 @@ TRUFFLECHECK_OPTS = [
     "-Xep:TruffleChildrenLoop:WARN",
     "-Xep:TruffleDeoptLoop:WARN",
     "-Xep:TruffleGuestLoop:WARN",
+    "-Xep:TruffleInlinedNodeTarget:ERROR",
+    "-Xep:TruffleMutableNodeField:OFF",
     "-Xep:TruffleFastPathRecursion:WARN",
     "-Xep:TruffleDeprecatedApi:WARN",
     "-Xep:TruffleLegacyProfile:WARN",

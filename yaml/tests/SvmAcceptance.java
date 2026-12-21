@@ -107,7 +107,15 @@ public final class SvmAcceptance {
     }
   }
 
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
+    var task = new java.util.concurrent.FutureTask<Void>(() -> {
+      try (YamlSession session = YamlSession.open()) {
+        sharedText(session);
+      }
+      return null;
+    });
+    Thread.startVirtualThread(task);
+    task.get();
     try (YamlSession session = YamlSession.open()) {
       verify(session);
     }
