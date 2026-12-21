@@ -6,6 +6,9 @@ module(
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.31")
+# Direct loads from the Darwin toolchain configuration below.
+bazel_dep(name = "apple_support", version = "2.11.0")
+bazel_dep(name = "bazel_features", version = "1.55.0")
 bazel_dep(name = "rules_java", version = "10.0.0")
 bazel_dep(name = "rules_jvm_external", version = "7.3")
 bazel_dep(name = "rules_shell", version = "0.10.0")
@@ -255,6 +258,16 @@ go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk", dev_dependency 
 ]
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# Protobuf 37.1 requires rules_cc 0.2.31. Its Unix toolchain config lost Darwin
+# support in 0.2.30. Import only the previous config for the macOS LLVM bundle.
+http_archive(
+    name = "darwin_cc_config",
+    build_file_content = 'exports_files(["unix_cc_toolchain_config.bzl"])',
+    integrity = "sha256-87KHdyi49GDEi9QCTqPAUsztjiqcFzufkHuVEYqj80M=",
+    strip_prefix = "rules_cc-0.2.29/cc/private/toolchain",
+    urls = ["https://github.com/bazelbuild/rules_cc/releases/download/0.2.29/rules_cc-0.2.29.tar.gz"],
+)
 
 # ---- C/C++: elide-dev/toolchain (LLVM 23, libc++, lld, ThinLTO bitcode sysroots).
 ELIDE_TOOLCHAIN = "2026.12.3"
