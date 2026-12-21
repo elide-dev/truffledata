@@ -1,0 +1,21 @@
+[package]
+name = "buffa-lazy-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+# Run the probe inside the decoder's tests to reuse its exact projection
+# compiler, C ABI calls and allocation counter without exporting internals.
+[lib]
+path = "../../../protobuf-buffa/native/lib.rs"
+
+[dependencies]
+buffa = { version = "=0.9.2", default-features = false, features = ["std", "text"] }
+bytes = "=1.12.2"
+serde_json = "=1.0.157"
+simdutf = "=0.7.0"
+
+[build-dependencies]
+buffa-build = "=0.9.2"

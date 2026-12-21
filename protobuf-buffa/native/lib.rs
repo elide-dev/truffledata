@@ -10,12 +10,22 @@ use std::{
 };
 #[allow(dead_code, unused_imports)]
 mod seam {
+    #[cfg(not(cargo_seam))]
     include!("generated/seam_types.rs");
+    #[cfg(all(cargo_seam, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    include!("cargo/seam_types.rs");
+    #[cfg(all(cargo_seam, target_os = "linux", target_arch = "aarch64"))]
+    include!("cargo/aapcs64.rs");
 }
 
 #[allow(unused_imports, unused_macros)]
 mod seam_checks {
+    #[cfg(not(cargo_seam))]
     include!("generated/seam_impl.rs");
+    #[cfg(all(cargo_seam, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    include!("cargo/seam_impl.rs");
+    #[cfg(all(cargo_seam, target_os = "linux", target_arch = "aarch64"))]
+    include!("cargo/aapcs64_impl.rs");
 }
 
 mod slab;

@@ -554,6 +554,17 @@ unknown-field handling reaches blocklisted collection methods. Stock scalar
 guest loop remain eligible for compilation, as does the generated-owned parser.
 Historical fused stock measurements use the earlier stage names.
 
+Inline stock parsing remains **unsupported on 25.7.0-elide.12** ([#154](https://github.com/elide-dev/truffledata/issues/154)).
+Removing only the boundary from `ProjectRoot.parseStockTimestamp` in
+`//benchmarks/comparison:native_smoke` [failed at Timestamp class initialization](https://app.buildbuddy.io/invocation/669599cc-efe5-433a-bd16-fae032fd9e64).
+Replacing `STOCK_PROTOBUF_INIT` for the comparison executable with
+`--initialize-at-build-time=com.google.protobuf` and
+`--initialize-at-run-time=com.google.protobuf.util` then produced
+[233 compilation blocklist violations](https://app.buildbuddy.io/invocation/99178042-2ff4-453a-ac31-cc39044d1b3a),
+including Vector.size and TreeMap construction. Both diagnostics kept the
+compilation checks and graph budget. Neither produced an inline score.
+Repeat these probes when updating the runtime or protobuf-java.
+
 Generated records and generic owned rows are separate engines. Buffa's binary scalar path
 uses a fixed native output slot and has a dedicated zero-native-allocation test. Benchmark
 Java allocation counters still exclude native allocations in other workloads; they do not
