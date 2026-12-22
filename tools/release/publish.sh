@@ -57,14 +57,14 @@ BAZEL="$bazel" python3 .github/scripts/jit_gate.py --probes-only
 # Gates per further platform: the C consumers of every release native (static archive with LTO off and ThinLTO, shared
 # library by dlopen) and the JVM consumers of the published shared libraries.
 platform_gates=(//tools/release:native_consumers //tools/release:reader_consumer //tools/release:buffa_consumer //tools/release:json_consumer //tools/release:yaml_consumer //tools/release:csv_kernel_consumer)
-"$bazel" test --config=remote_arm64 "${platform_gates[@]}" "$flag"
+"$bazel" test --config=remote_arm64 --jobs=4 --remote_retries=10 "${platform_gates[@]}" "$flag"
 if [[ $host == Darwin-arm64 ]]; then
   "$bazel" test --config=local "${platform_gates[@]}" "$flag"
 elif [[ ${REMOTE_MACOS:-0} == 1 ]]; then
   "$bazel" test --config=remote_macos "${platform_gates[@]}" "$flag"
 fi
 for config in remote_musl remote_arm64_musl; do
-  "$bazel" test --config="$config" //csv/native:api_test //csv/native:index_test //tools/release:csv_archive_test //tools/release:csv_musl_c_static_test //tools/release:csv_musl_c_thinlto_test \
+  "$bazel" test --config="$config" --jobs=4 --remote_retries=10 //csv/native:api_test //csv/native:index_test //tools/release:csv_archive_test //tools/release:csv_musl_c_static_test //tools/release:csv_musl_c_thinlto_test \
     //yaml/native:api_test //yaml/native:input_test //yaml/native:stream_test //tools/release:yaml_archive_test //tools/release:yaml_musl_c_static_test //tools/release:yaml_musl_c_thinlto_test "$flag"
 done
 
