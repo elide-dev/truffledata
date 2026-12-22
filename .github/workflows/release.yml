@@ -1,15 +1,5 @@
 name: Sign and publish qualified release downloads
 on:
-  workflow_call:
-    inputs:
-      tag:
-        required: true
-        type: string
-      target:
-        type: string
-        default: automatic
-      checksum:
-        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -17,13 +7,13 @@ on:
         type: string
         required: true
       checksum:
-        description: SHA-256 of the locally qualified SHA256SUMS or Maven signing ZIP
+        description: Required for recovery only (SHA-256 of SHA256SUMS or Maven signing ZIP)
         type: string
-        required: true
+        required: false
       target:
-        description: Sign Maven payloads or sign and publish GitHub downloads
+        description: Automatic publication or recovery of one signing phase
         type: choice
-        options: [downloads, maven]
+        options: [downloads, maven, automatic]
         default: downloads
 permissions: {}
 concurrency:
@@ -31,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   stage:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected
+    if: inputs.target != 'automatic' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     permissions:
       # GitHub exposes draft releases only to credentials with push access.
@@ -105,7 +95,7 @@ jobs:
           path: assets
           if-no-files-found: error
   qualify:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+    if: inputs.target == 'automatic' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -152,7 +142,7 @@ jobs:
   maven:
     needs: [qualify, sign]
     if: >-
-      !cancelled() && needs.sign.result == 'success' && github.event_name == 'push' &&
+      !cancelled() && needs.sign.result == 'success' && inputs.target == 'automatic' &&
       needs.qualify.outputs.draft == 'true'
     environment: release
     runs-on: ubuntu-24.04
@@ -186,6 +176,9 @@ jobs:
           RCLONE_CONFIG_MAVEN_NO_CHECK_BUCKET: 'true'
         run: python3 tools/release/automatic.py assemble
       - name: Publish Maven payloads
+        env:
+          RCLONE_IMMUTABLE: 'true'
+          RCLONE_S3_NO_CHECK_BUCKET: 'true'
         uses: elide-tools/r2-upload-action@b59314040b32715ae31337cdbb7418582ade7cff
         with:
           path: payloads/dev/elide
@@ -196,6 +189,8 @@ jobs:
           secret-access-key: ${{ secrets.MAVEN_R2_SECRET_ACCESS_KEY }}
       - run: python3 tools/release/automatic.py payloads
       - name: Publish Maven metadata
+        env:
+          RCLONE_S3_NO_CHECK_BUCKET: 'true'
         uses: elide-tools/r2-upload-action@b59314040b32715ae31337cdbb7418582ade7cff
         with:
           path: metadata/dev/elide
@@ -245,6 +240,7 @@ jobs:
       - name: Verify the complete signed asset set and publish the draft
         env:
           TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -273,7 +269,7 @@ jobs:
           digest signed/release-key.asc >> signatures.tsv
           cat originals.tsv signatures.tsv | LC_ALL=C sort > expected.tsv
           inventory > remote.tsv
-          if [[ "${{ github.event_name }}" == push ]]; then
+          if [[ "$TARGET" == automatic ]]; then
             object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha')
             gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg sha "$GITHUB_SHA" '.verification.verified and .object.sha == $sha'
             # Upload only missing originals. Never replace a changed original.
