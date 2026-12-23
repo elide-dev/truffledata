@@ -1,0 +1,35 @@
+module truffledata_toml abi=1 target=x86_64-unknown-linux-gnu java_package=dev.elide.truffledata.toml.generated java_class=TomlNative c_library=truffledata_toml c_library_static=true
+borrow parse input length=length lifetime=call
+const MAX_INPUT type=u32 value=16777216
+const MAX_OUTPUT type=u32 value=134217728
+const MAX_TOKENS type=u32 value=524288
+const MAX_DEPTH type=u32 value=64
+const TAG_ERROR type=i32 value=0
+const TAG_TABLE type=i32 value=1
+const TAG_IMPLICIT type=i32 value=2
+const TAG_DOTTED type=i32 value=3
+const TAG_INLINE type=i32 value=4
+const TAG_ARRAY type=i32 value=5
+const TAG_TABLES type=i32 value=6
+const TAG_END type=i32 value=7
+const TAG_KEY type=i32 value=8
+const TAG_STRING type=i32 value=9
+const TAG_INTEGER type=i32 value=10
+const TAG_FLOAT type=i32 value=11
+const TAG_FALSE type=i32 value=12
+const TAG_TRUE type=i32 value=13
+const TAG_DATE type=i32 value=14
+const TAG_TIME type=i32 value=15
+const TAG_DATE_TIME type=i32 value=16
+const TAG_OFFSET_DATE_TIME type=i32 value=17
+import fingerprint symbol=td_toml_fingerprint return=ptr<u8> error=no_failure native_leaf=true@explicit_contract
+end
+import parse symbol=td_toml_parse return=i32 error=no_failure native_leaf=false@explicit_contract nounwind=true@explicit_contract
+  param input type=ptr<u8> nullable=false ownership=borrowed access=read nocapture=true@explicit_contract readonly=true@explicit_contract
+  param length type=u64
+  param output type=ptr<u64> nullable=false ownership=borrowed access=write
+end
+import release symbol=td_toml_release return=void error=no_failure native_leaf=false@explicit_contract nounwind=true@explicit_contract
+  param result type=ptr<u8> nullable=false ownership=borrowed access=read_write
+  param length type=u32
+end

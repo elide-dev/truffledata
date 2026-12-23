@@ -38,11 +38,12 @@ flowchart LR
     JDBC["JDBC results"] --> Adapt["Adapters + contracts"]
     Proto["Protobuf messages / binary / text"] --> Adapt
     Json["JSON text (simdjson)"] --> Adapt
+    Toml["TOML 1.1 (toml_edit)"] --> Adapt
     Csv["CSV text (strict RFC 4180)"] --> Adapt
     Bebop["Bebop binary (experimental)"] --> Adapt
     Objects["Objects + sequences"] --> Adapt
     Schema["Build-time or runtime schema"] --> Adapt
-    Adapt --> Owned["Immutable batches (incl. CSV) / static rows"]
+    Adapt --> Owned["Immutable batches, document snapshots and static rows"]
     Adapt --> Borrowed["Scoped Buffa and JSON views"]
     Adapt --> Dynamic["Live dynamic records"]
     Owned --> Access["Interop / DataLibrary / generated getters"]
@@ -70,7 +71,11 @@ kernel. Native attachments ship prebuilt for three platforms:
 
 See [representation and compilation guarantees](docs/TRUFFLE.md),
 [ownership and native setup](docs/BUFFA.md), the [JSON backend](docs/JSON.md),
-[YAML backend](docs/YAML.md), and [CSV backend](docs/CSV.md).
+[YAML backend](docs/YAML.md), [CSV backend](docs/CSV.md), and [TOML backend](docs/TOML.md).
+
+The [TOML 1.1 adapter](docs/TOML.md) in 0.29.0 parses with Rust’s `toml_edit`
+and exposes immutable Truffle tables and arrays, source locations and typed date/time
+values. It also writes TOML from Java maps.
 
 Maven and Gradle consumers can use the experimental rkyv and Cap’n Proto reader jars. rkyv
 exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
@@ -103,7 +108,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-protobuf-buffa-bindings` | Myna bindings, pulled in by the Buffa adapter |
 | `truffledata-protobuf-buffa-cells` | Opt-in: Buffa slab decoding through Myna Truffle cells (`-Dtruffledata.buffa.cells=true`) |
 | `truffledata-cells` | Myna's Truffle cells runtime, pulled in by the opt-in `*-cells` routes |
-| `truffledata-tape` | Shared native-tape values, sinks, export, snapshots, sessions, streams and typed records, with the Myna value ABI; pulled in by the JSON adapter |
+| `truffledata-tape` | Shared values, sinks, snapshots and typed records for JSON, YAML and TOML, with the Myna value ABI |
 | `truffledata-tape-jvm` | JVM FFM tape reader, pulled in by the JSON JVM backend; keep it off native-image classpaths |
 | `truffledata-json` | Native simdjson JSON sessions, messages, streams, typed plans and the static SVM backend |
 | `truffledata-json-jvm` | JVM FFM backend for JSON; keep it off native-image classpaths |
@@ -126,9 +131,11 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-capnp` | **Experimental.** Unpacked Cap’n Proto frames through your generated Java schema readers |
 | `truffledata-rkyv` | **Experimental.** Borrowed rkyv vectors and struct projections, with JVM and static Native Image backends and prebuilt natives |
 | `truffledata-rkyv-bindings` | Generated native bindings, pulled in by the rkyv reader |
+| `truffledata-toml` | [TOML 1.1](docs/TOML.md) reader and data writer, with JVM and static Native Image backends |
+| `truffledata-toml-bindings` | Generated Myna bindings pulled in by the TOML reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.12`**. The example below uses the 0.28.1 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.12`**. The example below uses the 0.29.0 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -136,19 +143,19 @@ Driver-specific artifacts bring their upstream drivers transitively.
 repositories {
     mavenCentral()
     maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.8")
+    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.12")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.28.1"))
+    implementation(platform("dev.elide:truffledata-bom:0.29.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.28.1](https://github.com/elide-dev/truffledata/releases/tag/v0.28.1) includes
+[Release 0.29.0](https://github.com/elide-dev/truffledata/releases/tag/v0.29.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
-Buffa, JSON, YAML, CSV and rkyv native attachments. See
+Buffa, JSON, YAML, CSV, rkyv and TOML native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
 
 Release **0.28.1** updates the opt-in Truffle cells runtime to Myna 0.28.1 for

@@ -27,14 +27,19 @@ repositories {
     maven { url = 'https://maven.elide.dev/gvm-elide/25.7.0-elide.12' }
     mavenCentral()
 }
-configurations { rkyvNative }
+configurations {
+    rkyvNative
+    tomlNative
+}
 dependencies {
     implementation platform('dev.elide:truffledata-bom:' + coordinates.version)
     implementation 'dev.elide:truffledata-core'
     implementation 'dev.elide:truffledata-kdl'
     implementation 'dev.elide:truffledata-capnp'
     implementation 'dev.elide:truffledata-rkyv'
+    implementation 'dev.elide:truffledata-toml'
     rkyvNative("dev.elide:truffledata-rkyv:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }
+    tomlNative("dev.elide:truffledata-toml:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }
 }
 application { mainClass = 'Consumer' }
 tasks.register('readFormats', JavaExec) {
@@ -42,6 +47,12 @@ tasks.register('readFormats', JavaExec) {
     mainClass = 'ReaderConsumer'
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     doFirst { args configurations.rkyvNative.singleFile.absolutePath }
+}
+tasks.register('readToml', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'TomlConsumer'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    doFirst { args configurations.tomlNative.singleFile.absolutePath }
 }
 ['sources', 'javadoc'].each { kind ->
     configurations.create(kind) {
@@ -56,10 +67,11 @@ tasks.register('readFormats', JavaExec) {
     dependencies.add(kind, 'dev.elide:truffledata-core:' + coordinates.version)
 }
 tasks.register('verifyMetadata') {
-    dependsOn 'run', 'readFormats'
+    dependsOn 'run', 'readFormats', 'readToml'
     doLast {
-        def paths = [configurations.compileClasspath, configurations.sources, configurations.javadoc]
-            .collectMany { it.files }.findAll { it.name.startsWith('truffledata-core-') }
+        def paths = [configurations.compileClasspath, configurations.sources, configurations.javadoc,
+                     configurations.tomlNative]
+            .collectMany { it.files }.findAll { it.name.startsWith('truffledata-core-') || it.name.startsWith('truffledata-toml-') }
         file('resolved.json').text = groovy.json.JsonOutput.toJson(paths.collect { it.absolutePath })
     }
 }
@@ -90,7 +102,8 @@ def main():
         root = Path(__file__).resolve().parents[2]
         source = work / 'src/main/java'
         source.mkdir(parents=True)
-        for path in ('tools/release/ReaderConsumer.java', 'benchmarks/fixtures/SampleSchema.java'):
+        for path in ('tools/release/ReaderConsumer.java', 'tools/release/TomlConsumer.java',
+                     'benchmarks/fixtures/SampleSchema.java'):
             shutil.copy(root / path, source)
         (source / 'Consumer.java').write_text('''import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
@@ -105,11 +118,18 @@ public class Consumer {
         subprocess.run([args.gradle, '--no-daemon', '--console=plain', '--project-dir', str(work),
                         '--gradle-user-home', str(work / 'gradle-home'), 'verifyMetadata'], check=True)
         paths = [Path(p) for p in json.loads((work / 'resolved.json').read_text())]
-        expected = {'truffledata-core-' + args.version + suffix for suffix in ('.jar', '-sources.jar', '-javadoc.jar')}
-        if {p.name for p in paths} != expected:
-            raise RuntimeError('Gradle did not select the binary/source/Javadoc variants')
+        expected = {
+            f'truffledata-{module}-{args.version}{suffix}': 'truffledata-' + module
+            for module, suffixes in (
+                ('core', ('.jar', '-sources.jar', '-javadoc.jar')),
+                ('toml', ('.jar', f'-{classifier}.{extension}')),
+                ('toml-bindings', ('.jar',)),
+            ) for suffix in suffixes
+        }
+        if {p.name for p in paths} != set(expected):
+            raise RuntimeError('Gradle did not select the expected jars and TOML shared library')
         for path in paths:
-            staged = repository / 'dev/elide/truffledata-core' / args.version / path.name
+            staged = repository / 'dev/elide' / expected[path.name] / args.version / path.name
             if path.read_bytes() != staged.read_bytes():
                 raise RuntimeError('Gradle did not consume staged bytes: ' + path.name)
         print('Gradle consumed staged metadata, BOM constraints, binary, sources and Javadocs')

@@ -51,10 +51,11 @@ MACOS_PMR = re.compile(r'^Z(?:N[KVRrO]*|T[VIS]N)St3__13pmr[0-9]')
 MACOS_PMR_GETTER = 'ZNSt3__13pmr20get_default_resourceEv'
 NM_HEADER = re.compile(r'^(?:.+\([^()]+\)|.+\[[^\[\]]+\]|.+\.(?:o|bc|a|dylib)):$')
 MACHINES = {'linux-x86_64': 'EM_X86_64', 'linux-aarch64': 'EM_AARCH64'}
-FINGERPRINT = {'protobuf-buffa': 'td_buffa_fingerprint', 'json': 'td_json_fingerprint', 'yaml': 'td_yaml_fingerprint', 'csv-native': 'td_csv_fingerprint', 'rkyv': 'td_rkyv_fingerprint'}
+FINGERPRINT = {'protobuf-buffa': 'td_buffa_fingerprint', 'json': 'td_json_fingerprint', 'yaml': 'td_yaml_fingerprint', 'csv-native': 'td_csv_fingerprint', 'rkyv': 'td_rkyv_fingerprint', 'toml': 'td_toml_fingerprint'}
 # The generated bindings (published once, from the linux-x86_64 build) and the generated <Class>Abi holding the ABI
 # fingerprint of each Myna 0.14.0 target ABI class, which the bindings verify at run time against the class they run on.
 BINDINGS = {
+    'toml': ('toml-bindings', 'dev/elide/truffledata/toml/generated/TomlNativeAbi'),
     'rkyv': ('rkyv-bindings', 'dev/elide/truffledata/rkyv/generated/RkyvNativeAbi'),
     'protobuf-buffa': ('protobuf-buffa-bindings', 'dev/elide/truffledata/buffa/generated/BuffaAbi'),
     'json': ('json-bindings', 'dev/elide/truffledata/json/generated/JsonAbi'),
@@ -66,6 +67,7 @@ BINDINGS = {
 ABI_CLASS = {'linux-x86_64': 'LP64_LITTLE', 'linux-x86_64-musl': 'LP64_LITTLE', 'macos-aarch64': 'LP64_LITTLE',
              'linux-aarch64': 'LP64_LITTLE_AAPCS64', 'linux-aarch64-musl': 'LP64_LITTLE_AAPCS64'}
 ABI_CONSTANT = re.compile(r'public static final String (LP64_LITTLE(?:_AAPCS64)?) = "([0-9a-f]{64})";')
+TOML_EXPORTS = {'td_toml_fingerprint', 'td_toml_parse', 'td_toml_release'}
 CSV_EXPORTS = {'td_csv_fingerprint', 'td_csv_kernel', 'td_csv_index', 'td_csv_index_leaf', 'td_csv_validate_utf8'}
 # The YAML seam's imports (yaml/native/yaml.seam). Its archive is not internalized, so these are required, not exact.
 YAML_EXPORTS = {'td_yaml_fingerprint', 'td_yaml_release', 'td_yaml_session_create', 'td_yaml_session_decode',
@@ -327,6 +329,8 @@ class Checker:
         defined = {line.split()[-1].lstrip('_') for line in self.tool('llvm-nm', *flags, '--defined-only', path).splitlines() if len(line.split()) >= 3}
         if module == 'csv-native' and defined != CSV_EXPORTS:
             self.fail(where, 'CSV public ABI mismatch: extra=%s missing=%s' % (sorted(defined - CSV_EXPORTS), sorted(CSV_EXPORTS - defined)))
+        if module == 'toml' and not TOML_EXPORTS <= defined:
+            self.fail(where, 'TOML public ABI missing %s' % sorted(TOML_EXPORTS - defined))
         if module == 'yaml' and not YAML_EXPORTS <= defined:
             self.fail(where, 'YAML public ABI missing %s' % sorted(YAML_EXPORTS - defined))
         if FINGERPRINT[module].lstrip('_') not in defined:
@@ -387,15 +391,15 @@ def main():
             listing = manifest('-%s.members.txt' % classifier)
             if static and listing:
                 checker.archive(static, listing, 'fat' if linux else 'machine-code', where, macos=not linux)
-                # Musl modules have no shared library on those platforms, so their archives carry the export check.
-                if module in MUSL_MODULES:
+                # Verify the full TOML seam and the modules with static-only musl builds.
+                if module in MUSL_MODULES or module == 'toml':
                     checker.exports(static, module, where, ['--extern-only'])
             if bitcode:
                 twin, where = attachment('-%s-bitcode.a' % classifier)
                 listing = manifest('-%s-bitcode.members.txt' % classifier)
                 if twin and listing:
                     checker.archive(twin, listing, 'bitcode', where, macos=not linux)
-                    if module in MUSL_MODULES:
+                    if module in MUSL_MODULES or module == 'toml':
                         checker.exports(twin, module, where, ['--extern-only'])
             shared, where = attachment('-%s%s' % (classifier, extension)) if extension else (None, '')
             expected = fingerprints[ABI_CLASS[classifier]].encode() if fingerprints else None

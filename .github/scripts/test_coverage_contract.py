@@ -48,9 +48,9 @@ class CoverageContractTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     enforce(summary)
 
-    def test_json_and_csv_sources_are_inventoried(self):
+    def test_adapter_sources_are_inventoried(self):
         repo = Path(__file__).resolve().parents[2]
-        for module in ('json', 'tape', 'yaml', 'csv'):
+        for module in ('json', 'tape', 'yaml', 'csv', 'toml'):
             root = repo / module / 'src/main/java'
             sources = {str(path.relative_to(repo)) for path in root.rglob('*.java')
                        if path.name != 'package-info.java'}

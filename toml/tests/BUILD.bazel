@@ -1,0 +1,121 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:jit.bzl", "LINUX_SVM_PLATFORMS", "LINUX_SVM_SDK", "TRUFFLE_JIT_CHECKS")
+
+_CORPUS = [
+    "@toml_test_suite//:cases",
+    "@toml_test_suite//:tests/files-toml-1.1.0",
+]
+
+java_library(
+    name = "conformance",
+    testonly = True,
+    srcs = ["TomlConformance.java"],
+    deps = [
+        "//tape",
+        "//toml",
+        "@maven//:com_google_code_gson_gson",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+java_test(
+    name = "jvm",
+    srcs = [
+        "TomlPacketTest.java",
+        "TomlTest.java",
+        "TomlWriterTest.java",
+    ],
+    args = [
+        "--class",
+        "dev.elide.truffledata.toml.TomlTest",
+        "--class",
+        "dev.elide.truffledata.toml.TomlPacketTest",
+        "--class",
+        "dev.elide.truffledata.toml.TomlWriterTest",
+        "--class",
+        "dev.elide.truffledata.toml.TomlConformance",
+    ],
+    data = ["//toml/native:shared"] + _CORPUS,
+    jvm_flags = [
+        "--enable-native-access=ALL-UNNAMED",
+        "-Dtruffledata.toml.library=$(rootpath //toml/native:shared)",
+        "-Dtoml.suite=$(rootpath @toml_test_suite//:tests/files-toml-1.1.0)",
+        "-ea",
+    ],
+    main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+    use_testrunner = False,
+    runtime_deps = [
+        ":conformance",
+        "//bazel/junit:runner",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+    deps = [
+        "//tape",
+        "//toml",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+java_test(
+    name = "binding",
+    srcs = ["TomlBindingTest.java"],
+    args = [
+        "$(rootpath //toml/native:other_abi_class.so)",
+        "$(rootpath //toml/native:shared)",
+    ],
+    data = [
+        "//toml/native:other_abi_class.so",
+        "//toml/native:shared",
+    ],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "dev.elide.truffledata.toml.TomlBindingTest",
+    use_testrunner = False,
+    deps = [
+        "//tape",
+        "//toml",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+native_image(
+    name = "native",
+    testonly = True,
+    cc_deps = ["//toml/native:truffledata_toml"],
+    exec_properties = {
+        "EstimatedCPU": "4",
+        "EstimatedMemory": "16GB",
+    },
+    executable_name = "toml-conformance",
+    extra_args = [
+        "--gc=serial",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "--parallelism=4",
+        "-march=compatibility",
+        "-H:+UnlockExperimentalVMOptions",
+    ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
+    graalvm_sdk = LINUX_SVM_SDK,
+    main_class = "dev.elide.truffledata.toml.TomlConformance",
+    optimization_mode = "2",
+    tags = ["manual"],
+    target_compatible_with = LINUX_SVM_PLATFORMS,
+    deps = [
+        ":conformance",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "native_test",
+    size = "large",
+    srcs = ["native_test.sh"],
+    args = [
+        "$(rootpath :native)",
+        "$(rootpath @toml_test_suite//:tests/files-toml-1.1.0)",
+    ],
+    data = [":native"] + _CORPUS,
+    tags = ["manual"],
+    target_compatible_with = LINUX_SVM_PLATFORMS,
+)

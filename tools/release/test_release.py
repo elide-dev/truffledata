@@ -82,6 +82,10 @@ class PublicationTest(unittest.TestCase):
                 if module in ('rkyv', 'rkyv-bindings'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                     expected.add('dev.elide:truffledata-' + ('cells' if module == 'rkyv-bindings' else 'rkyv-bindings'))
+                if module in ('toml', 'toml-bindings'):
+                    expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
+                if module == 'toml':
+                    expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-toml-bindings'))
                 if module == 'protobuf':
                     expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util', 'dev.elide:truffledata-protobuf-runtime'))
                 if module == 'protobuf-runtime':
@@ -173,6 +177,17 @@ class PublicationTest(unittest.TestCase):
                 if module != 'bom':
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         jars[module] = {n for n in jar.namelist() if not n.endswith('/')}
+                if module == 'toml':
+                    self.assertIn('META-INF/LICENSE-toml-native', jars[module])
+                    self.assertIn('dev/elide/truffledata/toml/Toml.class', jars[module])
+                    self.assertIn('dev/elide/truffledata/toml/TomlDocument.class', jars[module])
+                    self.assertFalse(any(n.startswith(('dev/elide/truffledata/toml/generated/',
+                                                      'dev/elide/truffledata/tape/')) for n in jars[module]))
+                if module == 'toml-bindings':
+                    for name in ('TomlNative', 'TomlNativeFFM', 'TomlNativeDirectives'):
+                        self.assertIn('dev/elide/truffledata/toml/generated/' + name + '.class', jars[module])
+                    self.assertIn('META-INF/native-image/dev.elide.myna/dev.elide.truffledata.toml.generated.TomlNative/native-image.properties',
+                                  jars[module])
                 if module == 'kdl':
                     parser = 'dev/elide/truffledata/kdl/internal/kdl4j/parse/KdlParser'
                     self.assertIn(parser + '.class', jars[module])

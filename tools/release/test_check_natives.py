@@ -6,7 +6,7 @@ import io
 import zipfile
 from pathlib import Path
 
-from check_natives import abi_fingerprints, abi_source, ABI_CLASS, Checker, CSV_EXPORTS, MACOS_MIN, YAML_EXPORTS
+from check_natives import abi_fingerprints, abi_source, ABI_CLASS, Checker, CSV_EXPORTS, MACOS_MIN, TOML_EXPORTS, YAML_EXPORTS
 
 
 def listing(symbols):
@@ -26,6 +26,11 @@ class ExportsTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn('td_yaml_stream_next', errors[0])
         self.assertTrue(any('td_yaml_fingerprint' in e for e in self.check('yaml', YAML_EXPORTS - {'td_yaml_fingerprint'})))
+
+    def test_toml_requires_the_seam(self):
+        self.assertEqual(self.check('toml', TOML_EXPORTS), [])
+        for symbol in TOML_EXPORTS:
+            self.assertTrue(any(symbol in e for e in self.check('toml', TOML_EXPORTS - {symbol})))
 
     def test_csv_exports_are_exact(self):
         self.assertEqual(self.check('csv-native', CSV_EXPORTS), [])

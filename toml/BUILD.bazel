@@ -1,0 +1,36 @@
+load("@rules_java//java:defs.bzl", "java_library")
+load("//bazel:java.bzl", "data_java_library")
+
+java_library(
+    name = "bindings",
+    srcs = ["//toml/native:java_bindings"],
+    resource_strip_prefix = "toml/native/generated",
+    resources = ["//toml/native:generated/META-INF/native-image/dev.elide.myna/dev.elide.truffledata.toml.generated.TomlNative/native-image.properties"],
+    visibility = ["//tools/release:__pkg__"],
+    deps = [
+        "//bazel:myna_compiler_sdk",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+data_java_library(
+    name = "toml",
+    srcs = glob(["src/main/java/**/*.java"]),
+    visibility = ["//visibility:public"],
+    deps = [
+        ":bindings",
+        "//core",
+        "//tape",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+filegroup(
+    name = "sources",
+    srcs = glob(["src/main/java/**/*.java"]),
+    visibility = ["//tests:__pkg__"],
+)

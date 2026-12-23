@@ -495,6 +495,20 @@ http_archive(
     urls = ["https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz"],
 )
 
+# TOML 1.1 decoder corpus. Run with the JVM native library and the shared tape.
+http_archive(
+    name = "toml_test_suite",
+    build_file_content = """
+package(default_visibility = ["//visibility:public"])
+exports_files(["tests/files-toml-1.1.0"])
+filegroup(name = "cases", srcs = glob(["tests/**/*.toml", "tests/valid/**/*.json"]))
+""",
+    sha256 = "ff1b1ad5d50d9650789ff90552bb79bada60a040bfca1ce6d7a8a8271518c982",
+    strip_prefix = "toml-test-96fd088448ec0f4d9f061c730ed7854399c46faf",
+    type = "tar.gz",
+    urls = ["https://codeload.github.com/toml-lang/toml-test/tar.gz/96fd088448ec0f4d9f061c730ed7854399c46faf"],
+)
+
 # Test-only: the official yaml-test-suite data release (402 cases) for YAML conformance.
 http_archive(
     name = "yaml_test_suite",
