@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/elide-dev/truffledata/compare/v0.28.3...v0.29.0) (2026-12-23)
+
+
+### Features
+
+* **toml:** add a Rust-backed TOML 1.1 reader and Java data writer ([#221](https://github.com/elide-dev/truffledata/issues/221)) ([581bbc9](https://github.com/elide-dev/truffledata/commit/581bbc98be68a3052f6cb4199caa7613fff4fffd))
+
 ## [0.28.3](https://github.com/elide-dev/truffledata/compare/v0.28.2...v0.28.3) (2026-12-21)
 
 
