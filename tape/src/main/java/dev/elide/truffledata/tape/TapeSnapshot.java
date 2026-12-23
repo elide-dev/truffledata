@@ -57,6 +57,17 @@ public class TapeSnapshot extends TapeOwner {
     return create(heap, format, source);
   }
 
+  /** Publish a finished heap tape without another copy or YAML alias interpretation. */
+  public static TapeSnapshot of(HeapTape tape, String formatName) {
+    return new Plain(tape, TapeFormat.of(formatName));
+  }
+
+  /** The producer's per-word metadata for a view into this snapshot. */
+  public int metadata(TapeValue value) {
+    if (value.owner() != this) throw new IllegalArgumentException("Value belongs to another tape");
+    return tape.metadata(value.sourceNode());
+  }
+
   public long nodeCount() {
     long count = 0;
     for (long i = 0; i < tape.nodeCount(); i = tape.step(i)) count++;

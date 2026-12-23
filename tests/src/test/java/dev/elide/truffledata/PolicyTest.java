@@ -132,6 +132,7 @@ class PolicyTest {
             Map.entry("YamlMessage.java", 4), // Directives, metadata, assumption and close.
             Map.entry("Yaml.java", 2), // Binary and timestamp materialization.
             Map.entry("YamlEmitter.java", 6), // Public emit entry points (#42): cold, allocate text.
+            Map.entry("Toml.java", 3), // Parse UTF-8 or text and write a data document.
             Map.entry("KdlDocument.java", 2), // Parse UTF-8 into a document on the host.
             Map.entry("KdlPlan.java", 2), // Compile the schema mapping and materialize owned rows.
             // CSV: diagnostics, materialization and the export walk stay out of compiled reads.
@@ -201,6 +202,7 @@ class PolicyTest {
           "json",
           "kdl",
           "tape",
+          "toml",
           "yaml",
           "csv"
         }) {

@@ -1,6 +1,6 @@
 # Maven publishing
 
-The release publishes thirty-four libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
+The current build packages thirty-six libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
 
 | Coordinate | Contents |
 | --- | --- |
@@ -13,7 +13,7 @@ The release publishes thirty-four libraries and a dependency-management BOM, wit
 | `dev.elide:truffledata-protobuf-buffa-bindings:<version>` | Generated Myna bindings for JVM FFM and static SVM |
 | `dev.elide:truffledata-cells:<version>` | Myna's language-neutral Truffle cells runtime (`myna-truffle`, package `dev.elide.myna.truffle`) and its Native Image metadata, shared by the four opt-in cells routes; no default artifact depends on it. See [Optional Truffle cells routes](#optional-truffle-cells-routes) |
 | `dev.elide:truffledata-protobuf-buffa-cells:<version>` | Opt-in: Buffa slab decoding through Myna Truffle cells (`-Dtruffledata.buffa.cells=true`), with the generated cells; depends on truffledata-cells, truffledata-protobuf-buffa, its bindings and truffledata-protobuf-runtime. Not needed with the flag off |
-| `dev.elide:truffledata-tape:<version>` | Format-neutral native tape layer shared by JSON and YAML: owners, values, sinks, export, snapshots, sessions, streams and typed records, plus the Myna value ABI runtime they extend; depends on core |
+| `dev.elide:truffledata-tape:<version>` | Shared tape layer for JSON, YAML and TOML. Includes owners, values, sinks, export, snapshots, sessions, streams, typed records and the Myna value ABI runtime. Depends on core |
 | `dev.elide:truffledata-tape-jvm:<version>` | JVM FFM compact tape reader (`SegmentTape`); depends on truffledata-tape. Keep it out of native-image classpaths |
 | `dev.elide:truffledata-json:<version>` | Native simdjson JSON entry points (`JsonSession`, `JsonMessage`, `JsonStream`, typed plans), with the static SVM backend; depends on truffledata-tape; includes [prebuilt natives](#prebuilt-natives) |
 | `dev.elide:truffledata-json-bindings:<version>` | Generated Myna JSON bindings |
@@ -36,6 +36,8 @@ The release publishes thirty-four libraries and a dependency-management BOM, wit
 | `dev.elide:truffledata-capnp:<version>` | Experimental Java reader for unpacked Cap’n Proto frames |
 | `dev.elide:truffledata-rkyv:<version>` | Experimental rkyv reader with prebuilt JVM and Native Image libraries |
 | `dev.elide:truffledata-rkyv-bindings:<version>` | Generated bindings pulled in by the rkyv reader |
+| `dev.elide:truffledata-toml:<version>` | [TOML 1.1](TOML.md) reader, writer and native classifiers |
+| `dev.elide:truffledata-toml-bindings:<version>` | Generated TOML bindings for JVM FFM and Native Image |
 | `dev.elide:truffledata-bom:<version>` | POM-only dependency management for the tested libraries, drivers and runtime |
 | `dev.elide:truffledata-protobuf-runtime:<version>` | Stock-free plans, codecs, runtime descriptor compilation and generated-record support; core, Gson and Truffle dependencies |
 | `dev.elide:truffledata-protobuf:<version>` | Optional Message/descriptor compatibility bridge and build-time contract generator; depends on protobuf-runtime, protobuf-java and protobuf-java-util |
@@ -141,7 +143,7 @@ dependencies {
 }
 ```
 
-For Maven, declare `https://maven.elide.dev` in `<repositories>` and the same coordinates in `<dependencies>`. Published POMs also declare the fork repository; Gradle and Bazel consumers must explicitly configure it. For Bazel, add the two repositories and desired coordinates to `maven.install`, then repin. Use core alone if neither adapter is needed. The release contains thirty-four libraries and the BOM. Publishing verifies public artifact bytes and metadata; isolated consumers check Maven resolution and JVM/static SVM execution. The staging examples can reproduce that version locally. Choose a new version for the next upload: published versions are immutable.
+For Maven, declare `https://maven.elide.dev` in `<repositories>` and the same coordinates in `<dependencies>`. Published POMs also declare the fork repository; Gradle and Bazel consumers must explicitly configure it. For Bazel, add the two repositories and desired coordinates to `maven.install`, then repin. Use core alone if neither adapter is needed. The TOML modules start at 0.29.0. See the [TOML setup](TOML.md#link-and-test) for matching coordinates. Publishing verifies public artifact bytes and metadata; isolated consumers check Maven resolution and JVM/static SVM execution. The staging examples can reproduce that version locally. Choose a new version for the next upload: published versions are immutable.
 
 
 ## BOM and consumer acceptance
@@ -228,7 +230,7 @@ runs the same consumer. Both release publishing and native CI require this stati
 The JSON backend publishes as three artifacts on top of the two shared tape artifacts, all
 managed by the BOM:
 
-- `truffledata-tape`: the format-neutral classes JSON and YAML share (`TapeValue`,
+- `truffledata-tape` provides the classes JSON, YAML and TOML share (`TapeValue`,
   `TapeSink`, `JavaSink`, `TruffleSink`, `TapeSnapshot`, `TapeSession`, `TapeStream`,
   `TypedRecord`, `TypedAccess`, ...; see [Shared tape types](JSON.md#shared-tape-types)) and
   Myna's value ABI classes (`dev.elide.myna.values`), which its tapes extend. Myna is not
@@ -324,11 +326,18 @@ published static archive into an image through `truffledata-csv-native` (without
 compare generic, typed and streamed parses and malformed-input diagnostics with the
 built-in kernel's. Release publishing and native CI require both static checks.
 
-The publisher includes all thirty-four Java libraries and the BOM, plus Buffa, JSON, YAML, CSV and rkyv native attachments.
+## TOML distribution
+
+The `truffledata-toml` jar depends on core, tape and `truffledata-toml-bindings`.
+`//tools/release:toml_consumer` reads and writes documents using the publication jars
+and the shared library. `//tools/release:toml_native_test` links the same consumer against
+the static archive with the Truffle JIT checks enabled.
+
+The publisher includes all thirty-six Java libraries and the BOM, plus Buffa, JSON, YAML, CSV, rkyv and TOML native attachments.
 
 ## Prebuilt natives
 
-`truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native` and `truffledata-rkyv` ship their native
+`truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native`, `truffledata-rkyv` and `truffledata-toml` ship their native
 library prebuilt for three platforms, each as a self-contained static archive and a shared
 library (`<platform>` in the tables above):
 
