@@ -3,10 +3,12 @@ name = "truffledata-toml"
 version = "0.1.0"
 edition = "2024"
 publish = false
+links = "truffledata_toml"
 
 [lib]
-path = "lib.rs"
+path = "cargo.rs"
+crate-type = ["rlib"]
 
 [dependencies]
-toml_edit = { version = "=0.25.22", default-features = false, features = ["parse"] }
-toml_parser = "=1.1.7"
+toml_edit = { version = "0.25.22", default-features = false, features = ["parse"] }
+toml_parser = "1.1.7"

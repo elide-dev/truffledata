@@ -21,20 +21,10 @@ import org.jspecify.annotations.Nullable;
  * scratch fallback, the extent checks, the trim rule and the trusted publication through {@link
  * SlabMessage#produced} — so the slabs are byte-identical and the errors are the same, in the same
  * order. The static backend calls {@code decodeSlab} (never the leaf {@code decodeSlabSmall}) on
- * every entry, and so does this route: the two differ only in which generated binding they call.
+ * every entry, and so does this route.
  *
- * <p>This backend is host code, compiled ahead of time and called below the decode entries'
- * {@code @TruffleBoundary}, so it uses the cell's static {@code invoke} entry (Myna 0.16.0): native
- * carriers and raw addresses, with no cell instance, argument array, box, {@code NativePointer} or
- * {@code Borrow}. That entry allocates nothing; the cell's {@code execute} methods, which coerce
- * guest values and then call the same {@code invoke}, are for guest code and are not used here.
- * The Myna 0.18.0 ownership declarations (protobuf-buffa/cells/ownership.seam: borrows, the
- * {@code Layout} and {@code Result} resources) shape only {@code execute}; {@code invoke} keeps
- * every binding parameter, lengths included.
- * The caller keeps every address valid for the call: heap arrays are pinned around it with plain
- * {@code try/finally} (javac's try-with-resources reaches {@code Throwable.addSuppressed}, which
- * the runtime-compilation blocklist rejects), and native inputs, arenas and the result slot are
- * held by their leases and the backend for the duration of the call.
+ * <p>Myna 0.30 scopes the read-only array borrow to the static cell call. Output remains pinned
+ * until the call returns. Native inputs use the raw overload while their leases are held.
  */
 @NullMarked
 final class CellsSvmBackend implements BuffaWire.Backend {
@@ -89,29 +79,23 @@ final class CellsSvmBackend implements BuffaWire.Backend {
       for (int attempt = 0; attempt < 2; attempt++) {
         byte[] output = new byte[capacity];
         int status;
-        // Neither address escapes this call. Empty buffers use a valid address and zero size.
-        PinnedObject pinnedInput = PinnedObject.create(input);
+        PinnedObject pinnedOutput = PinnedObject.create(output);
         try {
-          PinnedObject pinnedOutput = PinnedObject.create(output);
-          try {
-            status =
-                decodeSlab(
-                    compiled,
-                    input.length == 0
-                        ? backend.emptyInput()
-                        : pinnedInput.addressOfArrayElement(0).rawValue(),
-                    input.length,
-                    BuffaConstants.DecodeFlags.OWNING,
-                    0,
-                    capacity == 0 ? 0 : pinnedOutput.addressOfArrayElement(0).rawValue(),
-                    capacity,
-                    limits,
-                    result);
-          } finally {
-            pinnedOutput.close();
-          }
+          status =
+              BuffaCellsTruffle.decodeSlab_Cell.invoke(
+                  compiled,
+                  input,
+                  0,
+                  input.length,
+                  BuffaConstants.DecodeFlags.OWNING,
+                  0,
+                  capacity == 0 ? 0 : pinnedOutput.addressOfArrayElement(0).rawValue(),
+                  capacity,
+                  limits.maxDepth(),
+                  limits.maxSlabBytes(),
+                  result.rawValue());
         } finally {
-          pinnedInput.close();
+          pinnedOutput.close();
         }
         long bytes = result.bytes();
         if (status == BuffaConstants.Status.NEEDS_CAPACITY

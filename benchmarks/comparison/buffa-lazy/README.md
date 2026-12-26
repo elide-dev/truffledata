@@ -1,4 +1,4 @@
-# Buffa 0.9.2 lazy views (#88)
+# Buffa lazy views (#88)
 
 Keep the strict slab decoder. The generated lazy view is useful for a different
 contract where consumers accept errors during field access. In this probe

@@ -73,7 +73,7 @@ See [representation and compilation guarantees](docs/TRUFFLE.md),
 [ownership and native setup](docs/BUFFA.md), the [JSON backend](docs/JSON.md),
 [YAML backend](docs/YAML.md), [CSV backend](docs/CSV.md), and [TOML backend](docs/TOML.md).
 
-The [TOML 1.1 adapter](docs/TOML.md) in 0.29.0 parses with Rust’s `toml_edit`
+The [TOML 1.1 adapter](docs/TOML.md) parses with Rust’s `toml_edit`
 and exposes immutable Truffle tables and arrays, source locations and typed date/time
 values. It also writes TOML from Java maps.
 
@@ -135,7 +135,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-toml-bindings` | Generated Myna bindings pulled in by the TOML reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.12`**. The example below uses the 0.29.0 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 0.30.0 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -143,20 +143,26 @@ Driver-specific artifacts bring their upstream drivers transitively.
 repositories {
     mavenCentral()
     maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.12")
+    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.16")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.29.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.30.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.29.0](https://github.com/elide-dev/truffledata/releases/tag/v0.29.0) includes
+[Release 0.30.0](https://github.com/elide-dev/truffledata/releases/tag/v0.30.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
 Buffa, JSON, YAML, CSV, rkyv and TOML native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+
+Release **0.30.0** lets [Rust hosts build the TOML parser](docs/TOML.md#embed-with-cargo)
+with their own allocator, including on Windows x64 and Linux x64 musl. The opt-in CSV,
+YAML and Buffa cells use Myna 0.30.0 to check and borrow byte-array ranges for native
+calls. The cells flags remain off by default. Myna changed the ABI fingerprints,
+so upgrade the Java bindings and native libraries together.
 
 Release **0.28.1** updates the opt-in Truffle cells runtime to Myna 0.28.1 for
 parent cleanup, buffer coercion and unsigned argument fixes. Each Javadoc JAR now

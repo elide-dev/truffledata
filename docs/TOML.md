@@ -1,7 +1,7 @@
 # TOML 1.1
 
-Use `//toml` in Bazel or `dev.elide:truffledata-toml:0.29.0` from Elide Maven.
-Version 0.29.0 includes the reader and writer, generated
+Use `//toml` in Bazel or `dev.elide:truffledata-toml:0.30.0` from Elide Maven.
+Version 0.30.0 includes the reader and writer, generated
 Myna bindings and [prebuilt native libraries](PUBLISHING.md#prebuilt-natives).
 The reader uses Rust's `toml_edit` with only the parse feature. The writer
 runs in Java and works without loading the native parser.
@@ -111,13 +111,36 @@ round-trippable decimal representation, which the reader parses as binary64.
 The writer creates a new document. It does not retain comments, formatting,
 numeric spelling or the original choice of table headers.
 
+## Embed with Cargo
+
+To link the parser into a Rust host with one allocator and panic policy, depend on
+the rlib from the same tag as the Java reader. This also covers
+`x86_64-pc-windows-msvc` and `x86_64-unknown-linux-musl` without extra prebuilt archives.
+
+```toml
+[dependencies]
+truffledata-toml = { git = "https://github.com/elide-dev/truffledata", tag = "v0.30.0" }
+```
+
+Reference the crate in the host library and retain its three C exports
+`td_toml_fingerprint`, `td_toml_parse` and `td_toml_release`. Link that library
+once in Native Image. For JVM use, export the same symbols from a shared library
+and set `-Dtruffledata.toml.library=/absolute/path/to/library`. Omit the standalone
+TOML native library when the host supplies those symbols.
+
+The Cargo build selects the checked-in AAPCS64 bindings on Linux arm64 and the
+default fingerprint elsewhere, matching the Java reader. CI compares both with
+fresh Myna output. Compatible `toml_edit` 0.25 and `toml_parser` 1.x releases can
+unify with the host's dependencies. See the [single-runtime test](../tests/cargo-link/lib.rs)
+for the parse and release contract.
+
 ## Link and test
 
 The reader jar brings in the bindings, core and tape. Resolve the native file
 separately for your target. For a Gradle application on Linux x86-64, pass
 `-PtruffleDataRepository=<path-or-url>` and `-PtruffleDataVersion=<version>`
-for a Maven repository containing these modules. For the 0.29.0 release use
-`-PtruffleDataRepository=https://maven.elide.dev -PtruffleDataVersion=0.29.0`.
+for a Maven repository containing these modules. For the 0.30.0 release use
+`-PtruffleDataRepository=https://maven.elide.dev -PtruffleDataVersion=0.30.0`.
 This Groovy example uses the matching GraalVM repository.
 
 ```groovy
@@ -125,7 +148,7 @@ def td = providers.gradleProperty('truffleDataVersion').get()
 def tdRepo = providers.gradleProperty('truffleDataRepository').get()
 repositories {
     maven { url = uri(tdRepo) }
-    maven { url = 'https://maven.elide.dev/gvm-elide/25.7.0-elide.12' }
+    maven { url = 'https://maven.elide.dev/gvm-elide/25.7.0-elide.16' }
     mavenCentral()
 }
 configurations { tomlNative }

@@ -27,13 +27,18 @@ jobs:
           persist-credentials: false
       - run: cargo test --locked -p truffledata-buffa -p truffledata-toml
       - run: tests/cargo-link/check.sh
+      - name: Cross-compile the TOML rlib for Elide
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          rustup target add x86_64-pc-windows-msvc x86_64-unknown-linux-musl
+          cargo build --locked -p truffledata-toml --target x86_64-pc-windows-msvc --target x86_64-unknown-linux-musl
   test:
     name: Static SVM and Java fallback
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Checkout
@@ -58,7 +63,7 @@ jobs:
         run: tests/cargo-link/check-bindings.sh
       - name: Upload results to Codecov
         if: ${{ !cancelled() && hashFiles('build/reports/junit.xml') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}

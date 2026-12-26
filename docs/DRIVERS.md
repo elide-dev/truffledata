@@ -13,7 +13,7 @@ provide a different adapter through the same opt-in API.
 | `truffledata-jdbc-sqlite` | Xerial 3.55.0.0 | SQLite 3.55.0 |
 
 Observed versions reflect completed acceptance runs. The BOM also manages Protobuf 4.37.1 and the Elide GraalVM
-25.7.0-elide.12 API/runtime/language versions. Driver versions remain overridable;
+25.7.0-elide.16 API/runtime/language versions. Driver versions remain overridable;
 consumer override resolution does not establish functional compatibility for that override.
 
 ## Streaming prerequisites

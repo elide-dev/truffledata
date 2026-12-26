@@ -57,12 +57,12 @@ final class CellsFfmIndexer extends CsvIndexer implements AutoCloseable {
   // a call with these argument types never mutates; a HotSpot-only route.
   @SuppressWarnings("TruffleStaticContextState")
   static final class Cells {
-    static final CsvCellsJvmTruffle.index_Cell INDEX = adopt(new CsvCellsJvmTruffle.index_Cell());
+    static final CsvCellsJvmTruffle.index_Cell INDEX = adopt(CsvCellsJvmTruffle.index_Cell.create());
     static final CsvCellsJvmTruffle.index_leaf_Cell LEAF =
-        adopt(new CsvCellsJvmTruffle.index_leaf_Cell());
+        adopt(CsvCellsJvmTruffle.index_leaf_Cell.create());
     static final CsvCellsJvmTruffle.validate_utf8_Cell VALIDATE =
-        adopt(new CsvCellsJvmTruffle.validate_utf8_Cell());
-    static final CsvCellsJvmTruffle.kernel_Cell KERNEL = adopt(new CsvCellsJvmTruffle.kernel_Cell());
+        adopt(CsvCellsJvmTruffle.validate_utf8_Cell.create());
+    static final CsvCellsJvmTruffle.kernel_Cell KERNEL = adopt(CsvCellsJvmTruffle.kernel_Cell.create());
 
     private Cells() {}
 

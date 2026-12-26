@@ -5,8 +5,8 @@ The workspace follows Komodo's Bazel/BuildBuddy configuration, with an independe
 ## Bazelisk and Java compilation
 
 Run `bazel --version` through Bazelisk. The workspace pins Bazel 9.4.0 in
-`.bazelversion` and selects [Banda Preview 5](https://github.com/elide-dev/banda/releases/tag/v9.4.0-trufflestar.5)
-in `.bazeliskrc`. Expect `bazel 9.4.0-trufflestar.5`. Banda runs the Bazel server
+`.bazelversion` and selects [Banda Preview 6](https://github.com/elide-dev/banda/releases/tag/v9.4.0-trufflestar.6)
+in `.bazeliskrc`. Expect `bazel 9.4.0-trufflestar.6`. Banda runs the Bazel server
 with TruffleStar. Java targets still use the pinned Java 25 toolchain.
 
 The [rules_elide JavaBuilder adapter](https://github.com/elide-dev/rules_elide/blob/18f8bcbb6c27773ae53da01f3610b00182000e09/elide/java/toolchain.bzl)
@@ -41,9 +41,9 @@ The pinned GraalVM fork version is shared by the SDK toolchains and Maven artifa
 
 ## Native optimization
 
-The Elide toolchain is pinned to v2026.12.3. Rust target compilation, host Cargo tooling, rustfmt, and rust-analyzer use its `rustversion` recommendation, `beta-2026-11-28`. `rust-toolchain.toml` gives local tools the same dated pin; Bazel downloads have explicit SHA256 checksums.
+The Elide toolchain is pinned to v2026.12.5. Rust target compilation, host Cargo tooling, rustfmt, and rust-analyzer use its `rustversion` recommendation, `beta-2026-11-28`. `rust-toolchain.toml` gives local tools the same dated pin; Bazel downloads have explicit SHA256 checksums.
 
-The 2026.12.3 bundle also ships Cargo and rustc in `rust/bin`. To test the standalone
+The 2026.12.5 bundle also ships Cargo and rustc in `rust/bin`. To test the standalone
 CSV and JSON crates with the release compiler, set `ELIDE_TOOLCHAIN_ROOT` to the
 extracted host bundle and run these commands from the checkout.
 

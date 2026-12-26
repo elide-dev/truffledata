@@ -171,7 +171,7 @@ fn walk_keys(tokens: &[Token], mut key: impl FnMut(&[Event])) -> Result<(), Erro
         };
         if depth > MAX_DEPTH || scopes.len() > MAX_DEPTH {
             let span = event.span();
-            limit = Some(crate::Error::depth(span.start()..span.end()));
+            limit = Some(self::Error::depth(span.start()..span.end()));
         }
     };
     let mut guard = RecursionGuard::new(&mut receiver, MAX_DEPTH as u32);
