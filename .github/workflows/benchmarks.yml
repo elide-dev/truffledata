@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Checkout
@@ -42,7 +42,7 @@ jobs:
         run: python3 .github/scripts/jit_gate.py
       - name: Upload native JIT results to Codecov
         if: ${{ !cancelled() && hashFiles('build/reports/native-jit/junit.xml') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           use_oidc: ${{ secrets.CODECOV_TOKEN == '' }}
@@ -55,7 +55,7 @@ jobs:
           # there) must not fail correctness CI; the tests and coverage_contract.py are the gates.
           fail_ci_if_error: false
       - name: Measure fixed-work CPU simulation cases
-        uses: CodSpeedHQ/action@373d6868929f444bc08d901fd0eb0ad52a8875ea # v5.2.1; shared with Komodo
+        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
         with:
           mode: simulation
           runner-version: '5.2.1'
@@ -64,7 +64,7 @@ jobs:
             trap 'mkdir -p build/simulation/profiles; cp -R "$CODSPEED_PROFILE_FOLDER"/. build/simulation/profiles/' EXIT
             python3 tools/bench/bench.py run
       - name: Measure static-plan process memory
-        uses: CodSpeedHQ/action@373d6868929f444bc08d901fd0eb0ad52a8875ea # v5.2.1
+        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
         with:
           mode: memory
           runner-version: '5.2.1'
@@ -72,7 +72,7 @@ jobs:
       - name: Measure static-plan wall time and Java heap allocation
         env:
           CODSPEED_PROFILER_ENABLED: "false"  # PlanMeasurement supplies per-row walltime samples.
-        uses: CodSpeedHQ/action@373d6868929f444bc08d901fd0eb0ad52a8875ea # v5.2.1
+        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
         with:
           mode: walltime
           runner-version: '5.2.1'

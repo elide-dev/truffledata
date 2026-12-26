@@ -125,8 +125,8 @@ string and `parent` being null. The checksum is 38,219.
 | `simdjson-java` (ingest only) | simdjson-java `SimdJsonParser.parse(byte[], length)` (Vector API), then read | No retained form: values live in the parser's reused tape |
 
 The six competitor engines (the JSON scoreboard, JSON performance ledger V3) are
-benchmark-only Maven dependencies (`MODULE.bazel`): Jackson 2.22.4 (streaming and
-databind), fastjson2 2.0.66, DSL-JSON 2.0.2, jsoniter 0.9.23 and simdjson-java
+benchmark-only Maven dependencies (`MODULE.bazel`): Jackson 2.23.1 (streaming and
+databind), fastjson2 2.0.67, DSL-JSON 2.1.0, jsoniter 0.9.23 and simdjson-java
 0.4.0. They run in the same SVM image as every other cell, from `JsonCompetitors`
 (initialized at image run time; `--add-modules=jdk.incubator.vector` for
 simdjson-java), parse the same UTF-8 bytes and read the same ten members to the
