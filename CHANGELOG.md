@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/elide-dev/truffledata/compare/v0.29.0...v0.30.0) (2026-12-26)
+
+
+### Features
+
+* **native:** embed TOML with Cargo and adopt Myna 0.30 checked ranges on GraalVM .16 ([#224](https://github.com/elide-dev/truffledata/issues/224)) ([8e102d3](https://github.com/elide-dev/truffledata/commit/8e102d35bd0ec4a383a6166055b1dde0bbc61cb5)), refs [#223](https://github.com/elide-dev/truffledata/issues/223)
+
 ## [0.29.0](https://github.com/elide-dev/truffledata/compare/v0.28.3...v0.29.0) (2026-12-23)
 
 
