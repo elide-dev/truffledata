@@ -1,6 +1,7 @@
 package dev.elide.truffledata.yaml;
 
 import dev.elide.truffledata.tape.TapeBorrow;
+import dev.elide.truffledata.tape.TapeSession;
 import dev.elide.truffledata.tape.TapeTextArena;
 import dev.elide.truffledata.tape.TypedLayout;
 import dev.elide.truffledata.yaml.cells.generated.YamlCells;
@@ -28,15 +29,9 @@ import org.jspecify.annotations.Nullable;
  * identical and errors are the same, in the same order. Nothing here catches a cell failure or
  * falls back to the static calls.
  *
- * <p>This is host code, compiled ahead of time and called below Truffle boundaries, so every call
- * uses the cell's static {@code invoke} entry (Myna 0.16.0): native carriers and raw addresses, with
- * no cell instance, argument array, box, {@code NativePointer} or {@code Borrow}; it allocates
- * nothing and costs the direct call. The cells' {@code execute} methods, which coerce guest values
- * and then call the same {@code invoke}, are for guest code and are not used here. The caller keeps
- * every address valid for the call: heap arrays are pinned around it, exactly as the static
- * backend pins them, with plain {@code try/finally} (try-with-resources reaches {@code
- * Throwable.addSuppressed}, which the runtime-compilation blocklist rejects), and lent without a
- * copy; the session, the result slot and a stream are the wrapped backend's and outlive the call.
+ * <p>Host calls use static cell entries. Myna 0.30 checks and borrows each input range
+ * for one call. Writable text stays explicitly pinned. The session, result
+ * slot and stream outlive the call.
  *
  * <p>Since Myna 0.18.0 the cells seam declares the stream a resource (yaml/cells/ownership.seam),
  * whose destroy cell has no static {@code invoke}: its {@code execute} takes only the owner a
@@ -73,25 +68,15 @@ final class CellsSvmSessionBackend extends YamlSession.Backend {
   @Override
   protected void decode(
       byte[] data, int offset, int length, int encoding, @Nullable TapeTextArena text) {
-    byte[] input = YamlStatus.utf8(data, offset, length, encoding);
-    // A non-null address is required even when YAML's input is empty.
-    byte[] pinnedBytes = input.length == 0 ? new byte[1] : input;
-    int status;
-    PinnedObject pin = PinnedObject.create(pinnedBytes);
-    try {
-      // text_out = NULL, text_capacity = 0: shared text is written by session_write_text.
-      status =
-          YamlCellsTruffle.session_decode_Cell.invoke(
-              session,
-              pin.addressOfArrayElement(0).rawValue(),
-              input.length,
-              backend.decodeFlags(),
-              0L,
-              0L,
-              result);
-    } finally {
-      pin.close();
+    if (encoding != TapeSession.UTF8) {
+      data = YamlStatus.utf8(data, offset, length, encoding);
+      offset = 0;
+      length = data.length;
     }
+    // Myna supplies a non-null address for empty input. Shared text is written separately.
+    int status =
+        YamlCellsTruffle.session_decode_Cell.invoke(
+            session, data, offset, length, backend.decodeFlags(), 0L, 0L, result);
     SvmSessionBackend.check(status, backend.resultSlot());
     if (text != null) ((CellsText) text).write();
   }
@@ -195,14 +180,7 @@ final class CellsSvmSessionBackend extends YamlSession.Backend {
 
   @Override
   protected int streamFeed(long stream, byte[] bytes, int offset, int length) {
-    PinnedObject pin = PinnedObject.create(bytes);
-    try {
-      return (int)
-          YamlCellsTruffle.stream_feed_Cell.invoke(
-              stream, pin.addressOfArrayElement(offset).rawValue(), length);
-    } finally {
-      pin.close();
-    }
+    return (int) YamlCellsTruffle.stream_feed_Cell.invoke(stream, bytes, offset, length);
   }
 
   @Override

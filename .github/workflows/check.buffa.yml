@@ -27,6 +27,11 @@ jobs:
           persist-credentials: false
       - run: cargo test --locked -p truffledata-buffa -p truffledata-toml
       - run: tests/cargo-link/check.sh
+      - name: Cross-compile the TOML rlib for Elide
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          rustup target add x86_64-pc-windows-msvc x86_64-unknown-linux-musl
+          cargo build --locked -p truffledata-toml --target x86_64-pc-windows-msvc --target x86_64-unknown-linux-musl
   test:
     name: Static SVM and Java fallback
     runs-on: ubuntu-24.04

@@ -23,17 +23,9 @@ import org.jspecify.annotations.Nullable;
  * {@code @CFunction} call.
  *
  * <p>The indexer is host code, compiled ahead of time and called below Truffle boundaries, so it
- * uses each cell's static {@code invoke} entry (Myna 0.16.0): native carriers and raw addresses,
- * with no argument array, box, {@code NativePointer} or {@code Borrow}. That entry allocates
- * nothing and costs the direct call; the cells' {@code execute} methods, which coerce guest values
- * and then call the same {@code invoke}, are for guest code and are not used here.
- *
- * <p>Everything else is {@link SvmIndexer}'s: the same checks, the same leaf/transition split at
- * {@code leafBytes} (the leaf cell has no transition, the seam's {@code native_leaf}), the input and
- * output arrays pinned around the call (plain {@code try/finally}: javac's try-with-resources
- * reaches {@code Throwable.addSuppressed}, which the runtime-compilation blocklist rejects), the
- * packed result, the carry rule and the error messages, so results and errors are identical. The
- * caller keeps each address valid for the call: both arrays stay pinned until it returns.
+ * uses static cell entries. Myna 0.30 checks each input range and scopes its read-only borrow
+ * to one call. It can copy small ranges or pin larger arrays. The writable int array still needs
+ * an explicit pin. Keep the same capacity checks, leaf split and packed carry as {@link SvmIndexer}.
  */
 final class CellsSvmIndexer extends CsvIndexer {
   /** The linked library's ABI was checked through the cell (benign race: the check is idempotent). */
@@ -88,41 +80,27 @@ final class CellsSvmIndexer extends CsvIndexer {
   public int index(byte[] input, int from, int length, int[] out) {
     CsvIndex.checkCall(input, from, length, out);
     long result;
-    PinnedObject in = PinnedObject.create(input);
+    PinnedObject entries = PinnedObject.create(out);
     try {
-      PinnedObject entries = PinnedObject.create(out);
-      try {
-        long data = in.addressOfArrayElement(from).rawValue();
-        long target = entries.addressOfArrayElement(0).rawValue();
-        result =
-            length <= leafBytes
-                ? CsvCellsTruffle.index_leaf_Cell.invoke(data, length, target, format, kernel, carry)
-                : CsvCellsTruffle.index_Cell.invoke(data, length, target, format, kernel, carry);
-      } finally {
-        entries.close();
-      }
+      long target = entries.addressOfArrayElement(0).rawValue();
+      result =
+          length <= leafBytes
+              ? CsvCellsTruffle.index_leaf_Cell.invoke(input, from, length, target, format, kernel, carry)
+              : CsvCellsTruffle.index_Cell.invoke(input, from, length, target, format, kernel, carry);
     } finally {
-      in.close();
+      entries.close();
     }
     if (result < 0) throw new IllegalStateException("CSV native index failed: " + result);
     carry = result & ((1L << CsvNativeConstants.INDEX_COUNT_SHIFT) - 1);
     return (int) (result >>> CsvNativeConstants.INDEX_COUNT_SHIFT);
   }
 
-  /** simdutf validation of the pinned array through the cell ({@link SvmIndexer#invalidUtf8}). */
+  /** simdutf validation of the checked range through the cell ({@link SvmIndexer#invalidUtf8}). */
   @Override
   public long validateUtf8(byte[] input, int from, int length) {
     if (from < 0 || length < 0 || length > input.length - from)
       throw new IndexOutOfBoundsException("CSV UTF-8 range");
-    long r;
-    PinnedObject in = PinnedObject.create(input);
-    try {
-      r =
-          CsvCellsTruffle.validate_utf8_Cell.invoke(
-              in.addressOfArrayElement(from).rawValue(), length);
-    } finally {
-      in.close();
-    }
+    long r = CsvCellsTruffle.validate_utf8_Cell.invoke(input, from, length);
     return r < 0 ? -1 : r;
   }
 

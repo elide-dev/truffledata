@@ -9,8 +9,8 @@ namespace truffledata::json {
 
 // The implementation member and structural index are public simdjson surfaces, but the
 // implementation type lives in internal::. Any pin change requalifies the differential tests.
-static_assert(simdjson::SIMDJSON_VERSION_MAJOR == 5 && simdjson::SIMDJSON_VERSION_MINOR == 4
-              && simdjson::SIMDJSON_VERSION_REVISION == 1, "Requalify the JSON stage-1 contract");
+static_assert(simdjson::SIMDJSON_VERSION_MAJOR == 5 && simdjson::SIMDJSON_VERSION_MINOR == 6
+              && simdjson::SIMDJSON_VERSION_REVISION == 0, "Requalify the JSON stage-1 contract");
 class stage1_index final {
   simdjson::dom::parser parser_;
  public:

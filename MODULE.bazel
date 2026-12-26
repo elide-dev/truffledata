@@ -7,8 +7,8 @@ bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.31")
 # Direct loads from the Darwin toolchain configuration below.
-bazel_dep(name = "apple_support", version = "2.11.0")
-bazel_dep(name = "bazel_features", version = "1.55.0")
+bazel_dep(name = "apple_support", version = "2.14.0")
+bazel_dep(name = "bazel_features", version = "1.59.0")
 bazel_dep(name = "rules_java", version = "10.0.0")
 bazel_dep(name = "rules_jvm_external", version = "7.3")
 bazel_dep(name = "rules_shell", version = "0.10.0")
@@ -39,12 +39,12 @@ git_override(
     remote = "https://github.com/sgammon/rules_graalvm.git",
 )
 
-GRAALVM = "25.7.0-elide.12"
+GRAALVM = "25.7.0-elide.16"
 
 GRAALVM_DISTS = {
-    "macos-aarch64": "04cc2a3caec4bb5e9873eaed099885631fb4e395164c62a7ce8e3d5752947aee",
-    "linux-x64": "f5a491ea3f191e16f1cadad52939fae01e52a59c2eadc505fb013dec2ab3a914",
-    "linux-aarch64": "c0c33a9e45d959ec3f9775a4e992a0bb5f66b9a7498700d689d3ee02377444a2",
+    "macos-aarch64": "a5d933f8e84914ab8cfe81bd864ae5827df368b01f927252c1d3b79e5a6e5987",
+    "linux-x64": "820cbbe9141ee90da088e73fd5cfb199cdd0fcd3b5f00294987cae64638761d5",
+    "linux-aarch64": "351c29a2e5f1b0033545905d7f1e057b555354f4981207703563926977bd0806",
 }
 
 # The fork names its archives macos-aarch64, linux-amd64 and linux-aarch64.
@@ -53,9 +53,9 @@ GRAALVM_ARCHIVES = {key: key.replace("x64", "amd64") for key in GRAALVM_DISTS}
 # The EE toolchain profile (docs/NATIVE_BENCHMARKS.md): the fork's Oracle GraalVM overlay of the same release, the test and
 # run runtime under --config=ee (compilation stays on CE). Its budgets and graph expectations are tracked separately.
 GRAALVM_EE_DISTS = {
-    "macos-aarch64": "8bacc3e304ff1288f21d631f8f9fbaeff3ecfab73d2d8d8c757c66768346d547",
-    "linux-x64": "1dacb1b21ec4b524cf9513054cd2ae11d6f67f49fbcb6e6508214f21b73c9b69",
-    "linux-aarch64": "9e491a6981ecfe3a7678e563f5b5256db5d1bfe4020bb47626ef3e3c8626f322",
+    "macos-aarch64": "a52854cd9435951553fb4ba78722da01db6726ba78123c1e0c832ff9c3c8879e",
+    "linux-x64": "3c7f95cb7ad6ffb2721f132a752e1b22b8468bd0e9f4e1f99761ad24987001c3",
+    "linux-aarch64": "4b94ed39cee700467900b667fda33fbabf55c0c5ff39cfc919b8e56c5e497a62",
 }
 
 # One repository per platform and edition (graalvm_<os>_<cpu>, graalvm_ee_<os>_<cpu>), its toolchains constrained to that
@@ -181,7 +181,7 @@ maven.install(
         # Benchmark-only YAML competitors; no published module depends on them.
         "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.1",
         "org.yaml:snakeyaml:2.7",
-        "com.alibaba.fastjson2:fastjson2:2.0.66",
+        "com.alibaba.fastjson2:fastjson2:2.0.67",
         "com.dslplatform:dsl-json:2.1.0",
         "com.jsoniter:jsoniter:0.9.23",
         "org.simdjson:simdjson-java:0.4.0",
@@ -270,12 +270,12 @@ http_archive(
 )
 
 # ---- C/C++: elide-dev/toolchain (LLVM 23, libc++, lld, ThinLTO bitcode sysroots).
-ELIDE_TOOLCHAIN = "2026.12.3"
+ELIDE_TOOLCHAIN = "2026.12.5"
 
 ELIDE_TOOLCHAIN_BUNDLES = {
-    "darwin_arm64": ("darwin-arm64", "6645ec886c0c9e044ea53348f36100d9d9813592c3a5f11ef19f0551428a5d07"),
-    "linux_amd64": ("linux-amd64", "3dd2e9193d28a5dd826adf10ee2c13d502599d781cdb465d0dfef5a425f3f30a"),
-    "linux_arm64": ("linux-arm64", "0764a8cbead7155b59b46a54f9f1d9012ad538c4d12df0d6638e5c11ed97d3f0"),
+    "darwin_arm64": ("darwin-arm64", "04e0155ec52aa3631a1a5d5b080ed163debc6ff0d4310f54d243e292a29d75b9"),
+    "linux_amd64": ("linux-amd64", "cac208b1788bb0e77a313214fdb68b9407f6f3a2664527239f44bce313618ed9"),
+    "linux_arm64": ("linux-arm64", "d594c0642f24b561cc74c845c697fba3aa70ac5b3b0b05d7d686fa00a33a3867"),
 }
 
 [http_archive(
@@ -346,9 +346,9 @@ http_file(
 )
 
 # Optional Buffa backend: reproducible Rust compilation under the same RBE toolchain.
-bazel_dep(name = "rules_rust", version = "0.76.1")
+bazel_dep(name = "rules_rust", version = "0.76.2")
 
-# Match elide-dev/toolchain v2026.12.3 rustversion.
+# Match elide-dev/toolchain v2026.12.5 rustversion.
 RUST_VERSION = "beta/2026-11-28"
 
 RUST_SHA256S = {
@@ -450,20 +450,20 @@ http_archive(
 http_archive(
     name = "myna",
     build_file = "//bazel:myna.BUILD",
-    sha256 = "2d111d173a22e85ca32e9c51926a79ff30d7eaf1650755049062a33e07391177",
-    strip_prefix = "myna-0.29.0",
+    sha256 = "2f9b2d4e71f87c3e983016a2716abf16dd08f8457b7efffd09b618196c0e7eac",
+    strip_prefix = "myna-0.30.0",
     type = "tar.gz",
-    urls = ["https://github.com/elide-dev/myna/releases/download/v0.29.0/myna-source-0.29.0.tar.gz"],
+    urls = ["https://github.com/elide-dev/myna/releases/download/v0.30.0/myna-source-0.30.0.tar.gz"],
 )
 
-# Production JSON adapter: match the parser qualified by Myna's value ABI tests.
+# Production JSON adapter: keep Bazel and the vendored Cargo decoder in sync.
 http_archive(
     name = "simdjson",
     build_file = "//bazel:simdjson.BUILD",
-    sha256 = "69441a278d01f834d3af21b6298ed7943afebfd04053b3830d584b2c4149f646",
-    strip_prefix = "simdjson-5.4.1",
+    sha256 = "c06a2f5a9d06affb1e6025203eb0b3fd7312ff7d69ab0cbd784cf1630a7b5c95",
+    strip_prefix = "simdjson-5.6.0",
     type = "tar.gz",
-    urls = ["https://codeload.github.com/simdjson/simdjson/tar.gz/refs/tags/v5.4.1"],
+    urls = ["https://codeload.github.com/simdjson/simdjson/tar.gz/refs/tags/v5.6.0"],
 )
 
 # Production YAML parser (docs/superpowers/plans/2026-11-06-yaml.md D1). The overlay fixes the
@@ -537,7 +537,7 @@ sanitizer_toolchain = use_repo_rule("//bazel:sanitizer_toolchain_repo.bzl", "san
 
 sanitizer_toolchain(
     name = "elide_toolchain_asan",
-    addon_sha256 = "a59e9e529ba0e22df661f4f3bb96d45edf88f97710bf6ab5774d29988c7a1407",
+    addon_sha256 = "45fdeb2b888e08c051b24ffdcaf43a1bf776c684e4807cf0ac96fd1ee2071fc0",
     addon_urls = ["https://github.com/elide-dev/toolchain/releases/download/v%s/elide-toolchain-%s-linux-amd64-sanitizer-asan.tar.xz" % (ELIDE_TOOLCHAIN, ELIDE_TOOLCHAIN)],
     base_sha256 = ELIDE_TOOLCHAIN_BUNDLES["linux_amd64"][1],
     base_urls = ["https://github.com/elide-dev/toolchain/releases/download/v%s/elide-toolchain-%s-linux-amd64.tar.xz" % (ELIDE_TOOLCHAIN, ELIDE_TOOLCHAIN)],

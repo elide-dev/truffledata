@@ -64,7 +64,7 @@ final class CellsFfmBackend implements BuffaWire.Backend {
     backend = new FfmBackend(library);
     try {
       bind(library.toAbsolutePath());
-      decodeSlabSmall = adopt(new BuffaCellsJvmTruffle.decodeSlabSmall_Cell());
+      decodeSlabSmall = adopt(BuffaCellsJvmTruffle.decodeSlabSmall_Cell.create());
     } catch (RuntimeException | Error failure) {
       backend.close();
       throw failure;

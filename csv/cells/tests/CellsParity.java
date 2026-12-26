@@ -190,6 +190,12 @@ final class CellsParity {
   }
 
   private static void utf8(CsvIndexer a, CsvIndexer b, Random random) {
+    byte[] window = {(byte) 0xff, 'a', (byte) 0xff};
+    require(b.validateUtf8(window, 1, 1) == -1, "UTF-8 outside the window");
+    require(b.validateUtf8(window, 3, 0) == -1, "empty end window");
+    sameFailure(
+        () -> a.validateUtf8(window, Integer.MAX_VALUE, 2),
+        () -> b.validateUtf8(window, Integer.MAX_VALUE, 2));
     for (int round = 0; round < 64; round++) {
       byte[] input = noise(random, random.nextInt(9000), new byte[] {',', '"', 1});
       if (round % 2 == 1 && input.length > 0)
