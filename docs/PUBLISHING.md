@@ -1,6 +1,6 @@
 # Maven publishing
 
-The current build packages thirty-six libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
+The current build packages thirty-seven libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
 
 | Coordinate | Contents |
 | --- | --- |
@@ -32,6 +32,7 @@ The current build packages thirty-six libraries and a dependency-management BOM,
 | `dev.elide:truffledata-csv-jvm:<version>` | JVM FFM backend of the native CSV kernel; depends on truffledata-csv and its bindings. Keep it out of native-image classpaths |
 | `dev.elide:truffledata-csv-cells:<version>` | Opt-in: the native CSV kernel's calls through Myna Truffle cells (`-Dtruffledata.csv.cells=true`), with the generated cells and `CsvCellsFeature` (registered by the jar); depends on truffledata-cells, truffledata-csv, truffledata-csv-bindings and truffledata-csv-native. Not needed with the flag off |
 | `dev.elide:truffledata-bebop:<version>` | **Experimental.** Bebop encoding and decoding in the 2026 indexed wire layout, with general and strict profiles, a `bebopc` descriptor-set loader and in-place rows, arrays and column views; pure Java for JVM and SVM, no native attachments; depends on core. The optional native validator is not published. See [the Bebop backend](BEBOP.md) |
+| `dev.elide:truffledata-cbor:<version>` | Experimental [CBOR codec and record adapter](CBOR.md), pure Java with core |
 | `dev.elide:truffledata-kdl:<version>` | KDL 2 node projections with the patched, relocated kdl4j parser and its MIT license |
 | `dev.elide:truffledata-capnp:<version>` | Experimental Java reader for unpacked Cap’n Proto frames |
 | `dev.elide:truffledata-rkyv:<version>` | Experimental rkyv reader with prebuilt JVM and Native Image libraries |
@@ -114,7 +115,7 @@ The staging command builds the prebuilt natives for Linux amd64 and arm64 GNU, C
 
 Do not use this path for automated Elide Maven releases. It also publishes to Central.
 
-The publisher follows Komodo's deployment: `rclone` remote `elide:`, bucket `elide-maven`, public URL `https://maven.elide.dev`. Provision rclone credentials outside the repository. If your configured remote has a different name, set `MAVEN_BUCKET`, for example `MAVEN_BUCKET=r2:elide-maven tools/release/publish.sh 0.23.0 --publish`. The publishing host needs Bash, Python 3, curl, rclone and Bazelisk; compilation and tests retain the normal hermetic Bazel toolchains and RBE settings. The small repository-layout check runs with Python 3 from the pinned remote executor image.
+The publisher uses `rclone` remote `elide:`, bucket `elide-maven`, public URL `https://maven.elide.dev`. Provision rclone credentials outside the repository. If your configured remote has a different name, set `MAVEN_BUCKET`, for example `MAVEN_BUCKET=r2:elide-maven tools/release/publish.sh 0.23.0 --publish`. The publishing host needs Bash, Python 3, curl, rclone and Bazelisk; compilation and tests retain the normal hermetic Bazel toolchains and RBE settings. The small repository-layout check runs with Python 3 from the pinned remote executor image.
 
 ```sh
 # Run from a clean, committed checkout. This command writes to the public repository.
@@ -333,7 +334,7 @@ The `truffledata-toml` jar depends on core, tape and `truffledata-toml-bindings`
 and the shared library. `//tools/release:toml_native_test` links the same consumer against
 the static archive with the Truffle JIT checks enabled.
 
-The publisher includes all thirty-six Java libraries and the BOM, plus Buffa, JSON, YAML, CSV, rkyv and TOML native attachments.
+The publisher includes all thirty-seven Java libraries and the BOM, plus Buffa, JSON, YAML, CSV, rkyv and TOML native attachments.
 
 ## Prebuilt natives
 

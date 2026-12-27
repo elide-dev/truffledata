@@ -1,6 +1,7 @@
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.capnp.CapnpPlan;
+import dev.elide.truffledata.cbor.CborPlan;
 import dev.elide.truffledata.kdl.KdlDocument;
 import dev.elide.truffledata.kdl.KdlPlan;
 import dev.elide.truffledata.rkyv.FfmRkyv;
@@ -23,11 +24,15 @@ import org.capnproto.Serialize;
 import org.graalvm.nativeimage.ImageInfo;
 
 /**
- * Reads KDL, Cap’n Proto and rkyv using only an application schema, the reader jars and a native
+ * Reads CBOR, KDL, Cap’n Proto and rkyv using only an application schema, the reader jars and a native
  * attachment.
  */
 public final class ReaderConsumer {
   public static void main(String[] args) throws Exception {
+    var cbor = new CborPlan(Schema.of(Field.requiredLong("id")));
+    var decoded = cbor.decode(cbor.encode(new Object[] {42L}));
+    if (decoded.accessor(0).readLong(decoded) != 42) throw new AssertionError("CBOR record");
+
     var port =
         KdlPlan.compile(Schema.of(Field.requiredLong("port")), List.of("cluster", "service"), 0);
     var input =

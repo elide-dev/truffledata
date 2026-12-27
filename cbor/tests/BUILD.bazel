@@ -1,0 +1,40 @@
+load("@rules_java//java:defs.bzl", "java_import", "java_test")
+
+java_import(
+    name = "kotlinx",
+    testonly = True,
+    jars = [
+        "@cbor_test_cbor//file",
+        "@cbor_test_core//file",
+        "@cbor_test_std//file",
+    ],
+)
+
+java_test(
+    name = "jvm",
+    size = "small",
+    srcs = [
+        "CborTest.java",
+        "KotlinxTest.java",
+    ],
+    args = [
+        "--class",
+        "dev.elide.truffledata.cbor.CborTest",
+        "--class",
+        "dev.elide.truffledata.cbor.KotlinxTest",
+    ],
+    jvm_flags = [
+        "-ea",
+        "-Dtruffledata.strict=true",
+    ],
+    main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+    use_testrunner = False,
+    runtime_deps = ["//bazel/junit:runner"],
+    deps = [
+        ":kotlinx",
+        "//cbor",
+        "//core",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)

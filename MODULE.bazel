@@ -286,7 +286,7 @@ ELIDE_TOOLCHAIN_BUNDLES = {
         # Linux headers have case-distinct names. A case-insensitive output base silently
         # overwrites them, splitting the RBE cache from Linux CI (and corrupting the sysroot).
         # Catch direct Bazel / output-base overrides that bypass the tools/bazel launcher.
-        "probe=$(mktemp -d .komodo-case.XXXXXX); touch \"$probe/lower\"; " +
+        "probe=$(mktemp -d .truffledata-case.XXXXXX); touch \"$probe/lower\"; " +
         "if [ -e \"$probe/LOWER\" ]; then rm \"$probe/lower\"; rmdir \"$probe\"; " +
         "echo 'Linux toolchains require a case-sensitive Bazel output base. Use Bazelisk with tools/bazel; see docs/BAZEL.md.' >&2; exit 1; fi; " +
         "rm \"$probe/lower\"; rmdir \"$probe\"",
@@ -301,7 +301,7 @@ ELIDE_TOOLCHAIN_BUNDLES = {
     ],
 ) for key, (bundle, sha) in ELIDE_TOOLCHAIN_BUNDLES.items()]
 
-# Pinned native measurement hooks, shared with Komodo.
+# Pinned native measurement hooks.
 http_archive(
     name = "codspeed_hooks",
     build_file = "//bazel:codspeed_hooks.BUILD",
@@ -324,6 +324,28 @@ http_archive(
 )
 
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+# Test-only wire interoperability with the upstream JVM serializer.
+http_file(
+    name = "cbor_test_std",
+    downloaded_file_path = "kotlin-stdlib-2.2.0.jar",
+    sha256 = "65d12d85a3b865c160db9147851712a64b10dadd68b22eea22a95bf8a8670dca",
+    urls = ["https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.0/kotlin-stdlib-2.2.0.jar"],
+)
+
+http_file(
+    name = "cbor_test_core",
+    downloaded_file_path = "kotlinx-serialization-core-jvm-1.9.0.jar",
+    sha256 = "1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c",
+    urls = ["https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.9.0/kotlinx-serialization-core-jvm-1.9.0.jar"],
+)
+
+http_file(
+    name = "cbor_test_cbor",
+    downloaded_file_path = "kotlinx-serialization-cbor-jvm-1.9.0.jar",
+    sha256 = "e45f32f0d80e1164593cfcf9f1907ae39871084c6aa08e49acc2e8e22e1d93ce",
+    urls = ["https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-cbor-jvm/1.9.0/kotlinx-serialization-cbor-jvm-1.9.0.jar"],
+)
 
 # The Elide Doclet renders its bundled site with Node on the execution platform.
 bazel_dep(name = "rules_nodejs", version = "6.7.7")

@@ -200,6 +200,7 @@ class PolicyTest {
           "protobuf",
           "protobuf-runtime",
           "json",
+          "cbor",
           "kdl",
           "tape",
           "toml",

@@ -53,6 +53,7 @@ MODULES = [
     # Experimental: pure Java, no native attachments. The optional native validator
     # (//bebop/native, //bebop/kernel) is not published.
     "bebop",
+    "cbor",
     "capnp",
     "kdl",
     "rkyv",
@@ -783,6 +784,7 @@ java_library(
     srcs = ["ReaderConsumer.java"],
     deps = [
         ":capnp_import",
+        ":cbor_import",
         ":core_import",
         ":kdl_import",
         ":rkyv_import",
