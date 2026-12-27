@@ -9,12 +9,13 @@ Run `bazel --version` through Bazelisk. The workspace pins Bazel 9.4.0 in
 in `.bazeliskrc`. Expect `bazel 9.4.0-trufflestar.8`. Banda runs the Bazel server
 with TruffleStar. Java targets still use the pinned Java 25 toolchain.
 
-The [rules_elide JavaBuilder adapter](https://github.com/elide-dev/rules_elide/blob/18f8bcbb6c27773ae53da01f3610b00182000e09/elide/java/toolchain.bzl)
-routes supported compile actions to Elide 1.7.0-rc.2 and forwards the GraalVM system modules.
-The stock JavaBuilder bootstraps the adapter and handles unsupported requests such as
-native header generation. Look for `[elide-javabuilder]` in the build log to see which
-compiler handled an action. Keep the Truffle processors, Error Prone, NullAway and
-Trufflecheck settings in `bazel/java.bzl` on both paths.
+The [rules_elide JavaBuilder adapter](https://github.com/elide-dev/rules_elide/blob/091d8906e7869c6ebd4e8ebb7fa43405a929babf/elide/java/toolchain.bzl)
+routes supported compile actions to Elide 1.7.0-rc.4 and forwards the GraalVM system modules.
+Elide also generates JNI header archives. The stock JavaBuilder bootstraps the
+adapter and handles unsupported requests such as JavaBuilder classpath reduction.
+Look for `[elide-javabuilder]` in the build log to see which compiler handled an
+action. Keep the Truffle processors, Error Prone, NullAway and Trufflecheck settings
+in `bazel/java.bzl` on both paths.
 
 ### Trufflecheck regressions
 
