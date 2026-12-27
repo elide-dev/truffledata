@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/elide-dev/truffledata/compare/v0.30.0...v0.31.0) (2026-12-27)
+
+
+### Features
+
+* **cbor:** add a Java codec and schema-bound records with kotlinx.serialization interop tests ([#226](https://github.com/elide-dev/truffledata/issues/226)) ([67f4022](https://github.com/elide-dev/truffledata/commit/67f4022d19427254863e7db286aa62d5ef57a661))
+
 ## [0.30.0](https://github.com/elide-dev/truffledata/compare/v0.29.0...v0.30.0) (2026-12-26)
 
 
