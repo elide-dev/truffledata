@@ -71,7 +71,7 @@ common:ci --build_metadata=ROLE=CI
 test:ci --remote_download_minimal
 
 # Remote execution (--config=remote, implies buildbuddy): every action on BuildBuddy's Linux executors in Firecracker
-# microVMs from Komodo's builder image (//bazel/platforms:rbe_linux_amd64; .devcontainer/Dockerfile), with the build's own
+# microVMs from the builder image (//bazel/platforms:rbe_linux_amd64; .devcontainer/Dockerfile), with the build's own
 # hermetic toolchains as inputs. Targets build for that platform; host-sensitive gates stay local (no-remote-exec).
 common:remote --config=buildbuddy
 common:remote --remote_executor=grpcs://remote.buildbuddy.io
@@ -131,7 +131,7 @@ try-import %workspace%/user.bazelrc
 
 # Instrument correctness tests only: probes change allocation and JIT graph budgets.
 coverage:codecov --combined_report=lcov
-coverage:codecov --instrumentation_filter=^//(core|jdbc|jdbc-sqlite|jdbc-mysql|jdbc-postgresql|protobuf|protobuf-runtime)(/|:),^//protobuf-buffa:protobuf-buffa$,^//json:(json|jvm)$,^//tape:(tape|jvm)$,^//yaml:(yaml|jvm|svm|java|snakeyaml)$,^//csv:csv$,^//bebop:bebop$,^//bebop/kernel:jvm$,^//toml:toml$
+coverage:codecov --instrumentation_filter=^//(core|jdbc|jdbc-sqlite|jdbc-mysql|jdbc-postgresql|protobuf|protobuf-runtime)(/|:),^//protobuf-buffa:protobuf-buffa$,^//json:(json|jvm)$,^//tape:(tape|jvm)$,^//yaml:(yaml|jvm|svm|java|snakeyaml)$,^//csv:csv$,^//cbor:cbor$,^//bebop:bebop$,^//bebop/kernel:jvm$,^//toml:toml$
 coverage:codecov --test_tag_filters=-allocation,-jit
 coverage:codecov --test_arg=--exclude-tag --test_arg=allocation
 coverage:codecov --test_arg=--exclude-tag --test_arg=jit

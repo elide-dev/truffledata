@@ -40,6 +40,7 @@ flowchart LR
     Json["JSON text (simdjson)"] --> Adapt
     Toml["TOML 1.1 (toml_edit)"] --> Adapt
     Csv["CSV text (strict RFC 4180)"] --> Adapt
+    Cbor["CBOR records (experimental)"] --> Adapt
     Bebop["Bebop binary (experimental)"] --> Adapt
     Objects["Objects + sequences"] --> Adapt
     Schema["Build-time or runtime schema"] --> Adapt
@@ -127,6 +128,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-csv-cells` | Opt-in: the native CSV kernel through Myna Truffle cells (`-Dtruffledata.csv.cells=true`) |
 | `truffledata-csv-bindings` | Generated native CSV bindings |
 | `truffledata-bebop` | **Experimental.** Bebop encoding and decoding (general and strict profiles), `bebopc` descriptor loading, in-place rows, arrays and column views; pure Java |
+| `truffledata-cbor` | **Experimental.** [CBOR](docs/CBOR.md) encoding, decoding and schema-bound records for JVM and Native Image |
 | `truffledata-kdl` | **Experimental.** KDL 2 node paths, positional arguments and named properties projected into owned rows |
 | `truffledata-capnp` | **Experimental.** Unpacked Cap’n Proto frames through your generated Java schema readers |
 | `truffledata-rkyv` | **Experimental.** Borrowed rkyv vectors and struct projections, with JVM and static Native Image backends and prebuilt natives |
@@ -135,7 +137,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-toml-bindings` | Generated Myna bindings pulled in by the TOML reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 0.30.0 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 0.31.0 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -146,17 +148,21 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.16")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.30.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.31.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.30.0](https://github.com/elide-dev/truffledata/releases/tag/v0.30.0) includes
+[Release 0.31.0](https://github.com/elide-dev/truffledata/releases/tag/v0.31.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
 Buffa, JSON, YAML, CSV, rkyv and TOML native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+
+Release **0.31.0** adds [CBOR](docs/CBOR.md) encoding and decoding for Java
+values and schema-bound records. The experimental module is pure Java.
+Its tests exercise both wire directions with kotlinx.serialization.
 
 Release **0.30.0** lets [Rust hosts build the TOML parser](docs/TOML.md#embed-with-cargo)
 with their own allocator, including on Windows x64 and Linux x64 musl. The opt-in CSV,
