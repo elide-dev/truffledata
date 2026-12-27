@@ -379,7 +379,7 @@ class GeneratedCodecTest {
     // Read-node dispatch converts every library failure into ContractViolation. The `required`
     // specialization guard (Schema.requiredLong/...) must decline an out-of-range ordinal instead
     // of throwing, so the node falls through to its generic path and reports a contract violation.
-    var root = new TypedReadRoot();
+    var root = new TypedReadRoot().getCallTarget();
     for (int bad : new int[] {-1, size, size + 100}) {
       assertThrows(ContractViolation.class, () -> root.call(row, bad, 0), "node readLong " + bad);
       assertThrows(ContractViolation.class, () -> root.call(row, bad, 1), "node readDouble " + bad);
@@ -398,7 +398,7 @@ class GeneratedCodecTest {
 
     // No regression: valid typed reads still work through both the library and the read nodes.
     // A fresh node keeps its specialization caches clear so the layout-bound fast path runs.
-    var ok = new TypedReadRoot();
+    var ok = new TypedReadRoot().getCallTarget();
     assertEquals(-123L, data.readLong(row, 0));
     assertEquals(7L, data.readLong(row, 1));
     assertEquals(2.5, data.readDouble(row, 12));
@@ -417,10 +417,6 @@ class GeneratedCodecTest {
 
     TypedReadRoot() {
       super(null);
-    }
-
-    Object call(Object row, int ordinal, int operation) {
-      return getCallTarget().call(row, ordinal, operation);
     }
 
     @Override
