@@ -2,7 +2,7 @@
 
 Every main push and pull request runs the reusable
 [CodSpeed workflow](../.github/workflows/benchmarks.yml). The suite has
-54 stable identities in [cases.json](../benchmarks/cases.json); executable
+66 stable identities in [cases.json](../benchmarks/cases.json). Executable
 workloads live in [SimulationBenchmark.java](../benchmarks/src/main/java/dev/elide/truffledata/bench/SimulationBenchmark.java).
 Bazel builds a Linux amd64 Native Image with the library's pinned GraalVM and LLVM
 toolchains through BuildBuddy RBE/RBC. The CI client executes it under CodSpeed
@@ -31,6 +31,7 @@ JMH remains available for JVM diagnostics.
 | Generated Protobuf batch/static | Snapshot 256 nested generated messages with two repeated field records each; consume names |
 | Protobuf wire/static | Decode the same bytes as DynamicMessage, snapshot and consume names |
 | RPC payloads | Bind service plans, decode heap or direct requests as specified in the manifest, retain a 64 KiB unknown field, dispatch, read, and encode. Stock direct controls use generated Int32Value and CodedOutputStream. Each case measures a separate operation. |
+| Arrow IPC | Twelve cases covering checked decode with four projected IDs, decode plus a complete typed scan, and retained batch encoding. Each iteration processes one 256-row stream. |
 | JSON validation and compact output | Check a whole UTF-8 document in a reusable session or decode, write compact UTF-8 into a reusable array, verify output and close. Image-only |
 | MySQL/Postgres fixture batch/static | Bind, execute fixture, normalize Java Integer/null, validate signed/unsigned int32 contracts, ingest four fields, sum IDs and close cursor resources |
 | JSON generic Gson tree/Java export/interop/snapshot | Parse 256 mixed documents with Gson's tree parser, or decode them with simdjson and export through `JavaSink`, read through adopted cached interop, or snapshot then read; consume ten members and release native storage. Image-only |
@@ -56,6 +57,35 @@ The simulation executable retains symbols but strips DWARF unsupported by the
 simulator; its Bazel action checks that the machine-code section is byte-identical
 to the original image. CI retains separate debug symbols, logs, the prepared
 binary's SHA-256/commit identity, summary and raw profiles for 14 days.
+
+### Arrow IPC simulation
+
+[ArrowWorkload](../benchmarks/src/main/java/dev/elide/truffledata/bench/ArrowWorkload.java)
+builds one uncompressed stream before warmup. The fixed columns are signed 64-bit IDs,
+Float64 values, packed booleans and UTF-8 labels. `ascii` uses short ASCII labels.
+`mixed` combines multilingual labels with independent null patterns for values,
+flags and text. The long labels in `long` repeat a multilingual prefix 48 times.
+In `varied`, each label starts with a unique CJK character followed by 384 seeded
+random code points spanning all four UTF-8 widths. This tests long labels without
+a shared prefix. The fixture hash pins the input bytes for each identity.
+
+| Name suffix | Measured work |
+|---|---|
+| `-decode` | Validate and borrow the batch, read four projected IDs and close |
+| `-scan` | Include the decode work and hash every row, including raw double bits, nulls and materialized Java strings |
+| `-encode` | Encode a retained batch into reusable heap storage, check the byte count and verify that the end marker was written |
+
+Every region covers eight streams or 2,048 input rows. The encoder checks the entire
+last output against the fixture after leaving the region. The driver records simulated
+instructions per input row. All twelve cases also run in the process memory lane
+with the `process-arrow-` prefix. That lane includes startup, fixture generation,
+warmup, the selected operation and shutdown. Only the encode cases prepare a
+retained batch and an output buffer.
+
+Use `bazelisk test //benchmarks:arrow_simulation_smoke` to check the fixtures,
+checksums and inventory on the JVM. See the [paired comparison](../benchmarks/comparison/arrow/README.md)
+for a separate CodSpeed wall-time run and peak RSS against Arrow Java. Those
+host-dependent timings stay out of the continuous simulation results.
 
 ## Elapsed driver baselines
 
@@ -119,8 +149,9 @@ JIT/allocation budgets still fail CI independently.
 
 ## Running
 
-- JVM correctness for every workload: `bazel test //benchmarks:simulation_smoke`
-  (also included in `bazel test //...`).
+- Run `bazel test //benchmarks:simulation_smoke //benchmarks:arrow_simulation_smoke`
+  for JVM checks, including all twelve Arrow cases over the JVM FFM backend.
+  The Native Image smoke exercises the entire inventory using statically linked kernels.
 - Prepare native image, including from macOS via RBE:
   `python3 tools/bench/bench.py prepare`.
 - Native smoke on Linux amd64: `python3 tools/bench/bench.py smoke`.

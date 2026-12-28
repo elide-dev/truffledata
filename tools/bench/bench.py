@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import statistics
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,10 +22,41 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def walltime_stats(elapsed, count, warmup):
+    """Normalize measured window durations to one unit of work for CodSpeed."""
+    ns = [t / count for t in elapsed]
+    mean, sd = statistics.mean(ns), statistics.stdev(ns)
+    q1, med, q3 = statistics.quantiles(ns, method="inclusive")
+    iqr = q3 - q1
+    return dict(
+        min_ns=min(ns),
+        max_ns=max(ns),
+        mean_ns=mean,
+        stdev_ns=sd,
+        q1_ns=q1,
+        median_ns=med,
+        q3_ns=q3,
+        rounds=len(ns),
+        total_time=sum(elapsed) / 1e9,
+        iqr_outlier_rounds=sum(v < q1 - 1.5 * iqr or v > q3 + 1.5 * iqr for v in ns),
+        stdev_outlier_rounds=sum(abs(v - mean) > 2 * sd for v in ns),
+        iter_per_round=count,
+        warmup_iters=warmup,
+    )
+
+
+def walltime_report(benchmarks):
+    return dict(
+        creator=dict(name="truffledata-native", version="1.0.0", pid=os.getpid()),
+        instrument=dict(type="walltime"),
+        benchmarks=benchmarks,
+    )
+
+
 def inputs():
     names = run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
                  "MODULE.bazel", "MODULE.bazel.lock", "maven_install.json", ".bazelversion", ".bazeliskrc", ".bazelrc",
-                 "bazel", "core", "jdbc", "json", "yaml", "csv", "bebop", "capnp", "rkyv", "tape", "Cargo.toml", "Cargo.lock", "Cargo.Bazel.lock", "protobuf", "protobuf-runtime", "benchmarks", "tools/bench"],
+                 "bazel", "core", "jdbc", "json", "yaml", "csv", "bebop", "capnp", "rkyv", "arrow", "tape", "Cargo.toml", "Cargo.lock", "Cargo.Bazel.lock", "protobuf", "protobuf-runtime", "benchmarks", "tools/bench"],
                 capture_output=True).stdout.split(b"\0")
     result = hashlib.sha256()
     for name in sorted(set(names) - {b""}):
@@ -57,6 +89,14 @@ def instructions(folder, uri):
     return matches[0]
 
 
+def memory_config(binary, cases):
+    """Use CodSpeed's process harness for the static-plan and Arrow workloads."""
+    return {"benchmarks": [
+        {"name": "process-" + case["name"], "exec": f"{binary} --process {case['name']}"}
+        for case in cases if case["name"].startswith(("plan-", "arrow-"))
+    ]}
+
+
 def prepare():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "prepared.json").unlink(missing_ok=True)
@@ -82,12 +122,9 @@ def prepare():
                 "platform": "linux-amd64", "mode": "native-aot", "build_system": "bazel"}
     (OUTPUT / "prepared.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
-    # CodSpeed 5.2 accepts its exec harness for process-level memory tracking.
+    # Preserve the existing config path for the process-level memory lane.
     cases = json.loads((ROOT / "benchmarks/cases.json").read_text())
-    config = {"benchmarks": [
-        {"name": "process-" + case["name"], "exec": f"{binary} --process {case['name']}"}
-        for case in cases if case["name"].startswith("plan-")
-    ]}
+    config = memory_config(binary, cases)
     (OUTPUT / "plan-memory.yml").write_text(json.dumps(config, indent=2) + "\n")
 
 
@@ -102,6 +139,7 @@ def execute(smoke):
     if smoke:
         run([str(binary), "--smoke"], env=env, timeout=300)
         run([str(binary), "--process", "plan-json-decode-read"], env=env, timeout=300)
+        run([str(binary), "--process", "arrow-mixed-scan"], env=env, timeout=300)
         run([str(binary), "batch-required-sum"], env=env, timeout=300)
         rejected = subprocess.run([str(binary), "batch-required-sum"], cwd=ROOT,
                                   env={**env, "TRUFFLEDATA_REQUIRE_CODSPEED": "1"},

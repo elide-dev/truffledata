@@ -5,7 +5,7 @@ import shutil
 import sys
 import xml.etree.ElementTree as ET
 
-MODULES = ('core', 'jdbc', 'jdbc-sqlite', 'jdbc-mysql', 'jdbc-postgresql', 'protobuf', 'protobuf-runtime', 'protobuf-buffa', 'json', 'tape', 'yaml', 'csv', 'bebop', 'cbor', 'toml')
+MODULES = ('core', 'jdbc', 'jdbc-sqlite', 'jdbc-mysql', 'jdbc-postgresql', 'protobuf', 'protobuf-runtime', 'protobuf-buffa', 'json', 'tape', 'yaml', 'csv', 'bebop', 'cbor', 'toml', 'arrow')
 
 
 def junit(root=Path('.')):

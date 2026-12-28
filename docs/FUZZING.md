@@ -12,6 +12,8 @@ Production build settings and performance contracts are unchanged.
 | YAML native sessions | Arbitrary encoded input; schema, duplicate, merge and alias policies; full/partial/repeated decode, retention, reset and recovery; compact-tape structural validation | libFuzzer + ASan/UBSan |
 | YAML native sessions, Rust parser backend (opt-in, granit-parser) | The same harness and oracle over `//yaml/native:decoder_rs` (`session_rs_replay`, `session_rs_fuzz`) | libFuzzer + ASan/UBSan on C++, `-Zsanitizer=address` on Rust |
 | CSV native indexing | Arbitrary bytes and format, carry derived from preceding chunks, chunk boundaries; each host-supported kernel against scalar entries and carry | libFuzzer + ASan/UBSan |
+| Arrow IPC | Single-batch wire bytes, packed binary columns and mutated encoder directories. Check published ranges, text, nulls, sizing and logical round trips | cargo-fuzz + Rust ASan on Linux amd64 and arm64 |
+| [TOML packets](TOML.md#regression-tests-and-fuzzing) | Packet traversal, UTF-8 and decoded escapes | cargo-fuzz + Rust ASan on Linux amd64 |
 | External serialized slabs | Arbitrary bytes and mutations of valid slabs for nine schemas, including a recursive message; reference, bitmap, identity and public-copy agreement including logical usage | Jazzer on JVM |
 | Bebop codec | Arbitrary bytes for ten root types under the general and a strict profile; decoder, allocation-free validator and strict reference agree on acceptance and reason; accepted bytes re-encode and read in place as they decode | Jazzer on JVM |
 | Buffa Rust | Existing wire, typed, slab and ownership regression tests | Rust ASan plus instrumented native dependencies |
@@ -26,13 +28,14 @@ RSS are bounded. Timeout/OOM artifacts require triage rather than being silently
 ## Run
 
 Use the normal repository Bazel wrapper and serialize local Bazel invocations across worktrees.
-The security profile targets **GNU Linux amd64**; the normal RBE platform is suitable. The
+The Bazel security profile targets **GNU Linux amd64**. The normal RBE platform is suitable. The
 upstream instrumented dependency add-on is currently published for that architecture only.
 
 ```sh
 bazel test --config=asan //tools/fuzz:sanitizer_canary_test \
   //json/native:session_replay //yaml/native:session_replay //csv/native:index_replay
 bazel test --config=asan-rust //protobuf-buffa/native:test //yaml/native/rs:test //yaml/native:session_rs_replay
+bazel test --config=asan-rust //arrow/native:test //arrow/native:kernel_test
 bazel test --config=fuzz-rust --nocache_test_results //yaml/native:session_rs_fuzz
 bazel test --config=fuzz --nocache_test_results \
   //json/native:session_fuzz //yaml/native:session_fuzz //csv/native:index_fuzz
@@ -59,6 +62,37 @@ with a focused regression assertion when it explains the bug better. JSON/YAML c
 start with two control bytes; CSV starts with five. Slab files start with schema and mutation
 mode bytes. Preserve these bytes when minimizing. The same files run in ordinary replay tests.
 Do not publish a suspected exploitable reproducer before security triage.
+
+## Arrow IPC
+
+Ordinary Cargo and Bazel tests replay [PyArrow 27.0.0 stream seeds](../arrow/native/fuzz/seeds)
+covering all five supported types, zero rows, multibyte strings across vector boundaries and
+an unsupported nested type. The [harness](../arrow/native/fuzz/check.rs) independently reads
+the directory published to Java. It checks logical values including raw floating-point bits,
+zeroed null payloads and unchanged output on insufficient capacity. It compares the
+retained-batch writer with the fully checked column writer. Each input also generates
+a valid nullable binary column and, given two bytes, mutates its encoder directory.
+Inputs of 4 to 16 bytes also generate a sixteen-row UTF-8 column with a shared
+multibyte prefix, varying ASCII suffixes and a validity bitmap. The harness mutates
+offsets and text and compares encoder acceptance with Rust's standard UTF-8 check
+on each live slice. The round-trip oracle caps output at 1 MiB and comparisons at
+65,536 cells. The independent
+Apache Arrow Java oracle runs separately in `//arrow/tests:oracle`.
+
+```sh
+cargo test --locked -p truffledata-arrow
+cargo install --locked --version '=0.13.1' cargo-fuzz
+cd arrow/native
+cargo fetch --locked --manifest-path fuzz/Cargo.toml
+mkdir -p fuzz/corpus/ipc
+RUSTC_BOOTSTRAP=1 cargo fuzz run --target "$(rustc --print host-tuple)" \
+  --sanitizer address ipc fuzz/corpus/ipc fuzz/seeds -- \
+  -max_total_time=30 -timeout=5 -rss_limit_mb=1024 -max_len=65536 -print_final_stats=1
+```
+
+The Rust campaigns use the pinned beta compiler and retain separate output corpora, logs
+and reproducers per platform. Replay a single case by substituting its path for both corpus
+directories and using `-runs=1`.
 
 ## Upstream sanitizer libraries
 
@@ -127,7 +161,7 @@ diagnostic) before `abort()`, so a libFuzzer "deadly signal" can be triaged from
 - Coverage-guided Buffa wire/typed/projection harnesses (the Rust lane here is regression testing).
 - JSON/YAML streaming, typed projections, C ABI output capacities and allocation-failure injection.
 - Managed lifetime misuse sequences and replay of discovered semantic cases through production SVM.
-- ARM SIMD campaign coverage and separate concurrency/TSan tests.
+- ARM SIMD campaign coverage beyond Arrow and separate concurrency/TSan tests.
 - Persisted/minimized cross-run corpus promotion; currently discoveries are retained as artifacts
   and promoted by review, rather than automatically used by the next scheduled run.
 - Full independent semantic oracles for JSON/YAML, beyond structural tape validation and recovery.

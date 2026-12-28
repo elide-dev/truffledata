@@ -9,6 +9,51 @@ on:
 permissions:
   contents: read
 jobs:
+  arrow:
+    name: Arrow / ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            # Trusted runs execute on the self-hosted macOS executor (--config=remote_macos) from a Linux runner;
+            # fork PRs, which get no BuildBuddy key, build on a hosted macOS runner.
+            runner: macos-15
+            remote: true
+    runs-on: ${{ matrix.remote && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'ubuntu-24.04' || matrix.runner }}
+    env:
+      BAZEL_CONFIG: ${{ matrix.remote && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'remote_macos' || 'local' }}
+    timeout-minutes: 45
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reserve disk for repository extraction
+        if: runner.os == 'Linux'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+      - name: Configure BuildBuddy cache
+        env:
+          BUILDBUDDY_API_KEY: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (secrets.BUILDBUDDY_API_KEY || secrets.BUILDBUDDY_APIKEY) || '' }}
+        run: .github/scripts/configure-buildbuddy.sh
+      - name: Install Bazelisk
+        run: .github/scripts/install-bazelisk.sh
+      - name: Arrow IPC and cross-reader checks
+        run: >-
+          bazel test --config="$BAZEL_CONFIG" //arrow/native:test //arrow/native:kernel_test
+          //arrow/tests:jvm //arrow/tests:oracle //arrow/tests:jit //arrow/tests:native_test
+          //benchmarks/comparison/arrow:native_smoke
+          //tools/release:arrow_consumer //tools/release:arrow_native_test
+          //tools/release:arrow_c_static_test //tools/release:arrow_c_thinlto_test
+      - name: Remove BuildBuddy credentials
+        if: always()
+        run: rm -f user.bazelrc
   csv:
     name: CSV / ${{ matrix.target }}
     strategy:

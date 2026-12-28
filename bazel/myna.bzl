@@ -36,7 +36,7 @@ def _target_select():
         "//conditions:default": "x86_64-unknown-linux-gnu",
     })
 
-def myna_bindings(name, seam, java_class, java_package, out = "generated", abi = True, truffle = False, visibility = None):
+def myna_bindings(name, seam, java_class, java_package, out = "generated", abi = True, truffle = False, visibility = None, ownership = False):
     """Generates `seam`'s bindings into `out` for the configured target.
 
     Args:
@@ -48,6 +48,7 @@ def myna_bindings(name, seam, java_class, java_package, out = "generated", abi =
       abi: emit `<java_class>Abi.java`, the class-selected `seam.h` and `abi/<class>/` (production seams).
         Derived cells seams leave it off: their fingerprints are never compared with a library.
       truffle: the seam enables Truffle cells (adds `<java_class>Truffle.java`).
+      ownership: expose the generated checked array and buffer wrappers.
       visibility: the genrule's visibility.
     """
     outs = [
@@ -67,6 +68,8 @@ def myna_bindings(name, seam, java_class, java_package, out = "generated", abi =
         "seam.ll",
         "META-INF/native-image/dev.elide.myna/%s.%s/native-image.properties" % (java_package, java_class),
     ] + ([java_class + "Truffle.java"] if truffle else [])
+    if ownership:
+        outs.append(java_class + "Ownership.java")
     if abi:
         outs.append(java_class + "Abi.java")
         for cls in ABI_CLASSES:

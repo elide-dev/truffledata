@@ -136,6 +136,9 @@ class PolicyTest {
             Map.entry("KdlDocument.java", 2), // Parse UTF-8 into a document on the host.
             Map.entry("KdlPlan.java", 2), // Compile the schema mapping and materialize owned rows.
             // CSV: diagnostics, materialization and the export walk stay out of compiled reads.
+            Map.entry("Arrow.java", 7), // Host IPC operations only.
+            Map.entry("ArrowBatch.java", 2), // Closed-owner diagnostics and snapshots.
+            Map.entry("ArrowVector.java", 3), // Type and range errors, text materialization.
             Map.entry("CsvScanner.java", 2), // Static syntax and limit failures.
             Map.entry("CsvBatch.java", 2), // Static STRING materialization and the export walk.
             Map.entry("CsvRow.java", 1), // Static typed-read contract failure.
@@ -184,6 +187,9 @@ class PolicyTest {
     exportedMessages.put("TypedArray.java", 4);
     exportedMessages.put("TypedRecord.java", 6);
     exportedMessages.put("TypedGuest.java", 15); // Record, repeated elements and lazy text.
+    exportedMessages.put("ArrowBatch.java", 4);
+    exportedMessages.put("ArrowRow.java", 6);
+    exportedMessages.put("ArrowBinary.java", 4);
     exportedMessages.put("CsvBatch.java", 4);
     exportedMessages.put("CsvRow.java", 6);
     exportedMessages.put("CsvText.java", 4);
@@ -200,6 +206,7 @@ class PolicyTest {
           "protobuf",
           "protobuf-runtime",
           "json",
+          "arrow",
           "cbor",
           "kdl",
           "tape",

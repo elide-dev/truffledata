@@ -111,6 +111,13 @@ sh_test(
     args = [
         # Production seams: descriptor, bindings jar, then each ABI class's descriptor and fingerprint
         # (bazel/myna.bzl): the jar's <Class>Abi constants must be exactly those fingerprints.
+        "$(rootpath //arrow/native:generated/seam.json)",
+        "$(rootpath //arrow:libbindings.jar)",
+        "--classes",
+        "$(rootpath //arrow/native:generated/abi/lp64_little/seam.json)",
+        "$(rootpath //arrow/native:generated/abi/lp64_little/seam.abi)",
+        "$(rootpath //arrow/native:generated/abi/lp64_little_aapcs64/seam.json)",
+        "$(rootpath //arrow/native:generated/abi/lp64_little_aapcs64/seam.abi)",
         "$(rootpath //json/native:descriptor)",
         "$(rootpath //json:libbindings.jar)",
         "--classes",
@@ -177,6 +184,8 @@ sh_test(
         "$(rootpath //yaml/cells:generated/jvm/seam.json)",
     ],
     data = [
+        "//arrow:libbindings.jar",
+        "//arrow/native:generated/seam.json",
         "//csv/cells:generated/jvm/seam.json",
         "//csv/cells:generated/svm/seam.json",
         "//csv/cells:libbindings.jar",
@@ -200,6 +209,7 @@ sh_test(
     ] + [
         "//%s:generated/abi/%s/%s" % (pkg, cls, file)
         for pkg in [
+            "arrow/native",
             "csv/native",
             "json/native",
             "protobuf-buffa/native",

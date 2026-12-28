@@ -1,0 +1,32 @@
+module truffledata_arrow abi=1 target=x86_64-unknown-linux-gnu java_package=dev.elide.truffledata.arrow.generated java_class=ArrowNative c_library=truffledata_arrow c_library_static=true
+borrow decode input length=length lifetime=call
+borrow decode directory length=capacity lifetime=call
+borrow encode input length=length lifetime=call
+borrow encode directory length=directory_length lifetime=call
+borrow encode output length=capacity lifetime=call
+const MAX_INPUT type=u32 value=268435456
+const MAX_COLUMNS type=u32 value=256
+const MAX_ROWS type=u32 value=16777216
+const DIRECTORY_STRIDE type=u32 value=32
+const INT64 type=i32 value=1
+const FLOAT64 type=i32 value=2
+const BOOL type=i32 value=3
+const UTF8 type=i32 value=4
+const BINARY type=i32 value=5
+import fingerprint symbol=td_arrow_fingerprint return=ptr<u8> error=no_failure native_leaf=true@explicit_contract
+end
+import decode symbol=td_arrow_decode return=i32 error=no_failure native_leaf=false@explicit_contract nounwind=true@explicit_contract
+  param input type=ptr<u8> nullable=false ownership=borrowed access=read nocapture=true@explicit_contract readonly=true@explicit_contract
+  param length type=u64
+  param directory type=ptr<u8> nullable=false ownership=borrowed access=write nocapture=true@explicit_contract
+  param capacity type=u64
+end
+import encode symbol=td_arrow_encode return=i32 error=no_failure native_leaf=false@explicit_contract nounwind=true@explicit_contract
+  param input type=ptr<u8> nullable=false ownership=borrowed access=read nocapture=true@explicit_contract readonly=true@explicit_contract
+  param length type=u64
+  param directory type=ptr<u8> nullable=false ownership=borrowed access=read nocapture=true@explicit_contract readonly=true@explicit_contract
+  param directory_length type=u64
+  param output type=ptr<u8> nullable=false ownership=borrowed access=write nocapture=true@explicit_contract
+  param capacity type=u64
+  param retained_batch type=u32
+end

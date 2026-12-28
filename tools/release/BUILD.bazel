@@ -60,6 +60,8 @@ MODULES = [
     "rkyv-bindings",
     "toml",
     "toml-bindings",
+    "arrow",
+    "arrow-bindings",
 ]
 
 # Publication libraries that are not the module's own //<module> target.
@@ -67,6 +69,7 @@ LIBRARIES = {
     "kdl": ":kdl_library",
     "rkyv-bindings": "//rkyv:bindings",
     "toml-bindings": "//toml:bindings",
+    "arrow-bindings": "//arrow:bindings",
     "protobuf-buffa-bindings": "//protobuf-buffa:bindings",
     # The opt-in Myna Truffle cells routes (-Dtruffledata.<format>.cells=true) and the shared Myna
     # cells runtime they depend on (CELLS_ROUTES).
@@ -311,6 +314,11 @@ release_archive(
 )
 
 release_archive(
+    name = "arrow_archive",
+    archives = ["//arrow/native:truffledata_arrow"],
+)
+
+release_archive(
     name = "toml_archive",
     archives = ["//toml/native:truffledata_toml"],
 )
@@ -327,6 +335,7 @@ release_archive(
     srcs = [":" + archive],
     output_group = group,
 ) for archive in [
+    "arrow_archive",
     "buffa_archive",
     "csv_archive",
     "json_archive",
@@ -355,6 +364,11 @@ macos_pmr_check(
 # Native modules: (static archive, shared library, platform-neutral attachments); classifiers per target platform are
 # CLASSIFIERS in //bazel:maven.bzl.
 NATIVES = {
+    "arrow": (
+        ":arrow_archive",
+        "//arrow/native:shared",
+        {},
+    ),
     "toml": (
         ":toml_archive",
         "//toml/native:shared",
@@ -441,6 +455,13 @@ native_consumers(
 )
 
 native_consumers(
+    name = "arrow_c",
+    archive = ":arrow_archive",
+    fingerprint = "td_arrow_fingerprint",
+    shared = "//arrow/native:shared",
+)
+
+native_consumers(
     name = "toml_c",
     archive = ":toml_archive",
     fingerprint = "td_toml_fingerprint",
@@ -474,6 +495,8 @@ test_suite(
     ] else ["dev.elide:truffledata-core:{version}"]) + ([
         "dev.elide:truffledata-cells:{version}",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        "dev.elide:truffledata-arrow-bindings:{version}",
+    ] if module == "arrow" else []) + ([
         "dev.elide:truffledata-rkyv-bindings:{version}",
     ] if module == "rkyv" else []) + ([
         "dev.elide:truffledata-tape:{version}",
@@ -543,6 +566,8 @@ test_suite(
         "org.graalvm.sdk:word:25.7.0-elide.16",
     ] if module in [
         "cells",
+        "arrow",
+        "arrow-bindings",
         "rkyv",
         "rkyv-bindings",
         "toml",
@@ -568,6 +593,7 @@ test_suite(
         "org.postgresql:postgresql:42.7.15",
     ] if module == "jdbc-postgresql" else []),
     extra_licenses = {
+        "arrow": ["//arrow/native:LICENSE-arrow-native"],
         "kdl": ["@kdl4j//:license"],
         "toml": ["//toml/native:LICENSE-toml-native"],
     }.get(module, []),
@@ -646,6 +672,8 @@ sh_test(
     ] else [":core_import"]) + ([
         ":cells_import",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        ":arrow-bindings_import",
+    ] if module == "arrow" else []) + ([
         ":rkyv-bindings_import",
     ] if module == "rkyv" else []) + ([
         ":tape_import",
@@ -715,6 +743,8 @@ sh_test(
         "@maven//:org_graalvm_sdk_word",
     ] if module in [
         "cells",
+        "arrow",
+        "arrow-bindings",
         "rkyv",
         "rkyv-bindings",
         "toml",
@@ -838,6 +868,81 @@ sh_test(
         "@platforms//os:linux",
         "@platforms//cpu:x86_64",
     ],
+)
+
+filegroup(
+    name = "arrow_shared",
+    srcs = [":arrow"],
+    output_group = "native_shared",
+)
+
+filegroup(
+    name = "arrow_static",
+    srcs = [":arrow"],
+    output_group = "native_static",
+)
+
+cc_import(
+    name = "arrow_published_native",
+    static_library = ":arrow_static",
+)
+
+java_library(
+    name = "arrow_consumer_lib",
+    testonly = True,
+    srcs = ["ArrowConsumer.java"],
+    deps = [
+        ":arrow_import",
+        "@maven//:org_graalvm_sdk_nativeimage",
+    ],
+)
+
+java_test(
+    name = "arrow_consumer",
+    args = ["$(location :arrow_shared)"],
+    data = [":arrow_shared"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "ArrowConsumer",
+    use_testrunner = False,
+    runtime_deps = [":arrow_consumer_lib"],
+)
+
+native_image(
+    name = "arrow_native",
+    testonly = True,
+    cc_deps = [":arrow_published_native"],
+    exec_properties = {
+        "EstimatedCPU": "4",
+        "EstimatedMemory": "16GB",
+    },
+    executable_name = "arrow-published-consumer",
+    extra_args = [
+        "--gc=serial",
+        "--parallelism=4",
+        "-march=compatibility",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "-H:+UnlockExperimentalVMOptions",
+    ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = "ArrowConsumer",
+    optimization_mode = "2",
+    tags = ["manual"],
+    deps = [
+        ":arrow_consumer_lib",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "arrow_native_test",
+    srcs = ["native_consumer.sh"],
+    args = ["$(location :arrow_native)"],
+    data = [":arrow_native"],
+    tags = ["manual"],
 )
 
 filegroup(

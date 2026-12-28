@@ -6,7 +6,7 @@ import io
 import zipfile
 from pathlib import Path
 
-from check_natives import abi_fingerprints, abi_source, ABI_CLASS, Checker, CSV_EXPORTS, MACOS_MIN, TOML_EXPORTS, YAML_EXPORTS
+from check_natives import abi_fingerprints, abi_source, ABI_CLASS, ARROW_EXPORTS, Checker, CSV_EXPORTS, MACOS_MIN, TOML_EXPORTS, YAML_EXPORTS
 
 
 def listing(symbols):
@@ -31,6 +31,11 @@ class ExportsTest(unittest.TestCase):
         self.assertEqual(self.check('toml', TOML_EXPORTS), [])
         for symbol in TOML_EXPORTS:
             self.assertTrue(any(symbol in e for e in self.check('toml', TOML_EXPORTS - {symbol})))
+
+    def test_arrow_requires_both_codec_directions(self):
+        self.assertEqual(self.check('arrow', ARROW_EXPORTS), [])
+        for symbol in ('td_arrow_fingerprint', 'td_arrow_decode', 'td_arrow_encode'):
+            self.assertTrue(any(symbol in e for e in self.check('arrow', ARROW_EXPORTS - {symbol})))
 
     def test_csv_exports_are_exact(self):
         self.assertEqual(self.check('csv-native', CSV_EXPORTS), [])

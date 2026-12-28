@@ -14,9 +14,16 @@ concurrency:
 env:
   TD_FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '900' || '30' }}
 jobs:
-  toml:
-    name: TOML parser / Linux amd64
-    runs-on: ubuntu-24.04
+  rust-fuzz:
+    name: ${{ matrix.format }} parser / Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {format: TOML, module: toml, target: document, arch: amd64, runner: ubuntu-24.04}
+          - {format: Arrow, module: arrow, target: ipc, arch: amd64, runner: ubuntu-24.04}
+          - {format: Arrow, module: arrow, target: ipc, arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
@@ -27,25 +34,27 @@ jobs:
           persist-credentials: false
       - name: Install cargo-fuzz
         run: cargo install --locked --version '=0.13.1' cargo-fuzz
-      - name: Check TOML packets and decoded escapes under ASan
-        working-directory: toml/native
+      - name: Check ${{ matrix.format }} under ASan
+        working-directory: ${{ matrix.module }}/native
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           cargo fetch --locked --manifest-path fuzz/Cargo.toml
-          mkdir -p fuzz/corpus/document
+          mkdir -p "fuzz/corpus/$TARGET"
           # Use the same pinned beta compiler and ASan opt-in as --config=asan-rust.
           RUSTC_BOOTSTRAP=1 cargo fuzz run --target "$(rustc --print host-tuple)" --sanitizer address \
-            document fuzz/corpus/document fuzz/seeds -- -max_total_time="$TD_FUZZ_SECONDS" \
+            "$TARGET" "fuzz/corpus/$TARGET" fuzz/seeds -- -max_total_time="$TD_FUZZ_SECONDS" \
             -timeout=5 -rss_limit_mb=1024 -max_len=65536 -print_final_stats=1 2>&1 | tee fuzz/campaign.log
-      - name: Preserve TOML corpus, reproducers and sanitizer diagnostics
+      - name: Preserve ${{ matrix.format }} corpus, reproducers and sanitizer diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: toml-fuzz-${{ github.run_id }}
+          name: ${{ matrix.module }}-fuzz-${{ matrix.arch }}-${{ github.run_id }}
           path: |
-            toml/native/fuzz/corpus/
-            toml/native/fuzz/artifacts/
-            toml/native/fuzz/campaign.log
+            ${{ matrix.module }}/native/fuzz/corpus/
+            ${{ matrix.module }}/native/fuzz/artifacts/
+            ${{ matrix.module }}/native/fuzz/campaign.log
           retention-days: 30
   fuzz:
     name: Sanitizers and fuzzing / Linux amd64
@@ -78,6 +87,7 @@ jobs:
         run: >-
           bazel test --config=asan-rust //protobuf-buffa/native:test //bebop/native:test
           //toml/native:test //toml/native:kernel_test
+          //arrow/native:test //arrow/native:kernel_test
           //yaml/native/rs:test //yaml/native:session_rs_replay //yaml/native:rust_source_test
       - name: YAML Rust parser backend campaign (opt-in backend; C++ and Rust instrumented)
         run: >-

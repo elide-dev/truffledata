@@ -1,0 +1,178 @@
+{
+  "platform": "Linux x86_64",
+  "host": "Apple M5 Max, Docker Desktop, emulated x86-64",
+  "executor": "valgrind-3.26.0.codspeed14",
+  "scope": "local CodSpeed hook integration test, randomized addresses, raw Ir only",
+  "binary_sha256": "f0ee9dae0a412c7827fa8d83b4c54a85eb3f84bee28031de87bacf2f9cebf5fd",
+  "manifest_sha256": "c494198f508d038769f376e44869fe4c5988522a08ee36d581663c2d8c27f405",
+  "cases": [
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-ascii-decode[rows=256,iterations=8]",
+      "case": "arrow-ascii-decode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 2936363883,
+      "ir": [
+        121822,
+        121822,
+        121822,
+        121822,
+        121822
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-ascii-scan[rows=256,iterations=8]",
+      "case": "arrow-ascii-scan",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 4146209239,
+      "ir": [
+        1483606,
+        1483606,
+        1483606,
+        1483606,
+        1483606
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-ascii-encode[rows=256,iterations=8]",
+      "case": "arrow-ascii-encode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 7496,
+      "ir": [
+        107726,
+        107726,
+        107726,
+        107726,
+        107726
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-mixed-decode[rows=256,iterations=8]",
+      "case": "arrow-mixed-decode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 2936363883,
+      "ir": [
+        173766,
+        173766,
+        173766,
+        173766,
+        173766
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-mixed-scan[rows=256,iterations=8]",
+      "case": "arrow-mixed-scan",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 2925621025,
+      "ir": [
+        2720960,
+        2720960,
+        2720960,
+        2720960,
+        2720960
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-mixed-encode[rows=256,iterations=8]",
+      "case": "arrow-mixed-encode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 9456,
+      "ir": [
+        137803,
+        137803,
+        137803,
+        137803,
+        137803
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-long-decode[rows=256,iterations=8]",
+      "case": "arrow-long-decode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 2936363883,
+      "ir": [
+        729062,
+        729062,
+        729062,
+        729062,
+        729062
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-long-scan[rows=256,iterations=8]",
+      "case": "arrow-long-scan",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 2622445996,
+      "ir": [
+        6531679,
+        6531679,
+        6535063,
+        6531679,
+        6531679
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-long-encode[rows=256,iterations=8]",
+      "case": "arrow-long-encode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 229056,
+      "ir": [
+        1892144,
+        1892144,
+        1892144,
+        1892144,
+        1892144
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-varied-decode[rows=256,iterations=8]",
+      "case": "arrow-varied-decode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 2936363883,
+      "ir": [
+        1784430,
+        1784430,
+        1784430,
+        1784430,
+        1784430
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-varied-scan[rows=256,iterations=8]",
+      "case": "arrow-varied-scan",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 3496010702,
+      "ir": [
+        85199412,
+        85203143,
+        85203143,
+        85203143,
+        85203143
+      ]
+    },
+    {
+      "uri": "benchmarks/cases.json::native-aot/arrow-varied-encode[rows=256,iterations=8]",
+      "case": "arrow-varied-encode",
+      "rows": 256,
+      "iterations": 8,
+      "checksum": 252112,
+      "ir": [
+        2076172,
+        2076172,
+        2076172,
+        2076172,
+        2076172
+      ]
+    }
+  ]
+}

@@ -268,5 +268,65 @@
     "name": "json-compact-roundtrip",
     "checksum": 256,
     "description": "Decode 256 mixed documents, write compact JSON and compare bytes"
+  },
+  {
+    "name": "arrow-ascii-decode",
+    "checksum": 2936363883,
+    "description": "Validate one 256-row ASCII Arrow IPC stream, read four IDs and close"
+  },
+  {
+    "name": "arrow-ascii-scan",
+    "checksum": 4146209239,
+    "description": "Decode one 256-row ASCII Arrow IPC stream, hash all values including Java strings and close"
+  },
+  {
+    "name": "arrow-ascii-encode",
+    "checksum": 7496,
+    "description": "Write a retained 256-row ASCII Arrow batch to a reused array through the end marker"
+  },
+  {
+    "name": "arrow-mixed-decode",
+    "checksum": 2936363883,
+    "description": "Validate one 256-row mixed-null multilingual Arrow IPC stream, read four IDs and close"
+  },
+  {
+    "name": "arrow-mixed-scan",
+    "checksum": 2925621025,
+    "description": "Decode one 256-row mixed-null multilingual Arrow IPC stream, hash all values including Java strings and close"
+  },
+  {
+    "name": "arrow-mixed-encode",
+    "checksum": 9456,
+    "description": "Write a retained 256-row mixed-null multilingual Arrow batch to a reused array through the end marker"
+  },
+  {
+    "name": "arrow-long-decode",
+    "checksum": 2936363883,
+    "description": "Validate one 256-row long multilingual Arrow IPC stream, read four IDs and close"
+  },
+  {
+    "name": "arrow-long-scan",
+    "checksum": 2622445996,
+    "description": "Decode one 256-row long multilingual Arrow IPC stream, hash all values including Java strings and close"
+  },
+  {
+    "name": "arrow-long-encode",
+    "checksum": 229056,
+    "description": "Write a retained 256-row long multilingual Arrow batch to a reused array through the end marker"
+  },
+  {
+    "name": "arrow-varied-decode",
+    "checksum": 2936363883,
+    "description": "Validate one 256-row Arrow IPC stream with varied long multilingual labels, read four IDs and close"
+  },
+  {
+    "name": "arrow-varied-scan",
+    "checksum": 3496010702,
+    "description": "Decode one 256-row Arrow IPC stream with varied long multilingual labels, hash all values including Java strings and close"
+  },
+  {
+    "name": "arrow-varied-encode",
+    "checksum": 252112,
+    "description": "Write a retained 256-row Arrow batch with varied long multilingual labels to a reused array through the end marker"
   }
 ]

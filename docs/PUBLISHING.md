@@ -33,6 +33,8 @@ The current build packages thirty-seven libraries and a dependency-management BO
 | `dev.elide:truffledata-csv-cells:<version>` | Opt-in: the native CSV kernel's calls through Myna Truffle cells (`-Dtruffledata.csv.cells=true`), with the generated cells and `CsvCellsFeature` (registered by the jar); depends on truffledata-cells, truffledata-csv, truffledata-csv-bindings and truffledata-csv-native. Not needed with the flag off |
 | `dev.elide:truffledata-bebop:<version>` | **Experimental.** Bebop encoding and decoding in the 2026 indexed wire layout, with general and strict profiles, a `bebopc` descriptor-set loader and in-place rows, arrays and column views; pure Java for JVM and SVM, no native attachments; depends on core. The optional native validator is not published. See [the Bebop backend](BEBOP.md) |
 | `dev.elide:truffledata-cbor:<version>` | Experimental [CBOR codec and record adapter](CBOR.md), pure Java with core |
+| `dev.elide:truffledata-arrow:<version>` | Experimental [Arrow IPC stream reader and writer](ARROW.md) with native classifiers |
+| `dev.elide:truffledata-arrow-bindings:<version>` | Generated Arrow bindings for JVM FFM and Native Image |
 | `dev.elide:truffledata-kdl:<version>` | KDL 2 node projections with the patched, relocated kdl4j parser and its MIT license |
 | `dev.elide:truffledata-capnp:<version>` | Experimental Java reader for unpacked Cap’n Proto frames |
 | `dev.elide:truffledata-rkyv:<version>` | Experimental rkyv reader with prebuilt JVM and Native Image libraries |
@@ -334,11 +336,21 @@ The `truffledata-toml` jar depends on core, tape and `truffledata-toml-bindings`
 and the shared library. `//tools/release:toml_native_test` links the same consumer against
 the static archive with the Truffle JIT checks enabled.
 
-The publisher includes all thirty-seven Java libraries and the BOM, plus Buffa, JSON, YAML, CSV, rkyv and TOML native attachments.
+## Arrow distribution
+
+The `truffledata-arrow` jar depends on core and `truffledata-arrow-bindings`.
+The Apache Arrow Java reference implementation stays in tests and comparisons.
+The [Maven and Gradle consumers](ARROW.md#install) resolve the host shared
+library. `//tools/release:arrow_consumer` checks the publication jars on the
+JVM. `//tools/release:arrow_native_test` links the same program to the published
+archive. Both exercise all five supported column types and batch lifetime.
+
+The publisher includes thirty-nine Java libraries and the BOM, plus Arrow,
+Buffa, JSON, YAML, CSV, rkyv and TOML native attachments.
 
 ## Prebuilt natives
 
-`truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native`, `truffledata-rkyv` and `truffledata-toml` ship their native
+`truffledata-arrow`, `truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native`, `truffledata-rkyv` and `truffledata-toml` ship their native
 library prebuilt for three platforms, each as a self-contained static archive and a shared
 library (`<platform>` in the tables above):
 
