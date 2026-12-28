@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.32.0](https://github.com/elide-dev/truffledata/compare/v0.31.0...v0.32.0) (2026-12-28)
+
+
+### Features
+
+* **arrow:** ship experimental Arrow IPC streams for Truffle and Native Image ([#230](https://github.com/elide-dev/truffledata/issues/230)) ([5985ef9](https://github.com/elide-dev/truffledata/commit/5985ef9cc393f59696f0dd86abcfcd0cb7320e23))
+
+
+### Bug Fixes
+
+* **ci:** route Bazel actions to self-hosted BuildBuddy executors ([#229](https://github.com/elide-dev/truffledata/issues/229)) ([4c93c51](https://github.com/elide-dev/truffledata/commit/4c93c51ec5ad11fed235657bffed5aca133fdfca))
+
 ## [0.31.0](https://github.com/elide-dev/truffledata/compare/v0.30.0...v0.31.0) (2026-12-27)
 
 
