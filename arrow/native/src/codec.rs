@@ -293,8 +293,13 @@ fn check_variable(kind: u32, validity: &[u8], offsets: &[u8], data: &[u8]) -> Re
         }
         match text {
             Ok(s) if !s.is_char_boundary(end - first) => {
-                // Boundaries strictly between hidden slots are irrelevant.
-                if valid(validity, row) || (row + 2 < words.len() && valid(validity, row + 1)) {
+                // Only nonempty live values need character boundaries. An empty
+                // value can start and end inside bytes held by adjacent nulls.
+                if (prev != end && valid(validity, row))
+                    || (row + 2 < words.len()
+                        && end != offset(offsets, row + 2)
+                        && valid(validity, row + 1))
+                {
                     return Err(Invalid);
                 }
             }

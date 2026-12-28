@@ -14,7 +14,7 @@ package(default_testonly = True)
             "--class",
             "dev.elide.truffledata.arrow." + cls,
         ],
-        data = ["//arrow/native:shared"],
+        data = ["//arrow/native:shared"] + (["//arrow/native:other_abi_class.so"] if name == "jvm" else []),
         jvm_flags = [
             "-ea",
             "--enable-native-access=ALL-UNNAMED",
@@ -35,7 +35,13 @@ package(default_testonly = True)
         ] + deps,
     )
     for name, cls, source, flags, deps in [
-        ("jvm", "ArrowTest", "//arrow:test_sources", [], []),
+        (
+            "jvm",
+            "ArrowTest",
+            "//arrow:test_sources",
+            ["-Darrow.other=$(rootpath //arrow/native:other_abi_class.so)"],
+            [],
+        ),
         (
             "oracle",
             "ArrowOracle",

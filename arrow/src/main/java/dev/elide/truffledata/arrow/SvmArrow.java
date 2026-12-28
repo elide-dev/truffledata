@@ -12,7 +12,9 @@ public final class SvmArrow extends ArrowBackend {
   public SvmArrow() {
     String expected = ArrowNativeAbi.fingerprint(Platform.includedIn(Platform.LINUX_AARCH64.class));
     byte[] actual = new byte[expected.length()];
-    CTypeConversion.asByteBuffer(ArrowNative.fingerprint(), actual.length).get(actual);
+    var fingerprint = ArrowNative.fingerprint();
+    if (fingerprint.isNull()) throw new IllegalStateException("Missing Arrow fingerprint");
+    CTypeConversion.asByteBuffer(fingerprint, actual.length).get(actual);
     if (!expected.equals(new String(actual, StandardCharsets.US_ASCII)))
       throw new IllegalStateException("Myna/Arrow ABI fingerprint mismatch");
   }

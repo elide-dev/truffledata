@@ -203,6 +203,8 @@ fn replay() {
     labels(&[255, 1, 254, 255, 68, 0, 255]); // Same byte in a null.
     labels(&[8, 1, 0, 0, 7, 0, 255]); // Invalid offset between nulls.
     labels(&[9, 1, 255, 255, 4, 0, 255]);
+    // Linux arm64: live row 2 is empty at byte 23, inside a character split across nulls.
+    labels(&[0, 1, 4, 0, 12, 0, 12, 0, 16, 0, 8, 0, 6, 0, 255]);
     labels(&[255, 7, 255, 255]);
     columns(&[4, 1]); // Mutation selects a zero-column directory with trailing bytes.
     let mut directory = [0u8; MAX_DIRECTORY];

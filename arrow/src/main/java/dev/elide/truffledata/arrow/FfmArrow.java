@@ -21,11 +21,10 @@ public final class FfmArrow extends ArrowBackend {
     library = new ArrowNativeFFM.LibraryBinding(path.toAbsolutePath(), arena);
     String expected = ArrowNativeAbi.fingerprint(TargetAbi.HOST.charUnsigned());
     try {
+      var fingerprint = library.fingerprint();
+      if (fingerprint.address() == 0) throw new IllegalStateException("Missing Arrow fingerprint");
       byte[] actual =
-          library
-              .fingerprint()
-              .reinterpret(expected.length(), arena, null)
-              .toArray(ValueLayout.JAVA_BYTE);
+          fingerprint.reinterpret(expected.length(), arena, null).toArray(ValueLayout.JAVA_BYTE);
       if (!expected.equals(new String(actual, StandardCharsets.US_ASCII)))
         throw new IllegalStateException("Myna/Arrow ABI fingerprint mismatch");
     } catch (RuntimeException | Error failure) {

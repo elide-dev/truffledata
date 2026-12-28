@@ -1,5 +1,6 @@
 """Optional independent Arrow C++ interoperability test. Pass the Cargo roundtrip binary."""
 import random
+import struct
 import subprocess
 import sys
 
@@ -23,6 +24,15 @@ def main():
     verify(pa.record_batch([], names=[]))
     verify(pa.record_batch([pa.array([None], type=pa.int64())] * 256, names=[''] * 256))
     cases = 2
+    # Adjacent nulls can hide two parts of a character around an empty live string.
+    for split in (1, 2, 3):
+        values = pa.Array.from_buffers(pa.utf8(), 3, [
+            pa.py_buffer(b'\x02'), pa.py_buffer(struct.pack('<4i', 0, split, split, 4)),
+            pa.py_buffer('🔥'.encode()),
+        ])
+        values.validate(full=True)
+        verify(pa.record_batch([values], names=['s']))
+        cases += 1
     columns = [
         ("id", pa.int64(), lambda: rng.randint(-(2**63), 2**63 - 1)),
         ("ratio", pa.float64(), lambda: rng.uniform(-1e20, 1e20)),

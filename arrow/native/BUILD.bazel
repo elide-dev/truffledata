@@ -1,5 +1,5 @@
 load("@rules_rust//rust:defs.bzl", "rust_library", "rust_shared_library", "rust_static_library", "rust_test")
-load("//bazel:myna.bzl", "myna_bindings")
+load("//bazel:myna.bzl", "myna_bindings", "myna_other_class_stub")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -11,6 +11,13 @@ myna_bindings(
     java_package = "dev.elide.truffledata.arrow.generated",
     ownership = True,
     seam = "arrow.seam",
+)
+
+myna_other_class_stub(
+    name = "other_abi_class",
+    abi = ":generated/abi",
+    symbol = "td_arrow_fingerprint",
+    visibility = ["//arrow/tests:__pkg__"],
 )
 
 filegroup(

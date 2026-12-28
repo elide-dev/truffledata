@@ -35,6 +35,15 @@ final class ArrowTest {
   }
 
   @Test
+  void rejectsOtherAbiBeforeReadingData() {
+    try (var arena = Arena.ofConfined()) {
+      var other = Path.of(System.getProperty("arrow.other"));
+      var failure = assertThrows(IllegalStateException.class, () -> new FfmArrow(other, arena));
+      assertEquals("Myna/Arrow ABI fingerprint mismatch", failure.getMessage());
+    }
+  }
+
+  @Test
   void typedAndGuestAccess() throws Exception {
     try (var arena = Arena.ofConfined()) {
       var codec = codec(arena);

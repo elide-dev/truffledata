@@ -120,6 +120,23 @@ fn offsets_and_utf8_on_unaligned_spans_and_simd_boundaries() {
 }
 
 #[test]
+fn empty_strings_inside_null_payloads_need_no_utf8_boundary() {
+    let data = "🔥".as_bytes();
+    for split in 1..4 {
+        let offsets = words(&[0, split, split, split, 4]);
+        // Only the two middle values are empty. Either live outer value would be truncated.
+        for bits in 0..16 {
+            let expected = if bits & 0b1001 == 0 {
+                Ok(())
+            } else {
+                Err(Invalid)
+            };
+            assert_eq!(check_variable(UTF8, &[bits], &offsets, data), expected);
+        }
+    }
+}
+
+#[test]
 fn repeated_utf8_labels_check_each_prefix_suffix_and_boundary() {
     for width in [
         8, 9, 15, 16, 17, 23, 24, 31, 32, 63, 64, 65, 127, 128, 960, 4096,

@@ -279,7 +279,7 @@ The [continuous workloads](BENCHMARKS.md#arrow-ipc-simulation) check the same fo
 input shapes under CodSpeed.
 
 For an independent C++ oracle use a Python environment with PyArrow 27.0.0.
-The optional test generates 82 streams with slices, duplicate labels, empty
+The optional test generates 85 streams with slices, duplicate labels, empty
 arrays, different null densities and boundary sizes. It checks both Rust
 writers agree, then checks the result with PyArrow's full batch validation.
 
