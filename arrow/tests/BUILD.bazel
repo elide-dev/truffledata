@@ -26,7 +26,11 @@ package(default_testonly = True)
         runtime_deps = [
             "//bazel/junit:runner",
             "@maven//:org_graalvm_truffle_truffle_runtime",
-        ],
+        ] + ([
+            "@maven//:org_graalvm_js_js_language",
+            "@maven//:org_graalvm_python_python_language",
+            "@maven//:org_graalvm_python_python_resources",
+        ] if name == "guests" else []),
         deps = [
             "//arrow",
             "//core",
@@ -41,6 +45,13 @@ package(default_testonly = True)
             "//arrow:test_sources",
             ["-Darrow.other=$(rootpath //arrow/native:other_abi_class.so)"],
             [],
+        ),
+        (
+            "guests",
+            "ArrowGuests",
+            "ArrowGuests.java",
+            [],
+            ["@maven//:org_graalvm_polyglot_polyglot"],
         ),
         (
             "oracle",

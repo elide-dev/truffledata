@@ -140,6 +140,10 @@ The [compiled access test](../arrow/tests/Acceptance.java) exercises
 together. A separate loop exercises guest array access through a batch,
 row and binary value. See the [allocation results](../benchmarks/results/arrow-prefix-20261228/README.md#verification).
 
+The [guest test](../arrow/tests/ArrowGuests.java) runs JavaScript and Python
+with Java host access disabled. It checks all five types, nulls, field names,
+ordinals and retained views after batch close.
+
 ## Ownership and reuse
 
 Create one `Arrow` per thread. It reuses scratch storage and the latest schema
@@ -258,7 +262,7 @@ configured local build host.
 ```sh
 bazelisk build --config=local //arrow //arrow/native:shared
 bazelisk test --config=local //arrow/native:test //arrow/native:kernel_test \
-  //arrow/tests:jvm //arrow/tests:oracle
+  //arrow/tests:jvm //arrow/tests:guests //arrow/tests:oracle
 bazelisk test --config=local //arrow/tests:jit //arrow/tests:native_test \
   //benchmarks/comparison/arrow:native_smoke
 cargo test --locked -p truffledata-arrow
