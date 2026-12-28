@@ -5,7 +5,7 @@ import dev.elide.truffledata.*;
 
 /** A wire row may carry a lease-backed binary value; snapshots use ordinary DataArray bytes. */
 @ExportLibrary(DataLibrary.class)
-final class WireField extends AbstractRow {
+final class WireField extends TruffleRow {
   private final WireMessage message;
   private final Object number;
   private final Object wire;

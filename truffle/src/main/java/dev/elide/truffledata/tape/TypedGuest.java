@@ -11,26 +11,37 @@ import com.oracle.truffle.api.interop.UnknownIdentifierException;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import com.oracle.truffle.api.strings.TruffleString;
-import dev.elide.truffledata.DataNull;
 import dev.elide.truffledata.Field;
+import dev.elide.truffledata.GuestViews;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.Values;
+import dev.elide.truffledata.truffle.TruffleData;
 
 /**
- * Scoped guest view of a typed row. Keep text as a slot until the guest asks for characters.
- * The ordinary row, its DataLibrary reads and snapshots still return detached Java strings.
+ * Scoped guest view of a typed row. Keeps text as a slot until the guest asks for characters.
  */
 @ExportLibrary(InteropLibrary.class)
-final class TypedGuest implements TruffleObject {
+public final class TypedGuest implements TruffleObject {
   private final TypedRecord row;
 
-  TypedGuest(TypedRecord row) {
+  private TypedGuest(TypedRecord row) {
     this.row = row;
+  }
+
+  /** Creates a guest interop view sharing {@code row}'s owner lifetime. */
+  public static Object of(TypedRecord row) {
+    row.owner.check();
+    return new TypedGuest(row);
   }
 
   @Idempotent
   Schema schema() {
     return row.schema();
+  }
+
+  @TruffleBoundary
+  static int indexOf(Schema schema, String name) {
+    return schema.indexOf(name);
   }
 
   @ExportMessage
@@ -40,10 +51,11 @@ final class TypedGuest implements TruffleObject {
 
   @ExportMessage
   Object getMembers(boolean includeInternal) {
-    return schema().names();
+    return TruffleData.guest(schema().names());
   }
 
   @ExportMessage
+  @TruffleBoundary
   boolean isMemberReadable(String name) {
     int index = schema().indexOf(name);
     return index >= 0 && row.isPresent(index);
@@ -59,17 +71,15 @@ final class TypedGuest implements TruffleObject {
         String name,
         @Cached("receiver.schema()") Schema schema,
         @Cached("name") String cachedName,
-        @Cached("schema.indexOf(cachedName)") int index)
+        @Cached("indexOf(schema, cachedName)") int index)
         throws UnknownIdentifierException {
-      // The guard binds this exact schema. Preserve it through dispatch so partial evaluation
-      // sees one constant field kind instead of expanding every scalar and container per site.
       return receiver.readAt(name, schema, index);
     }
 
     @Specialization(replaces = "cached")
     static Object generic(TypedGuest receiver, String name) throws UnknownIdentifierException {
       Schema schema = receiver.schema();
-      return receiver.readAt(name, schema, schema.indexOf(name));
+      return receiver.readAt(name, schema, indexOf(schema, name));
     }
   }
 
@@ -99,21 +109,25 @@ final class TypedGuest implements TruffleObject {
     return value((int) index, schema().field((int) index).kind());
   }
 
+  @TruffleBoundary
+  private static Object exactGuest(TypedRecord row, int index) {
+    return TruffleData.guest(Values.normalize(row.unsignedValue(index)));
+  }
+
   private Object value(int index, Field.Kind kind) {
-    if (row.isNull(index)) return DataNull.INSTANCE;
+    if (row.isNull(index)) return GuestViews.GuestNull.INSTANCE;
     return switch (kind) {
       case INT64 -> row.longValue(index);
       case FLOAT64 -> row.doubleValue(index);
       case BOOLEAN -> row.booleanValue(index);
-      case EXACT -> Values.normalize(row.unsignedValue(index));
+      case EXACT -> exactGuest(row, index);
       case STRING -> new Text(row.owner, row.slot(index, Field.Kind.STRING));
-      case RECORD -> row.record(index).guestView();
+      case RECORD -> of(row.record(index));
       case ARRAY -> new Elements(row.array(index));
       default -> throw new IllegalStateException("Unsupported typed kind");
     };
   }
 
-  /** Keep the opt-in representation through repeated records and strings. */
   @ExportLibrary(InteropLibrary.class)
   static final class Elements implements TruffleObject {
     private final TypedArray array;
@@ -137,13 +151,21 @@ final class TypedGuest implements TruffleObject {
       return index >= 0 && index < array.size();
     }
 
+    @TruffleBoundary
+    private static Object exactElement(TypedArray array, int index) {
+      return TruffleData.guest(array.element(index));
+    }
+
     @ExportMessage
     Object readArrayElement(long index) throws InvalidArrayIndexException {
       if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
       return switch (array.element.kind()) {
+        case INT64 -> array.longValue((int) index);
+        case FLOAT64 -> array.doubleValue((int) index);
+        case BOOLEAN -> array.booleanValue((int) index);
         case STRING -> new Text(array.owner, array.first + index);
-        case RECORD -> array.record((int) index).guestView();
-        default -> array.element((int) index);
+        case RECORD -> of(array.record((int) index));
+        default -> exactElement(array, (int) index);
       };
     }
   }
@@ -165,6 +187,7 @@ final class TypedGuest implements TruffleObject {
     }
 
     @ExportMessage
+    @TruffleBoundary
     String asString() {
       owner.check();
       return owner.text(slot);

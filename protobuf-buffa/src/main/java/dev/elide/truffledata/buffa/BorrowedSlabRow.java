@@ -11,7 +11,7 @@ import java.util.Objects;
 
 /** Scoped record flyweight over a session arena; reads check its decode epoch. */
 @ExportLibrary(DataLibrary.class)
-public class BorrowedSlabRow extends AbstractRow implements ProtoAccess {
+public class BorrowedSlabRow extends TruffleRow implements ProtoAccess {
   private static final DataArray EMPTY = new DataArray(new Object[0]);
   final SlabSession owner;
   final Layout layout;
@@ -168,7 +168,7 @@ public class BorrowedSlabRow extends AbstractRow implements ProtoAccess {
 
   @Override
   public final Accessor accessor(int ordinal) {
-    return descriptor.accessor(layout, ordinal, i -> new Slot(layout, type, i));
+    return Accessor.of(descriptor, layout, ordinal, i -> new Slot(layout, type, i));
   }
 
   private static final class Slot extends Accessor {

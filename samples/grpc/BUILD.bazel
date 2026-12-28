@@ -11,7 +11,6 @@ data_java_library(
     deps = [
         "//core",
         "//protobuf-runtime",
-        "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
 
@@ -30,6 +29,7 @@ data_java_library(
     deps = [
         "//core",
         "//grpc",
+        "//protobuf",
         "//protobuf-runtime",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:io_grpc_grpc_api",
@@ -80,6 +80,7 @@ java_test(
         "//grpc",
         "//protobuf",
         "//protobuf-runtime",
+        "//truffle",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:io_grpc_grpc_api",
         "@maven//:io_grpc_grpc_services",

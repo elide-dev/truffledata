@@ -1,6 +1,5 @@
 package dev.elide.truffledata.json;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.tape.TypedLayout;
@@ -55,7 +54,6 @@ public final class JsonPlan implements AutoCloseable {
   }
 
   /** Compiles a closed scalar schema on SVM; unsupported contracts fail before allocation. */
-  @TruffleBoundary
   public static JsonPlan compile(Schema schema) {
     return compile(schema, Map.of());
   }
@@ -68,13 +66,11 @@ public final class JsonPlan implements AutoCloseable {
    * missing or nested arrays. Recursive record types and nesting deeper than 32 records are
    * rejected.
    */
-  @TruffleBoundary
   public static JsonPlan compile(Schema root, Map<String, Schema> recordTypes) {
     JsonSvm.requireRuntime();
     return create(new TypedLayout(root, recordTypes, JsonMessage.FORMAT));
   }
 
-  @TruffleBoundary
   static JsonPlan bind(TypedLayout layout) {
     JsonSvm.requireRuntime();
     return create(layout);
@@ -197,7 +193,6 @@ public final class JsonPlan implements AutoCloseable {
    * Decodes one document into a scoped root record that outlives this plan. A plan compiled by a
    * {@link JsonDecoder} that has since closed rejects decoding.
    */
-  @TruffleBoundary
   public TypedRecord decode(byte[] utf8) {
     checkThread();
     if (!open) throw new IllegalStateException("JSON plan closed");
@@ -207,7 +202,6 @@ public final class JsonPlan implements AutoCloseable {
   }
 
   @Override
-  @TruffleBoundary
   public void close() {
     checkThread();
     if (open) {

@@ -5,6 +5,7 @@ import com.oracle.truffle.api.dsl.*;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.CachedLibrary;
 import com.oracle.truffle.api.nodes.Node;
+import dev.elide.truffledata.truffle.TruffleData.ProjectNode;
 
 /**
  * Exact lengths fold to constants after the receiver has enforced its contract (including live
@@ -21,10 +22,6 @@ public abstract class ReadLengthNode extends Node {
     return ReadLengthNodeGen.create();
   }
 
-  /**
-   * A layout-bound accessor reports the length from the representation, so a string field need not
-   * be materialized where the layout already knows its UTF-16 length.
-   */
   @Specialization(
       guards = {"index == cachedIndex", "bound(accessor, row)"},
       limit = "3")
@@ -34,7 +31,7 @@ public abstract class ReadLengthNode extends Node {
       @Cached("index") int cachedIndex,
       @Cached("bind(row, cachedIndex)") Accessor accessor) {
     CompilerAsserts.partialEvaluationConstant(accessor);
-    return accessor.lengthBound(row);
+    return accessor.lengthBound(Accessor.unwrapRow(row));
   }
 
   @Specialization(
@@ -46,10 +43,11 @@ public abstract class ReadLengthNode extends Node {
       @CachedLibrary("row") DataLibrary data,
       @Cached("data.getSchema(row)") Schema schema,
       @Cached("index") int cachedIndex,
+      @Cached.Shared("project") @Cached ProjectNode project,
       @Cached.Shared("arrays") @CachedLibrary(limit = "3") InteropLibrary arrays) {
     CompilerAsserts.partialEvaluationConstant(schema);
     CompilerAsserts.partialEvaluationConstant(cachedIndex);
-    return length(data.read(row, cachedIndex), schema.field(cachedIndex), arrays);
+    return length(data.read(row, cachedIndex), schema.field(cachedIndex), project, arrays);
   }
 
   @Specialization(replaces = {"accessed", "cached"})
@@ -57,23 +55,23 @@ public abstract class ReadLengthNode extends Node {
       Object row,
       int index,
       @CachedLibrary(limit = "3") DataLibrary data,
+      @Cached.Shared("project") @Cached ProjectNode project,
       @Cached.Shared("arrays") @CachedLibrary(limit = "3") InteropLibrary arrays) {
-    return length(data.read(row, index), data.getSchema(row).field(index), arrays);
+    return length(data.read(row, index), data.getSchema(row).field(index), project, arrays);
   }
 
-  private static int length(Object value, Field field, InteropLibrary arrays) {
+  private static int length(
+      Object value, Field field, ProjectNode project, InteropLibrary arrays) {
     var bounds = field.constraints().length();
-    if (value instanceof DataArray array)
-      return bounds != null && bounds.exact() ? bounds.min() : array.size();
     if (value instanceof String text) {
       if (bounds != null && bounds.exact()) return bounds.min();
-      return Values.stringLength(
+      return TruffleValues.stringLength(
           text, bounds == null ? Constraints.LengthUnit.UTF16 : bounds.unit());
     }
-    if (arrays.hasArrayElements(value)) {
+    Object guest = project.execute(value);
+    if (arrays.hasArrayElements(guest)) {
       try {
-        // Read even exact lengths: scoped arrays must enforce their lifetime first.
-        int size = Math.toIntExact(arrays.getArraySize(value));
+        int size = Math.toIntExact(arrays.getArraySize(guest));
         return bounds != null && bounds.exact() ? bounds.min() : size;
       } catch (UnsupportedMessageException e) {
         throw new ContractViolation("Array length unavailable");
@@ -110,8 +108,9 @@ public abstract class ReadLengthNode extends Node {
         @CachedLibrary("row") DataLibrary data,
         @Cached("data.getSchema(row)") Schema schema,
         @Cached("index") int cachedIndex,
+        @Cached.Shared("project") @Cached ProjectNode project,
         @Cached.Shared("arrays") @CachedLibrary(limit = "3") InteropLibrary arrays) {
-      return ReadLengthNode.cached(row, index, data, schema, cachedIndex, arrays);
+      return ReadLengthNode.cached(row, index, data, schema, cachedIndex, project, arrays);
     }
 
     @Specialization(replaces = {"accessedInline", "cachedInline"})
@@ -119,8 +118,9 @@ public abstract class ReadLengthNode extends Node {
         Object row,
         int index,
         @CachedLibrary(limit = "3") DataLibrary data,
+        @Cached.Shared("project") @Cached ProjectNode project,
         @Cached.Shared("arrays") @CachedLibrary(limit = "3") InteropLibrary arrays) {
-      return ReadLengthNode.generic(row, index, data, arrays);
+      return ReadLengthNode.generic(row, index, data, project, arrays);
     }
   }
 }

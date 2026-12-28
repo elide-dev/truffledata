@@ -1,15 +1,10 @@
 package dev.elide.truffledata.protobuf;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.dsl.*;
-import com.oracle.truffle.api.library.*;
-import com.oracle.truffle.api.nodes.UnexpectedResultException;
 import dev.elide.truffledata.*;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 /** Immutable native message: readable defaults, separate protobuf presence, no retained Message. */
-@ExportLibrary(DataLibrary.class)
 public final class ProtoRow extends AbstractRow implements ProtoAccess {
   private static final byte[] NO_UNKNOWN_FIELDS = new byte[0];
   private static final DataArray EMPTY_REPEATED = new DataArray(new Object[0]);
@@ -17,9 +12,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
   final Object storage;
   // Compact integer rows use this word for their first value; other rows use presence bits.
   private final long presence;
-  // Common rows start with no wire metadata. The first sizing pass publishes just the size
-  // there, so compact integer requests need no additional field or allocation. Wide rows and
-  // rows with unknown bytes keep their metadata for their whole lifetime.
   private volatile @Nullable Object wireState;
 
   private static final class WireMetadata {
@@ -39,8 +31,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
     return state instanceof WireMetadata metadata ? ~metadata.sizeComplement : -1;
   }
 
-  // Only a successful checked sizing pass can reach here. Racing encoders compute the same
-  // size, and a stale zero complement can at worst cause another sizing pass.
   void cacheSize(int size) {
     if (wireState instanceof WireMetadata metadata) metadata.sizeComplement = ~size;
     else wireState = size;
@@ -77,10 +67,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
     presence = first;
   }
 
-  /**
-   * Internal decoder-only transfer, after State.finish checks required fields and aggregate
-   * retained budgets. The caller must never reuse or expose these arrays.
-   */
   static ProtoRow decoded(
       ProtoPlan plan,
       Object[] values,
@@ -118,12 +104,7 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
     return presence;
   }
 
-  /**
-   * A defensive copy of the preserved unknown wire fields of this record, in wire order. Includes
-   * unknown numbers, mismatched wire types, rejected closed-enum values and map entries, and
-   * unknown groups. Declared child messages expose their own unknown bytes. Bytes are not
-   * canonicalized: equality policies may parse these fields independently.
-   */
+  /** A defensive copy of the preserved unknown wire fields of this record, in wire order. */
   public byte[] unknownFieldBytes() {
     return unknown().clone();
   }
@@ -133,11 +114,7 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
     return unknownFieldByteCount() != 0;
   }
 
-  /**
-   * Number of raw unknown wire bytes retained by this record, without copying or allocating.
-   * Includes empty unknown groups; excludes declared child records' unknown fields. This is a
-   * storage query, not a semantic equality or canonicalization operation.
-   */
+  /** Number of raw unknown wire bytes retained by this record, without copying or allocating. */
   public final int unknownFieldByteCount() {
     return unknown().length;
   }
@@ -146,23 +123,26 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
     return wireState instanceof WireMetadata metadata ? metadata.unknown : NO_UNKNOWN_FIELDS;
   }
 
+  boolean compactScalars() {
+    return plan.compactScalars;
+  }
+
   long scalar(int index) {
     Objects.checkIndex(index, descriptor.size());
     return scalarUnchecked(index);
   }
 
-  /** Internal primitive access after the caller proves compact shape and ordinal bounds. */
   long scalarUnchecked(int index) {
     assert plan.compactScalars && index >= 0 && index < plan.size();
     return index == 0 ? presence : (Long) storage;
   }
 
-  private Object boxedScalar(int index) {
+  Object boxedScalar(int index) {
     Objects.checkIndex(index, descriptor.size());
-    // The second scalar already owns an immutable box; generic reads can reuse it.
     return index == 0 ? Long.valueOf(presence) : storage;
   }
 
+  @Override
   public ProtoPlan plan() {
     return plan;
   }
@@ -173,193 +153,32 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
   }
 
   @Override
+  public Object readValue(int index) {
+    return get(index);
+  }
+
+  @Override
   public Object get(int ordinal) {
-    if (compact()) return boxedScalar(ordinal);
-    return plan.directValue(storage, ordinal);
+    if (plan.compactScalars) return boxedScalar(ordinal);
+    return plan.directValue((AbstractRow) storage, ordinal);
   }
 
   @Override
   public long getLong(int ordinal) {
-    if (compact()) return scalar(ordinal);
-    return plan.directLong(storage, ordinal);
+    if (plan.compactScalars) return scalar(ordinal);
+    return plan.directLong((AbstractRow) storage, ordinal);
   }
 
   /** Explicit presence, or non-default/non-empty state for implicit and repeated fields. */
+  @Override
   public boolean has(int ordinal) {
-    if (compact()) return scalar(ordinal) != 0;
+    if (plan.compactScalars) return scalar(ordinal) != 0;
     Objects.checkIndex(ordinal, descriptor.size());
     if (ordinal < 64) return (presence & (1L << ordinal)) != 0;
     return present(presence, ((WireMetadata) Objects.requireNonNull(wireState)).spill, ordinal);
   }
 
-  @ExportMessage
-  Schema getSchema() {
-    return descriptor;
-  }
-
-  @Idempotent
-  boolean compact() {
-    return plan.compactScalars;
-  }
-
-  /**
-   * Bound per plan: compact rows read their inline scalars; stored rows delegate to the constant
-   * accessor of their storage layout (a static shape, or the plan schema's batch columns).
-   */
-  @Override
-  public Accessor accessor(int ordinal) {
-    Object rowStorage = storage;
-    return descriptor.accessor(
-        ProtoRow.class,
-        ordinal,
-        i ->
-            new Owned(
-                plan, i, plan.compactScalars ? null : ((AbstractRow) rowStorage).accessor(i)));
-  }
-
-  /**
-   * Layout (plan): ProtoRow is final and each plan owns its schema, so the layout is exactly
-   * (class, schema identity). Delegated storage reads stay checked against the stored layout.
-   */
-  private static final class Owned extends Accessor {
-    private final ProtoPlan plan;
-    private final @Nullable Accessor stored;
-
-    Owned(ProtoPlan plan, int ordinal, @Nullable Accessor stored) {
-      super(plan.schema(), ordinal, ProtoRow.class);
-      this.plan = plan;
-      this.stored = stored;
-    }
-
-    @Override
-    public boolean accepts(Object row) {
-      return row instanceof ProtoRow r && r.plan == plan;
-    }
-
-    private ProtoRow row(Object row) {
-      if (row instanceof ProtoRow r && r.plan == plan) return r;
-      throw mismatch();
-    }
-
-    /** A row the read node's exact-layout guard already admitted. */
-    private ProtoRow trusted(Object row) {
-      assertAccepted(row);
-      return (ProtoRow) row;
-    }
-
-    @Override
-    public Object read(Object row) {
-      var r = row(row);
-      return stored == null ? r.boxedScalar(ordinal()) : stored.read(r.storage);
-    }
-
-    @Override
-    public boolean present(Object row) {
-      var r = row(row);
-      return stored == null || stored.present(r.storage);
-    }
-
-    @Override
-    public long readLong(Object row) throws UnexpectedResultException {
-      return longOf(row(row));
-    }
-
-    @Override
-    protected long readLongBound(Object row) throws UnexpectedResultException {
-      return longOf(trusted(row));
-    }
-
-    private long longOf(ProtoRow r) throws UnexpectedResultException {
-      return stored == null ? r.scalarUnchecked(ordinal()) : stored.readLong(r.storage);
-    }
-
-    @Override
-    public double readDouble(Object row) throws UnexpectedResultException {
-      return doubleOf(row(row));
-    }
-
-    @Override
-    protected double readDoubleBound(Object row) throws UnexpectedResultException {
-      return doubleOf(trusted(row));
-    }
-
-    private double doubleOf(ProtoRow r) throws UnexpectedResultException {
-      if (stored == null) throw new UnexpectedResultException(r.scalarUnchecked(ordinal()));
-      return stored.readDouble(r.storage);
-    }
-
-    @Override
-    public boolean readBoolean(Object row) throws UnexpectedResultException {
-      return booleanOf(row(row));
-    }
-
-    @Override
-    protected boolean readBooleanBound(Object row) throws UnexpectedResultException {
-      return booleanOf(trusted(row));
-    }
-
-    private boolean booleanOf(ProtoRow r) throws UnexpectedResultException {
-      if (stored == null) throw new UnexpectedResultException(r.scalarUnchecked(ordinal()));
-      return stored.readBoolean(r.storage);
-    }
-
-    @Override
-    public int length(Object row) {
-      return lengthIn(row(row));
-    }
-
-    @Override
-    protected int lengthBound(Object row) {
-      return lengthIn(trusted(row));
-    }
-
-    private int lengthIn(ProtoRow r) {
-      return stored == null ? lengthOf(r.boxedScalar(ordinal())) : stored.length(r.storage);
-    }
-  }
-
-  @ExportMessage
-  static class Read {
-    @Specialization(guards = "row.compact()")
-    static Object scalar(ProtoRow row, int index) {
-      return row.boxedScalar(index);
-    }
-
-    @Specialization(guards = "!row.compact()")
-    static Object stored(ProtoRow row, int index, @CachedLibrary("row.storage") DataLibrary data) {
-      return data.read(row.storage, index);
-    }
-  }
-
-  @ExportMessage
-  static class ReadLong {
-    @Specialization(guards = "row.compact()")
-    static long scalar(ProtoRow row, int index) {
-      return row.scalar(index);
-    }
-
-    @Specialization(guards = "!row.compact()")
-    static long stored(ProtoRow row, int index, @CachedLibrary("row.storage") DataLibrary data)
-        throws UnexpectedResultException {
-      return data.readLong(row.storage, index);
-    }
-  }
-
-  @ExportMessage
-  double readDouble(int index, @CachedLibrary("this.storage") DataLibrary data)
-      throws UnexpectedResultException {
-    if (compact()) throw new UnexpectedResultException(scalar(index));
-    return data.readDouble(storage, index);
-  }
-
-  @ExportMessage
-  boolean readBoolean(int index, @CachedLibrary("this.storage") DataLibrary data)
-      throws UnexpectedResultException {
-    if (compact()) throw new UnexpectedResultException(scalar(index));
-    return data.readBoolean(storage, index);
-  }
-
-  /** Host-side construction. Values use the same normalized representations as DataLibrary. */
+  /** Host-side construction. Values use the same normalized representations as {@link Values}. */
   public static final class Builder {
     final ProtoPlan plan;
     final Object[] values;
@@ -378,7 +197,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
       return f.repeated() ? EMPTY_REPEATED : f.defaultValue();
     }
 
-    @TruffleBoundary
     public Builder set(int ordinal, Object value) {
       var field = plan.field(ordinal);
       value = Values.normalize(value);
@@ -402,7 +220,7 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
         for (int i = 0; i < items.size(); i++) {
           Object item = items.get(i);
           validateScalar(field, item);
-          if (field.map() && !keys.add(mapKey(DataLibrary.factory().getUncached().read(item, 0))))
+          if (field.map() && !keys.add(mapKey(((ProtoAccess) item).get(0))))
             throw new ContractViolation("Duplicate map key in construction");
         }
       } else validateScalar(field, value);
@@ -432,7 +250,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
       return present(presence, spill, ordinal);
     }
 
-    @TruffleBoundary
     public Builder clear(int ordinal) {
       values[ordinal] = defaultValue(plan.field(ordinal));
       presence = withPresence(presence, spill, ordinal, false);
@@ -443,7 +260,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
       return build(false);
     }
 
-    @TruffleBoundary
     private ProtoRow build(boolean owned) {
       if (plan.definition().mapEntry()
           && plan.field(1).kind().message()
@@ -471,8 +287,6 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
   }
 
   static Object mapKey(Object value) {
-    // ExactNumber intentionally has identity equality; protobuf integer map keys have value
-    // equality.
     return value instanceof ExactNumber number ? number.decimal().toBigIntegerExact() : value;
   }
 
@@ -532,14 +346,10 @@ public final class ProtoRow extends AbstractRow implements ProtoAccess {
         if (depth >= maxDepth) throw new ContractViolation("Protobuf nesting budget exceeded");
         cells(row.plan.size());
         bytes(row.unknown().length);
-        // Owned storage is immutable and has a fixed export class. Avoid redispatching through
-        // the guest-facing ProtoRow facade for each field in this host-side accounting walk.
-        // Compact rows contain only primitive integers, so have no nested or string payload.
-        if (!row.compact()) {
-          Object storage = row.storage;
-          var data = DataLibrary.factory().getUncached(storage);
+        if (!row.plan.compactScalars) {
+          AbstractRow stored = (AbstractRow) row.storage;
           for (int i = 0; i < row.plan.size(); i++)
-            value(data.read(storage, i), depth + 1, maxDepth);
+            value(stored.readValue(i), depth + 1, maxDepth);
         }
       }
     }

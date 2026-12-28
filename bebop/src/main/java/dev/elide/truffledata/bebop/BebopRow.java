@@ -9,12 +9,12 @@ import com.oracle.truffle.api.dsl.Specialization;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
-import dev.elide.truffledata.AbstractRow;
 import dev.elide.truffledata.Accessor;
 import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.ExactNumber;
 import dev.elide.truffledata.Missing;
 import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.TruffleRow;
 import dev.elide.truffledata.bebop.BebopCodec.Dec;
 import dev.elide.truffledata.bebop.Layouts.RowLayout;
 import dev.elide.truffledata.bebop.Layouts.Slot;
@@ -36,7 +36,7 @@ import java.util.UUID;
  * discriminator} and one member per branch, of which at most one is present.
  */
 @ExportLibrary(DataLibrary.class)
-public final class BebopRow extends AbstractRow {
+public final class BebopRow extends TruffleRow {
   final BebopDocument document;
   final RowLayout layout;
   /** STRUCT: first byte. MESSAGE: first byte after the length. UNION: the discriminator. */
@@ -60,7 +60,7 @@ public final class BebopRow extends AbstractRow {
   @Override
   public Accessor accessor(int ordinal) {
     RowLayout bound = layout;
-    return descriptor.accessor(BebopRow.class, ordinal, i -> new Bound(bound, i));
+    return Accessor.of(descriptor, BebopRow.class, ordinal, i -> new Bound(bound, i));
   }
 
   /** The value of field {@code ordinal}, or {@link Missing}. */

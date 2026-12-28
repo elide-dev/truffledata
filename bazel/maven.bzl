@@ -60,11 +60,10 @@ def _publication_impl(ctx):
     graalvm_version = None
     for coordinate in ctx.attr.dependencies:
         group, name, dep_version = coordinate.split(":")
-        if group == "org.graalvm.truffle" and name == "truffle-api":
+        if group.startswith("org.graalvm."):
             graalvm_version = dep_version
         dependencies.append("<dependency><groupId>%s</groupId><artifactId>%s</artifactId><version>%s</version><scope>compile</scope></dependency>" % (group, name, dep_version.replace("{version}", version)))
-    if not graalvm_version:
-        fail("Publication requires an explicit Truffle API dependency")
+    repositories = "\n  <repositories><repository><id>elide-graalvm</id><url>https://maven.elide.dev/gvm-elide/%s</url></repository></repositories>" % graalvm_version if graalvm_version else ""
     pom = ctx.actions.declare_file(prefix + ".pom")
     ctx.actions.write(pom, """<?xml version="1.0" encoding="UTF-8"?>
 <!-- do_not_remove: published-with-gradle-metadata -->
@@ -80,11 +79,10 @@ def _publication_impl(ctx):
     <license><name>Apache License, Version 2.0</name><url>https://www.apache.org/licenses/LICENSE-2.0.txt</url><distribution>repo</distribution><comments>MIT OR Apache-2.0, at your option.</comments></license>
   </licenses>
   <developers><developer><id>elide-dev</id><name>The TruffleData Authors</name><url>https://github.com/elide-dev/truffledata/graphs/contributors</url><organization>Elide</organization><organizationUrl>https://elide.dev</organizationUrl></developer></developers>
-  <scm><connection>scm:git:https://github.com/elide-dev/truffledata.git</connection><developerConnection>scm:git:ssh://git@github.com/elide-dev/truffledata.git</developerConnection><url>https://github.com/elide-dev/truffledata</url><tag>v{version}</tag></scm>
-  <repositories><repository><id>elide-graalvm</id><url>https://maven.elide.dev/gvm-elide/{graalvm_version}</url></repository></repositories>
+  <scm><connection>scm:git:https://github.com/elide-dev/truffledata.git</connection><developerConnection>scm:git:ssh://git@github.com/elide-dev/truffledata.git</developerConnection><url>https://github.com/elide-dev/truffledata</url><tag>v{version}</tag></scm>{repositories}
   <dependencies>{dependencies}</dependencies>
 </project>
-""".format(graalvm_version = graalvm_version, artifact = artifact, version = version, module = ctx.attr.module, dependencies = "\n    ".join(dependencies)))
+""".format(repositories = repositories, artifact = artifact, version = version, module = ctx.attr.module, dependencies = "\n    ".join(dependencies)))
     info = ctx.attr.library[JavaInfo]
     outputs = [pom]
     runtime = ctx.attr._java_runtime[java_common.JavaRuntimeInfo]

@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TypedOwner;
@@ -49,8 +48,7 @@ final class SvmTypedOwner extends TypedOwner {
     return copyText(slot(slot).rawValue());
   }
 
-  // Static over primitives: no view or owner escapes into the boundary.
-  @TruffleBoundary
+  // Static over primitives: no view or owner escapes.
   private static String copyText(long address) {
     Yaml.YamlScalarSlot slot = WordFactory.pointer(address);
     int length = Math.toIntExact(slot.text_length());

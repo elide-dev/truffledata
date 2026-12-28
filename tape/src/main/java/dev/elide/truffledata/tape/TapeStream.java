@@ -1,6 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.lang.foreign.MemorySegment;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -57,7 +56,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
    * Appends up to {@code length} bytes at {@code offset} and returns how many were accepted (at
    * most the format's per-call bound). A finished or failed stream accepts nothing.
    */
-  @TruffleBoundary
   public final int feed(byte[] chunk, int offset, int length) {
     Objects.checkFromIndexSize(offset, length, chunk.length);
     TapeSession.Backend<M> open = backend();
@@ -68,7 +66,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
   }
 
   /** Appends all of {@code chunk} that fits; see {@link #feed(byte[], int, int)}. */
-  @TruffleBoundary
   public final int feed(byte[] chunk) {
     return feed(chunk, 0, chunk.length);
   }
@@ -78,7 +75,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
    * retained) and returns how many were accepted. Heap segments are rejected; static images take
    * byte arrays only.
    */
-  @TruffleBoundary
   public final long feed(MemorySegment chunk) {
     TapeSession.Backend<M> open = backend();
     if (chunk.byteSize() == 0) return 0;
@@ -86,7 +82,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
   }
 
   /** No more input: a final scalar is complete; an incomplete document is truncated. */
-  @TruffleBoundary
   public final void finish() {
     backend().streamFinish(handle);
   }
@@ -109,7 +104,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
    * call. Returns false when no complete document is buffered (feed more, or the finished stream is
    * exhausted).
    */
-  @TruffleBoundary
   public final boolean next(TapeSink sink) {
     Objects.requireNonNull(sink);
     TapeSession.Backend<M> open = advance(false);
@@ -123,7 +117,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
    * another stream of the session or the session; views of it throw afterwards. Returns null when
    * no complete document is buffered.
    */
-  @TruffleBoundary
   public final @Nullable TapeValue next() {
     TapeSession.Backend<M> open = advance(true);
     return open == null ? null : session.lendStreamed(open, this);
@@ -133,7 +126,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
    * Detaches the document lent by {@link #next()} into a message that owns its storage (no copy of
    * the tape) and outlives the stream and session. Views of the lent root throw afterwards.
    */
-  @TruffleBoundary
   public final M retain() {
     if (handle == 0) throw new IllegalStateException(session.format() + " stream closed");
     return session.retainStreamed(this);
@@ -146,7 +138,6 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
 
   /** Frees the stream's buffers; a lent document is ended, retained messages stay valid. */
   @Override
-  @TruffleBoundary
   public final void close() {
     if (handle == 0) return;
     TapeSession.Backend<M> open = session.check();

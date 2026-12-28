@@ -10,7 +10,8 @@ import dev.elide.truffledata.DataArray;
 
 /** Read-only, zero-copy payload view. Its enclosing ViewOwner must remain open. */
 @ExportLibrary(InteropLibrary.class)
-public final class BorrowedBytes implements dev.elide.truffledata.BorrowedBinary {
+public final class BorrowedBytes
+    implements dev.elide.truffledata.BorrowedBinary, TruffleObject {
   private final ViewOwner message;
   private final int offset;
   private final int length;

@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  */
 @NullMarked
 @ExportLibrary(DataLibrary.class)
-final class StockInteropRow extends AbstractRow {
+final class StockInteropRow extends TruffleRow {
   final Object host;
   private final ProtoPlan plan;
   final int kind;

@@ -5,6 +5,7 @@ import com.oracle.truffle.api.library.ExportMessage;
 import dev.elide.truffledata.AbstractRow;
 import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.TruffleRow;
 import dev.elide.truffledata.Values;
 import java.nio.ByteBuffer;
 import java.util.Objects;
@@ -31,7 +32,7 @@ public final class CapnpProjection<R> {
   }
 
   @ExportLibrary(DataLibrary.class)
-  static final class Row<R> extends AbstractRow {
+  static final class Row<R> extends TruffleRow {
     private final Getter<R> getter;
     private final R reader;
 

@@ -2,6 +2,7 @@ package dev.elide.truffledata.protobuf;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.elide.truffledata.Accessor;
 import dev.elide.truffledata.ContractViolation;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -428,14 +429,14 @@ class SlabCodecTest {
   void slabAccessorRejectsOtherLayoutsAndReadsStringLength() throws Exception {
     var plan = LayoutTest.timestamp();
     var row = SlabMessage.decode(plan, new byte[] {8, 42});
-    var accessor = row.accessor(0);
-    assertSame(accessor, SlabMessage.decode(plan, new byte[0]).accessor(0));
+    var accessor = Accessor.of(row, 0);
+    assertSame(accessor, Accessor.of(SlabMessage.decode(plan, new byte[0]), 0));
     assertEquals(42, accessor.readLong(row));
     var other = SlabMessage.decode(LayoutTest.timestamp(), new byte[] {8, 99});
     assertFalse(accessor.accepts(other));
     assertThrows(ContractViolation.class, () -> accessor.readLong(other));
     var text = SlabMessage.decode(LayoutTest.texts(), new byte[] {10, 2, 'h', 'i'});
-    assertEquals(2, text.accessor(0).length(text));
+    assertEquals(2, Accessor.of(text, 0).length(text));
     assertEquals("hi", text.get(0));
   }
 

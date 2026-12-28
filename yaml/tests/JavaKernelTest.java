@@ -214,7 +214,7 @@ final class JavaKernelTest {
     try (YamlSession session = YamlJava.openSession();
         YamlPlan plan = session.compile(schema, Map.of())) {
       var row = plan.decode(SvmAcceptance.bytes("n: 3"));
-      var alive = row.owner().assumption();
+      var alive = dev.elide.truffledata.truffle.TruffleTape.assumption(row.owner());
       assertTrue(alive.isValid());
       row.close();
       assertFalse(alive.isValid());

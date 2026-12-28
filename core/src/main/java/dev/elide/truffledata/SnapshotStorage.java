@@ -5,6 +5,10 @@ package dev.elide.truffledata;
  * Adapters may expose this storage through {@link AbstractRow#payloadStorage()} only when it has
  * exactly the same schema and field values as their facade.
  */
-public sealed interface SnapshotStorage permits StaticLayout.Record, Batch.Row {
+public interface SnapshotStorage {
   Schema schema();
+
+  Object readValue(int index);
+
+  void acceptPayload(PayloadBudget budget, int depth);
 }

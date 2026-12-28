@@ -34,6 +34,7 @@ package(default_testonly = True)
         deps = [
             "//arrow",
             "//core",
+            "//truffle",
             "@maven//:org_graalvm_truffle_truffle_api",
             "@maven//:org_junit_jupiter_junit_jupiter_api",
         ] + deps,
@@ -77,6 +78,7 @@ data_java_library(
     deps = [
         "//arrow",
         "//core",
+        "//truffle",
         "@maven//:org_graalvm_polyglot_polyglot",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],

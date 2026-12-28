@@ -16,6 +16,7 @@ import dev.elide.truffledata.arrow.ArrowBatch;
 import dev.elide.truffledata.arrow.ArrowColumn;
 import dev.elide.truffledata.arrow.ArrowRow;
 import dev.elide.truffledata.arrow.SvmArrow;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import org.graalvm.polyglot.Context;
@@ -61,7 +62,11 @@ public final class Acceptance {
       context.enter();
       try {
         measure(new Reads(false), new ArrowRow[] {stale, b.row(1)}, 37, nativeImage);
-        measure(new Reads(true), new ArrowBatch[] {a, b}, 259, nativeImage);
+        measure(
+            new Reads(true),
+            new Object[] {TruffleData.guest(a), TruffleData.guest(b)},
+            259,
+            nativeImage);
       } finally {
         context.leave();
       }

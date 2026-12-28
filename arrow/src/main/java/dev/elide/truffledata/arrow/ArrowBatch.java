@@ -1,16 +1,10 @@
 package dev.elide.truffledata.arrow;
 
-import com.oracle.truffle.api.CompilerDirectives.CompilationFinal;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.interop.InteropLibrary;
-import com.oracle.truffle.api.interop.InvalidArrayIndexException;
-import com.oracle.truffle.api.interop.TruffleObject;
-import com.oracle.truffle.api.library.ExportLibrary;
-import com.oracle.truffle.api.library.ExportMessage;
 import dev.elide.truffledata.Batch;
 import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Limits;
+import dev.elide.truffledata.RowBatch;
 import dev.elide.truffledata.Schema;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -22,13 +16,10 @@ import org.jspecify.annotations.Nullable;
  * Thread-confined Arrow record batch. Guests see an array of rows. Closing drops the backing array
  * and invalidates reads through every retained row, vector and binary view.
  */
-@ExportLibrary(InteropLibrary.class)
-public final class ArrowBatch implements TruffleObject, AutoCloseable {
+public final class ArrowBatch implements RowBatch, AutoCloseable {
   final byte[] directory;
   final Schema schema;
   final int rows;
-
-  @CompilationFinal(dimensions = 1)
   final ArrowVector[] columns;
 
   private final Thread owner = Thread.currentThread();
@@ -73,7 +64,6 @@ public final class ArrowBatch implements TruffleObject, AutoCloseable {
     return data;
   }
 
-  @TruffleBoundary
   private static IllegalStateException inaccessible() {
     return new IllegalStateException("Arrow batch closed or used from another thread");
   }
@@ -86,10 +76,12 @@ public final class ArrowBatch implements TruffleObject, AutoCloseable {
     textScratch = null;
   }
 
+  @Override
   public Schema schema() {
     return schema;
   }
 
+  @Override
   public int size() {
     bytes();
     return rows;
@@ -100,13 +92,13 @@ public final class ArrowBatch implements TruffleObject, AutoCloseable {
     return columns[ordinal];
   }
 
+  @Override
   public ArrowRow row(int index) {
     bytes();
     return new ArrowRow(this, Objects.checkIndex(index, rows));
   }
 
   /** Detach into core immutable columns, charging binary elements and UTF-16 bytes to limits. */
-  @TruffleBoundary
   public Batch snapshot(Limits limits) {
     bytes();
     limits.check(rows, columns.length);
@@ -139,26 +131,5 @@ public final class ArrowBatch implements TruffleObject, AutoCloseable {
             return vector.get(index);
           }
         });
-  }
-
-  @ExportMessage
-  boolean hasArrayElements() {
-    return true;
-  }
-
-  @ExportMessage
-  long getArraySize() {
-    return size();
-  }
-
-  @ExportMessage
-  boolean isArrayElementReadable(long index) {
-    return index >= 0 && index < size();
-  }
-
-  @ExportMessage
-  Object readArrayElement(long index) throws InvalidArrayIndexException {
-    if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return row((int) index);
   }
 }

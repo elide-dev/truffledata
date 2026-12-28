@@ -11,6 +11,7 @@ import dev.elide.truffledata.tape.TapeDecimals;
 import dev.elide.truffledata.tape.TapeKey;
 import dev.elide.truffledata.tape.TapeMember;
 import dev.elide.truffledata.tape.TapeValue;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -30,6 +31,9 @@ final class JsonInteropTest {
     return Context.newBuilder().allowHostAccess(HostAccess.ALL).build();
   }
 
+  private static Value guestRoot(Context context, JsonMessage message) {
+    return context.asValue(TruffleTape.guest(message.root()));
+  }
   private static JsonMessage decode(JsonDecoder decoder) {
     return decoder.decode(SOURCE.getBytes(StandardCharsets.UTF_8));
   }
@@ -39,7 +43,7 @@ final class JsonInteropTest {
     try (Context context = context();
         JsonDecoder decoder = JsonJvm.open(JvmScopedTest.library());
         JsonMessage message = decode(decoder)) {
-      Value root = context.asValue(message.root());
+      Value root = guestRoot(context, message);
       assertTrue(root.hasMembers());
       assertEquals(List.of("z", "a", "s", "o"), List.copyOf(root.getMemberKeys()));
       assertTrue(root.hasMember("o"));
@@ -54,7 +58,7 @@ final class JsonInteropTest {
     try (Context context = context();
         JsonDecoder decoder = JsonJvm.open(JvmScopedTest.library());
         JsonMessage message = decode(decoder)) {
-      Value array = context.asValue(message.root()).getMember("a");
+      Value array = guestRoot(context, message).getMember("a");
       assertTrue(array.hasArrayElements());
       assertEquals(7, array.getArraySize());
       Value big = array.getArrayElement(0);
@@ -77,7 +81,7 @@ final class JsonInteropTest {
       assertFalse(huge.fitsInLong());
       assertTrue(array.getArrayElement(5).asBoolean());
       assertTrue(array.getArrayElement(6).isNull());
-      assertEquals("escaped 中 text that is long", context.asValue(message.root()).getMember("s").asString());
+      assertEquals("escaped 中 text that is long", guestRoot(context, message).getMember("s").asString());
     }
   }
 
@@ -89,7 +93,7 @@ final class JsonInteropTest {
       var confined = JsonMessage.class.getDeclaredMethod("confined");
       confined.setAccessible(true);
       assertEquals(true, confined.invoke(message));
-      Value root = context.asValue(message.root());
+      Value root = guestRoot(context, message);
       message.close();
       PolyglotException failure = assertThrows(PolyglotException.class, () -> root.getMember("z"));
       assertTrue(String.valueOf(failure.getMessage()).contains("JSON message closed"), failure.getMessage());
@@ -100,7 +104,7 @@ final class JsonInteropTest {
     try (Context context = context();
         JsonDecoder decoder = JsonJvm.open(JvmScopedTest.library());
         JsonMessage message = decoder.decode("{\"?\":1}".getBytes(StandardCharsets.UTF_8))) {
-      Value root = context.asValue(message.root());
+      Value root = guestRoot(context, message);
       assertEquals(1, root.getMember("?").asLong());
       // A lone surrogate has no UTF-8 encoding; lossy encoding would turn it into "?".
       assertFalse(root.hasMember("\uD800"));
@@ -115,7 +119,7 @@ final class JsonInteropTest {
     try (Context context = context();
         JsonDecoder decoder = JsonJvm.open(JvmScopedTest.library());
         JsonMessage message = decoder.decode(source.append('}').toString().getBytes(StandardCharsets.UTF_8))) {
-      Value root = context.asValue(message.root());
+      Value root = guestRoot(context, message);
       for (int round = 0; round < 3; round++)
         for (int i = 0; i < 8; i++) assertEquals(i, root.getMember("k" + i).asLong());
     }
@@ -128,7 +132,7 @@ final class JsonInteropTest {
             decoder.decode(
                 "[-0,1E999999999,1E-999999999,1180591620717411303424,1E400,-0.0]"
                     .getBytes(StandardCharsets.UTF_8))) {
-      Value array = context.asValue(message.root());
+      Value array = guestRoot(context, message);
       Value negativeZero = array.getArrayElement(0);
       assertTrue(negativeZero.fitsInDouble());
       assertFalse(negativeZero.fitsInInt(), "-0 loses its sign as an int");
@@ -164,32 +168,36 @@ final class JsonInteropTest {
         JsonMessage message =
             decoder.decode("[1,300,70000,2.0,0.1,\"text\"]".getBytes(StandardCharsets.UTF_8))) {
       TapeValue root = message.root();
-      TapeValue one = root.element(0);
-      assertEquals(1, one.longValue());
+      TapeValue oneRaw = root.element(0);
+      Object one = TruffleTape.guest(oneRaw);
+      assertEquals(1, oneRaw.longValue());
       assertTrue(interop.fitsInByte(one));
       assertEquals((byte) 1, interop.asByte(one));
       assertTrue(interop.fitsInShort(one));
       assertEquals((short) 1, interop.asShort(one));
       assertEquals(1, interop.asInt(one));
-      TapeValue beyondByte = root.element(1);
+      Object beyondByte = TruffleTape.guest(root.element(1));
       assertFalse(interop.fitsInByte(beyondByte));
       assertThrows(UnsupportedMessageException.class, () -> interop.asByte(beyondByte));
       assertEquals((short) 300, interop.asShort(beyondByte));
-      TapeValue beyondShort = root.element(2);
+      Object beyondShort = TruffleTape.guest(root.element(2));
       assertFalse(interop.fitsInShort(beyondShort));
       assertThrows(UnsupportedMessageException.class, () -> interop.asShort(beyondShort));
       assertEquals(70000, interop.asInt(beyondShort));
       // An integral binary64 converts exactly to integer and float types.
-      TapeValue two = root.element(3);
-      assertEquals(2.0, two.doubleValue());
+      TapeValue twoRaw = root.element(3);
+      Object two = TruffleTape.guest(twoRaw);
+      assertEquals(2.0, twoRaw.doubleValue());
       assertEquals(2L, interop.asLong(two));
       assertTrue(interop.fitsInFloat(two));
       assertEquals(2.0f, interop.asFloat(two));
-      TapeValue tenth = root.element(4);
+      Object tenth = TruffleTape.guest(root.element(4));
       assertFalse(interop.fitsInFloat(tenth), "0.1 is not exact in binary32");
       assertThrows(UnsupportedMessageException.class, () -> interop.asFloat(tenth));
       assertThrows(UnsupportedMessageException.class, () -> interop.asLong(tenth));
-      assertEquals("text", interop.asTruffleString(root.element(5)).toJavaStringUncached());
+      assertEquals(
+          "text",
+          interop.asTruffleString(TruffleTape.guest(root.element(5))).toJavaStringUncached());
       assertThrows(UnsupportedMessageException.class, () -> interop.asTruffleString(one));
       assertEquals(TapeValue.Kind.NUMBER, TapeValue.Kind.valueOf("NUMBER"));
       assertEquals(6, TapeValue.Kind.values().length);
@@ -205,7 +213,7 @@ final class JsonInteropTest {
                 ("[1152921504606846976,9223372036854775807,9223372036854775808,"
                         + "18446744073709551615,9007199254740993," + huge + "]")
                     .getBytes(StandardCharsets.UTF_8))) {
-      Value array = context.asValue(message.root());
+      Value array = guestRoot(context, message);
       assertTrue(array.getArrayElement(0).fitsInDouble(), "2^60 is an exact double");
       assertEquals(0x1p60, array.getArrayElement(0).asDouble());
       assertFalse(array.getArrayElement(1).fitsInDouble(), "2^63-1 rounds");
@@ -364,16 +372,20 @@ final class JsonInteropTest {
         JsonMessage none = message(decoder, "{\"a\":2,\"b\":\"id\"}")) {
       // One cached call site, so one hint per member name across all receivers.
       InteropLibrary site = site();
+      Object firstRoot = TruffleTape.guest(first.root());
+      Object lastRoot = TruffleTape.guest(last.root());
+      Object trapRoot = TruffleTape.guest(trap.root());
+      Object noneRoot = TruffleTape.guest(none.root());
       for (int round = 0; round < 3; round++) {
-        assertEquals(1L, site.asLong(site.readMember(first.root(), "id")));
-        assertTrue(site.isMemberReadable(first.root(), "id"));
-        assertEquals(4L, site.asLong(site.readMember(last.root(), "id")));
-        assertFalse(site.isMemberReadable(trap.root(), "id"));
+        assertEquals(1L, site.asLong(site.readMember(firstRoot, "id")));
+        assertTrue(site.isMemberReadable(firstRoot, "id"));
+        assertEquals(4L, site.asLong(site.readMember(lastRoot, "id")));
+        assertFalse(site.isMemberReadable(trapRoot, "id"));
         assertThrows(
             com.oracle.truffle.api.interop.UnknownIdentifierException.class,
-            () -> site.readMember(trap.root(), "id"));
-        assertFalse(site.isMemberReadable(none.root(), "id"));
-        assertEquals("id", site.asString(site.readMember(none.root(), "b")));
+            () -> site.readMember(trapRoot, "id"));
+        assertFalse(site.isMemberReadable(noneRoot, "id"));
+        assertEquals("id", site.asString(site.readMember(noneRoot, "b")));
       }
     }
     // A hint learned at offset 5 must not match a nested object's "id" at the same distance.
@@ -381,13 +393,15 @@ final class JsonInteropTest {
         JsonMessage outer = message(decoder, "{\"a\":{\"b\":1},\"id\":5}");
         JsonMessage nested = message(decoder, "{\"c\":1,\"d\":{\"id\":7}}")) {
       InteropLibrary site = site();
+      Object outerRoot = TruffleTape.guest(outer.root());
+      Object nestedRoot = TruffleTape.guest(nested.root());
       for (int round = 0; round < 3; round++) {
-        assertEquals(5L, site.asLong(site.readMember(outer.root(), "id")));
-        assertFalse(site.isMemberReadable(nested.root(), "id"));
+        assertEquals(5L, site.asLong(site.readMember(outerRoot, "id")));
+        assertFalse(site.isMemberReadable(nestedRoot, "id"));
         assertThrows(
             com.oracle.truffle.api.interop.UnknownIdentifierException.class,
-            () -> site.readMember(nested.root(), "id"));
-        assertTrue(site.isMemberReadable(outer.root(), "id"));
+            () -> site.readMember(nestedRoot, "id"));
+        assertTrue(site.isMemberReadable(outerRoot, "id"));
       }
     }
   }
@@ -399,14 +413,18 @@ final class JsonInteropTest {
         JsonMessage present = message(decoder, "{\"id\":7,\"b\":2}");
         JsonMessage reordered = message(decoder, "{\"b\":2,\"id\":8}")) {
       InteropLibrary site = site();
-      assertFalse(site.isMemberReadable(missing.root(), "id"));
-      assertThrows(com.oracle.truffle.api.interop.UnknownIdentifierException.class,
-          () -> site.readMember(missing.root(), "id"));
+      Object missingRoot = TruffleTape.guest(missing.root());
+      Object presentRoot = TruffleTape.guest(present.root());
+      Object reorderedRoot = TruffleTape.guest(reordered.root());
+      assertFalse(site.isMemberReadable(missingRoot, "id"));
+      assertThrows(
+          com.oracle.truffle.api.interop.UnknownIdentifierException.class,
+          () -> site.readMember(missingRoot, "id"));
       for (int round = 0; round < 20; round++) {
-        assertTrue(site.isMemberReadable(present.root(), "id"));
-        assertEquals(7L, site.asLong(site.readMember(present.root(), "id")));
-        assertEquals(8L, site.asLong(site.readMember(reordered.root(), "id")));
-        assertFalse(site.isMemberReadable(missing.root(), "id"));
+        assertTrue(site.isMemberReadable(presentRoot, "id"));
+        assertEquals(7L, site.asLong(site.readMember(presentRoot, "id")));
+        assertEquals(8L, site.asLong(site.readMember(reorderedRoot, "id")));
+        assertFalse(site.isMemberReadable(missingRoot, "id"));
       }
     }
   }
@@ -421,13 +439,14 @@ final class JsonInteropTest {
                 "{\"\\u0069d\":9,\"" + longKey + "\":7,\"\u00e9t\u00e9\":5,\"k\\u00e9y_long_escaped_name\":6,\"\":3}")) {
       InteropLibrary site = site();
       TapeValue root = message.root();
+      Object guestRoot = TruffleTape.guest(root);
       for (int round = 0; round < 2; round++) {
-        assertEquals(9L, site.asLong(site.readMember(root, "id")));
-        assertEquals(7L, site.asLong(site.readMember(root, longKey)));
-        assertEquals(5L, site.asLong(site.readMember(root, "\u00e9t\u00e9")));
-        assertEquals(6L, site.asLong(site.readMember(root, "k\u00e9y_long_escaped_name")));
-        assertEquals(3L, site.asLong(site.readMember(root, "")));
-        assertFalse(site.isMemberReadable(root, "\uD800"));
+        assertEquals(9L, site.asLong(site.readMember(guestRoot, "id")));
+        assertEquals(7L, site.asLong(site.readMember(guestRoot, longKey)));
+        assertEquals(5L, site.asLong(site.readMember(guestRoot, "\u00e9t\u00e9")));
+        assertEquals(6L, site.asLong(site.readMember(guestRoot, "k\u00e9y_long_escaped_name")));
+        assertEquals(3L, site.asLong(site.readMember(guestRoot, "")));
+        assertFalse(site.isMemberReadable(guestRoot, "\uD800"));
       }
       assertEquals(7L, root.member(dev.elide.truffledata.tape.TapeKey.of(longKey)).longValue());
       assertEquals(longKey.length(), dev.elide.truffledata.tape.TapeKey.of(longKey).utf8Length());
@@ -444,12 +463,13 @@ final class JsonInteropTest {
       var snapshot = message.snapshot();
       InteropLibrary site = site();
       InteropLibrary wide = site();
+      Object snapRoot = TruffleTape.guest(snapshot.root());
       // Repeated reads through one site learn a position hint, then verify it on the heap tape.
       for (int round = 0; round < 3; round++) {
-        assertEquals(1L, site.asLong(site.readMember(snapshot.root(), "id")));
-        assertEquals(2L, wide.asLong(wide.readMember(snapshot.root(), "a_long_member_name_beyond_8")));
+        assertEquals(1L, site.asLong(site.readMember(snapRoot, "id")));
+        assertEquals(2L, wide.asLong(wide.readMember(snapRoot, "a_long_member_name_beyond_8")));
       }
-      assertFalse(site.isMemberReadable(snapshot.root(), "absent"));
+      assertFalse(site.isMemberReadable(snapRoot, "absent"));
       var key = dev.elide.myna.values.ValueTape.Utf8Key.of("name");
       assertEquals("n", snapshot.root().member(key).stringValue());
       assertEquals("n", message.root().member(key).stringValue());
@@ -470,18 +490,20 @@ final class JsonInteropTest {
         JsonMessage message = message(decoder, source.toString())) {
       InteropLibrary site = site();
       TapeValue root = message.root();
+      Object guestRoot = TruffleTape.guest(root);
       assertEquals(1, message.directories());
       for (int i = 0; i < 1000; i += 37) assertEquals((long) i, root.member("k" + i).longValue());
       for (int round = 0; round < 3; round++) {
-        assertEquals(999L, site.asLong(site.readMember(root, "k999")));
-        assertFalse(site.isMemberReadable(root, "k1000"));
+        assertEquals(999L, site.asLong(site.readMember(guestRoot, "k999")));
+        assertFalse(site.isMemberReadable(guestRoot, "k1000"));
       }
       // Snapshots copy the directory: the same reads through the heap tape.
       var snapshot = message.snapshot();
+      Object snapRoot = TruffleTape.guest(snapshot.root());
       for (int round = 0; round < 3; round++)
-        assertEquals(998L, site.asLong(site.readMember(snapshot.root(), "k998")));
+        assertEquals(998L, site.asLong(site.readMember(snapRoot, "k998")));
       assertEquals(500L, snapshot.root().member("k500").longValue());
-      assertFalse(site.isMemberReadable(snapshot.root(), "absent"));
+      assertFalse(site.isMemberReadable(snapRoot, "absent"));
       assertEquals(1, snapshot.directories());
       // Small and nested objects have directories too; an empty object has none.
       try (JsonMessage small = message(decoder, "{\"o\":{\"a\":1,\"b\":2},\"e\":{}}")) {
@@ -491,7 +513,7 @@ final class JsonInteropTest {
         var inner = small.root().member("o").snapshot();
         assertEquals(1, inner.directories());
         assertEquals(1L, inner.root().member("a").longValue());
-        assertEquals(2L, site.asLong(site.readMember(inner.root(), "b")));
+        assertEquals(2L, site.asLong(site.readMember(TruffleTape.guest(inner.root()), "b")));
         assertThrows(java.util.NoSuchElementException.class, () -> inner.root().member("o"));
       }
     }
@@ -507,17 +529,22 @@ final class JsonInteropTest {
         JsonMessage other = message(decoder, "{\"zz\":9,\"yy\":8,\"xx\":7}");
         JsonMessage array = message(decoder, "[{\"id\":3}]")) {
       InteropLibrary site = site();
+      Object forwardRoot = TruffleTape.guest(forward.root());
+      Object reverseRoot = TruffleTape.guest(reverse.root());
+      Object otherRoot = TruffleTape.guest(other.root());
+      Object arrayRoot = TruffleTape.guest(array.root());
+      Object arrayElem0 = TruffleTape.guest(array.root().element(0));
       for (int round = 0; round < 3; round++) {
-        assertEquals(1L, site.asLong(site.readMember(forward.root(), "id")));
-        assertEquals(2L, site.asLong(site.readMember(reverse.root(), "id")));
-        assertFalse(site.isMemberReadable(other.root(), "id"));
-        assertFalse(site.isMemberReadable(array.root(), "id"));
-        assertEquals(3L, site.asLong(site.readMember(array.root().element(0), "id")));
+        assertEquals(1L, site.asLong(site.readMember(forwardRoot, "id")));
+        assertEquals(2L, site.asLong(site.readMember(reverseRoot, "id")));
+        assertFalse(site.isMemberReadable(otherRoot, "id"));
+        assertFalse(site.isMemberReadable(arrayRoot, "id"));
+        assertEquals(3L, site.asLong(site.readMember(arrayElem0, "id")));
       }
       // An empty object has no directory (payload 0): lookups take the linear scan and miss.
       try (JsonMessage empty = message(decoder, "{\"e\":{}}")) {
         TapeValue inner = empty.root().member("e");
-        assertFalse(site.isMemberReadable(inner, "id"));
+        assertFalse(site.isMemberReadable(TruffleTape.guest(inner), "id"));
         assertThrows(java.util.NoSuchElementException.class, () -> inner.member("id"));
         // Compact tapes omit directories for singleton objects as well as empty ones.
         assertEquals(0, empty.directories());
@@ -532,10 +559,11 @@ final class JsonInteropTest {
         JsonMessage message = message(decoder, "{\"a\":1,\"id\":2,\"name_longer_than_16_bytes\":3}")) {
       var snapshot = message.snapshot();
       InteropLibrary site = site();
+      Object snapRoot = TruffleTape.guest(snapshot.root());
       for (int round = 0; round < 3; round++) {
         // After the first read, reads hit the hint through HeapValueTape.directoryKey.
-        assertEquals(2L, site.asLong(site.readMember(snapshot.root(), "id")));
-        assertEquals(3L, site.asLong(site.readMember(snapshot.root(), "name_longer_than_16_bytes")));
+        assertEquals(2L, site.asLong(site.readMember(snapRoot, "id")));
+        assertEquals(3L, site.asLong(site.readMember(snapRoot, "name_longer_than_16_bytes")));
       }
       assertEquals(2L, message.root().member(dev.elide.myna.values.ValueTape.Utf8Key.of("id")).longValue());
       assertThrows(

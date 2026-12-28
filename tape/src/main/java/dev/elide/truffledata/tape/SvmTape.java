@@ -2,11 +2,16 @@ package dev.elide.truffledata.tape;
 
 import static dev.elide.truffledata.tape.TapeReader.*;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 import org.graalvm.word.Pointer;
 import org.graalvm.word.WordFactory;
 
 /** Rebindable static-image reader of the 88-byte compact descriptor. */
 public final class SvmTape implements TapeReader {
+  private static final VarHandle WORD_LE =
+      MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
   private long count, poolBytes, inputBytes, directoryCount;
   private int flags;
   private Pointer words = WordFactory.nullPointer(), pool = WordFactory.nullPointer(),
@@ -95,8 +100,7 @@ public final class SvmTape implements TapeReader {
         || at < 0 || at > output.length - length) throw new IndexOutOfBoundsException("Tape text copy");
     int i = 0;
     for (; i <= length - 8; i += 8)
-      com.oracle.truffle.api.memory.ByteArraySupport.littleEndian().putLong(
-          output, at + i, data.readLong(WordFactory.signed(offset + i)));
+      WORD_LE.set(output, at + i, data.readLong(WordFactory.signed(offset + i)));
     for (; i < length; i++) output[at + i] = data.readByte(WordFactory.signed(offset + i));
   }
 

@@ -1,7 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.Assumption;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.myna.values.ValueTape;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -44,7 +42,6 @@ final class AliasExport {
     }
   }
 
-  @TruffleBoundary
   static int walk(TapeOwner owner, long root, TapeSink sink, TapeText text) {
     TapeReader tape = owner.tape;
     TapeFormat format = owner.format();
@@ -140,7 +137,7 @@ final class AliasExport {
     HeapTape tape = new HeapTape(new long[] {header, 0}, utf8, new byte[0], new long[0], new int[0], 0);
     TapeOwner owner = new TapeOwner(tape, null) {
       @Override public TapeFormat format() { return TapeFormat.of("YAML tag"); }
-      @Override public Assumption assumption() { return Assumption.ALWAYS_VALID; }
+      @Override protected boolean alwaysValid() { return true; }
       @Override protected long lexical(long node) { return 0; }
       @Override protected byte lexicalByte(long offset) { return utf8[Math.toIntExact(offset)]; }
     };

@@ -209,16 +209,16 @@ class AccessorTest {
         var first = new StaticLayout(language, schema, Limits.DEFAULT);
         var second = new StaticLayout(language, schema, Limits.DEFAULT);
         AbstractRow a = first.create(1L, "a"), b = second.create(2L, Missing.INSTANCE);
-        Accessor bound = a.accessor(0);
-        assertSame(bound, first.create(3L, "c").accessor(0));
+        Accessor bound = Accessor.of(a, 0);
+        assertSame(bound, Accessor.of(first.create(3L, "c"), 0));
         assertSame(bound, first.accessor(0));
-        assertNotSame(bound, b.accessor(0));
+        assertNotSame(bound, Accessor.of(b, 0));
         assertTrue(bound.accepts(a));
         assertFalse(bound.accepts(b));
         assertFalse(bound.accepts("not a row"));
         assertThrows(ContractViolation.class, () -> bound.readLong(b));
         assertThrows(ContractViolation.class, () -> bound.read(b));
-        assertThrows(ContractViolation.class, () -> a.accessor(1).present(b));
+        assertThrows(ContractViolation.class, () -> Accessor.of(a, 1).present(b));
         assertSame(schema, bound.schema());
         assertEquals(0, bound.ordinal());
         assertEquals("n", bound.field().name());
@@ -237,7 +237,7 @@ class AccessorTest {
               representation == 0
                   ? generated(right, 20, "r")
                   : representation == 1 ? owned(right, 20, "r") : slab(right, 20, "r");
-          Accessor accessor = ((AbstractRow) l).accessor(I64);
+          Accessor accessor = Accessor.of((AbstractRow) l, I64);
           assertFalse(accessor.accepts(r));
           assertThrows(ContractViolation.class, () -> accessor.readLong(r));
           assertSites(List.of(l, r), new long[] {10, 20}, I64);
@@ -245,8 +245,8 @@ class AccessorTest {
         // Two batch schemas with equal fields bind distinct column accessors.
         AbstractRow x = batch(Schema.of(Field.requiredLong("n")), 7L);
         AbstractRow y = batch(Schema.of(Field.requiredLong("n")), 8L);
-        assertFalse(x.accessor(0).accepts(y));
-        assertThrows(ContractViolation.class, () -> x.accessor(0).read(y));
+        assertFalse(Accessor.of(x, 0).accepts(y));
+        assertThrows(ContractViolation.class, () -> Accessor.of(x, 0).read(y));
         assertSites(List.of(x, y), new long[] {7, 8});
       } finally {
         context.leave();
@@ -410,10 +410,10 @@ class AccessorTest {
                 layout.create(texts[i], texts[i], array, "x"),
                 batch(schema, texts[i], texts[i], array, "x")
               }) {
-            assertEquals(utf16[i], row.accessor(0).length(row));
-            assertEquals(points[i], row.accessor(1).length(row));
-            assertEquals(i, row.accessor(2).length(row));
-            assertEquals(1, row.accessor(3).length(row));
+            assertEquals(utf16[i], Accessor.of(row, 0).length(row));
+            assertEquals(points[i], Accessor.of(row, 1).length(row));
+            assertEquals(i, Accessor.of(row, 2).length(row));
+            assertEquals(1, Accessor.of(row, 3).length(row));
             assertEquals(utf16[i], lengths.getCallTarget().call(row, 0));
             assertEquals(points[i], lengths.getCallTarget().call(row, 1));
             assertEquals(i, lengths.getCallTarget().call(row, 2));
@@ -423,20 +423,20 @@ class AccessorTest {
               new Object[] {
                 owned(plan, 1, texts[i]), generated(plan, 1, texts[i]), slab(plan, 1, texts[i])
               }) {
-            assertEquals(utf16[i], ((AbstractRow) row).accessor(TEXT).length(row));
+            assertEquals(utf16[i], Accessor.of((AbstractRow) row, TEXT).length(row));
             assertEquals(utf16[i], lengths.getCallTarget().call(row, TEXT));
-            assertEquals(0, ((AbstractRow) row).accessor(BLOB).length(row));
+            assertEquals(0, Accessor.of((AbstractRow) row, BLOB).length(row));
           }
         }
         assertThrows(
             ContractViolation.class,
             () -> {
               AbstractRow row = layout.create("s", "p", new DataArray(new Object[0]), "x");
-              ((AbstractRow) owned(flat(true), 1, "")).accessor(I64).length(row);
+              Accessor.of((AbstractRow) owned(flat(true), 1, ""), I64).length(row);
             });
         var plan = flat(true);
         Object row = owned(plan, 1, "");
-        assertThrows(ContractViolation.class, () -> ((AbstractRow) row).accessor(I64).length(row));
+        assertThrows(ContractViolation.class, () -> Accessor.of((AbstractRow) row, I64).length(row));
       } finally {
         context.leave();
       }
@@ -504,9 +504,9 @@ class AccessorTest {
         for (AbstractRow row : rows) agree(row);
         // The library-backed default: dynamic records keep their library specializations.
         AbstractRow dynamic = rows.get(2);
-        Accessor fallback = dynamic.accessor(0);
+        Accessor fallback = Accessor.of(dynamic, 0);
         assertInstanceOf(LibraryAccessor.class, fallback);
-        assertSame(fallback, schema.accessor(0));
+        assertSame(fallback, Accessor.of(schema, 0));
         assertTrue(fallback.accepts(rows.get(0)));
         assertFalse(fallback.accepts(nested));
         assertThrows(ContractViolation.class, () -> fallback.read(nested));
@@ -515,14 +515,14 @@ class AccessorTest {
         assertNull(Accessor.bind(dynamic, schema.size()));
         assertNull(Accessor.bind(dynamic, -1));
         assertFalse(Accessor.bound(null, dynamic));
-        assertEquals(1, schema.accessor(6).length(rows.get(0)));
-        assertThrows(ContractViolation.class, () -> schema.accessor(7).length(rows.get(0)));
+        assertEquals(1, Accessor.of(schema, 6).length(rows.get(0)));
+        assertThrows(ContractViolation.class, () -> Accessor.of(schema, 7).length(rows.get(0)));
         assertThrows(
             IllegalArgumentException.class,
-            () -> schema.accessor(new Object(), 0, i -> nested.accessor(0)));
+            () -> Accessor.of(schema, new Object(), 0, i -> Accessor.of(nested, 0)));
         assertThrows(
             IndexOutOfBoundsException.class,
-            () -> schema.accessor(new Object(), schema.size(), i -> nested.accessor(0)));
+            () -> Accessor.of(schema, new Object(), schema.size(), i -> Accessor.of(nested, 0)));
 
         var plan = flat(true);
         var unlaid = flat(false);
@@ -660,7 +660,7 @@ class AccessorTest {
           if (!(owner instanceof AbstractRow row)) continue;
           for (int ordinal : new int[] {0, 1, I64, FLAG, REAL, TEXT}) {
             if (ordinal >= row.schema().size()) continue;
-            Accessor accessor = row.accessor(ordinal);
+            Accessor accessor = Accessor.of(row, ordinal);
             if (accessor.exactRowClass != null) {
               exact++;
               assertSame(row.getClass(), accessor.exactRowClass);
@@ -675,16 +675,18 @@ class AccessorTest {
         assertTrue(exact > 0, "No exact-layout accessor was exercised");
         // Generated layouts are (class, plan): the accessor reports the generated class.
         var generated = (AbstractRow) generated(left, 1, "x");
-        assertSame(generated.getClass(), generated.accessor(I64).exactRowClass);
+        assertSame(generated.getClass(), Accessor.of(generated, I64).exactRowClass);
         assertNotSame(
-            generated.accessor(I64), ((AbstractRow) generated(right, 1, "x")).accessor(I64));
+            Accessor.of(generated, I64),
+            Accessor.of((AbstractRow) generated(right, 1, "x"), I64));
         // Generated slab rows are one final class per (type, root-or-child), so their accessors
         // report that class; static layouts share schemas across layouts and keep the virtual
         // guard, as do runtime-plan and projected slab rows.
         var slabRow = (AbstractRow) slab(left, 1, "x");
-        assertSame(slabRow.getClass(), slabRow.accessor(I64).exactRowClass);
-        assertNotSame(slabRow.accessor(I64), ((AbstractRow) slab(right, 1, "x")).accessor(I64));
-        assertNull(statics.accessor(0).exactRowClass);
+        assertSame(slabRow.getClass(), Accessor.of(slabRow, I64).exactRowClass);
+        assertNotSame(
+            Accessor.of(slabRow, I64), Accessor.of((AbstractRow) slab(right, 1, "x"), I64));
+        assertNull(Accessor.of(statics, 0).exactRowClass);
         // bind keeps the fast guard honest: an exact accessor that disagrees with accepts fails,
         // whether accepts rejects a row the guard admits or admits a row the guard rejects.
         var rejecting = new ExactRow(exactSchema, ExactRow.REJECTS);
@@ -762,7 +764,7 @@ class AccessorTest {
         for (Object candidate : rows) {
           AbstractRow row = (AbstractRow) candidate;
           for (int i = 0; i < row.schema().size(); i++) {
-            Accessor accessor = row.accessor(i);
+            Accessor accessor = Accessor.of(row, i);
             if (accessor instanceof LibraryAccessor) continue;
             hooks++;
             String where = row.getClass().getSimpleName() + " ordinal " + i;
@@ -820,10 +822,10 @@ class AccessorTest {
             var root = new ReaderParityRoot();
             var target = root.getCallTarget();
             for (int warm = 0; warm < 3; warm++) target.call(home, ordinal, read, inline);
-            Accessor cached = ((AbstractRow) home).accessor(ordinal);
+            Accessor cached = Accessor.of((AbstractRow) home, ordinal);
             for (Object row : rows) {
               if (!(row instanceof AbstractRow foreign)) continue;
-              Object expected = expected(foreign.accessor(ordinal), foreign, read);
+              Object expected = expected(Accessor.of(foreign, ordinal), foreign, read);
               if (row != home) {
                 assertFalse(cached.accepts(row), foreign.getClass().getSimpleName());
                 assertEquals(ContractViolation.class, outcome(() -> cached.read(row)));
@@ -890,7 +892,7 @@ class AccessorTest {
         for (Object[] pair : pairs) {
           AbstractRow owner = (AbstractRow) pair[0];
           Object foreign = pair[1];
-          Accessor accessor = owner.accessor(0);
+          Accessor accessor = Accessor.of(owner, 0);
           String where = owner.getClass().getSimpleName();
           assertThrows(AssertionError.class, () -> accessor.readLongBound(foreign), where);
           assertThrows(AssertionError.class, () -> accessor.readDoubleBound(foreign), where);
@@ -910,7 +912,7 @@ class AccessorTest {
    * disagree with it, which bind refuses.
    */
   @com.oracle.truffle.api.library.ExportLibrary(DataLibrary.class)
-  static final class ExactRow extends AbstractRow {
+  static final class ExactRow extends TruffleRow {
     static final int HONEST = 0, REJECTS = 1, ADMITS = 2;
     Accessor accessor;
 
@@ -960,9 +962,9 @@ class AccessorTest {
   static void agree(AbstractRow row) throws Exception {
     var library = DataLibrary.factory().getUncached();
     for (int i = 0; i < row.schema().size(); i++) {
-      Accessor accessor = row.accessor(i);
+      Accessor accessor = Accessor.of(row, i);
       int ordinal = i;
-      assertSame(accessor, row.accessor(i));
+      assertSame(accessor, Accessor.of(row, i));
       assertTrue(accessor.accepts(row));
       assertEquals(norm(library.read(row, i)), norm(accessor.read(row)));
       assertEquals(library.isPresent(row, i), accessor.present(row));

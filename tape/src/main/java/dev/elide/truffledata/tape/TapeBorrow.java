@@ -1,20 +1,13 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.Assumption;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.Truffle;
-import org.jspecify.annotations.Nullable;
-
 /**
  * A document borrowed from a {@link TapeSession}: it reads session storage that the session's next
- * call overwrites, so the session ends the borrow (closing this owner and invalidating its
- * assumption) before that call. Views captured from a borrow throw afterwards, in interpreted and
- * compiled code alike. Session backends create one per borrowed decode.
+ * call overwrites, so the session ends the borrow before that call. Views captured from a borrow
+ * throw afterwards, in interpreted and compiled code alike.
  */
 public final class TapeBorrow extends TapeOwner {
   private final TapeLexical lexical;
   private final TapeFormat format;
-  private @Nullable Assumption alive;
 
   /** A borrow of the session's current document, confined to the calling thread. */
   public TapeBorrow(TapeReader tape, TapeFormat format) {
@@ -34,11 +27,8 @@ public final class TapeBorrow extends TapeOwner {
   }
 
   @Override
-  @TruffleBoundary
-  public Assumption assumption() {
-    check();
-    if (alive == null) alive = Truffle.getRuntime().createAssumption(format.name + " borrow alive");
-    return alive;
+  protected String assumptionName() {
+    return format.name + " borrow alive";
   }
 
   @Override
@@ -60,6 +50,6 @@ public final class TapeBorrow extends TapeOwner {
 
   /** Ends the borrow: every view of it fails from now on. */
   void end() {
-    if (markClosed() && alive != null) alive.invalidate();
+    markClosed();
   }
 }

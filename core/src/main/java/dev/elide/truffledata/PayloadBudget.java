@@ -1,6 +1,5 @@
 package dev.elide.truffledata;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -41,7 +40,7 @@ public final class PayloadBudget {
     stringBytes += count;
   }
 
-  void accept(Object value, int depth) {
+  public void accept(Object value, int depth) {
     if (depth > 128) throw new ContractViolation("Value nesting budget exceeded");
     if (value instanceof String text) {
       long bytes = 2L * text.length();
@@ -60,20 +59,16 @@ public final class PayloadBudget {
         if (storage.schema() != row.schema())
           throw new ContractViolation("Payload storage schema differs from row schema");
         if (STRICT && storage != row) checkStorage(row, storage);
-        if (storage instanceof StaticLayout.Record record) record.acceptPayload(this, depth + 1);
-        else ((Batch.Row) storage).acceptPayload(this, depth + 1);
+        storage.acceptPayload(this, depth + 1);
         return;
       }
-      DataLibrary data = DataLibrary.factory().getUncached();
-      for (int i = 0; i < row.schema().size(); i++) accept(data.read(row, i), depth + 1);
+      for (int i = 0; i < row.schema().size(); i++) accept(row.readValue(i), depth + 1);
     }
   }
 
-  @TruffleBoundary
   private static void checkStorage(AbstractRow row, SnapshotStorage storage) {
-    DataLibrary data = DataLibrary.factory().getUncached();
     for (int i = 0; i < row.schema().size(); i++)
-      if (!Objects.equals(data.read(row, i), data.read(storage, i)))
-        throw new AssertionError("Payload storage differs from DataLibrary values");
+      if (!Objects.equals(row.readValue(i), storage.readValue(i)))
+        throw new AssertionError("Payload storage differs from row values");
   }
 }

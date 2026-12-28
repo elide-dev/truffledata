@@ -27,7 +27,6 @@ data_java_library(
         "src/main/java/dev/elide/truffledata/protobuf/ProtoWire.java",
         "src/main/java/dev/elide/truffledata/protobuf/RpcHandlers.java",
         "src/main/java/dev/elide/truffledata/protobuf/RpcPlan.java",
-        "src/main/java/dev/elide/truffledata/protobuf/RpcReply.java",
         "src/main/java/dev/elide/truffledata/protobuf/SlabArray.java",
         "src/main/java/dev/elide/truffledata/protobuf/SlabBytes.java",
         "src/main/java/dev/elide/truffledata/protobuf/SlabCodec.java",
@@ -42,8 +41,6 @@ data_java_library(
     deps = [
         "//core",
         "@maven//:com_google_code_gson_gson",
-        "@maven//:org_graalvm_polyglot_polyglot",
-        "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
 
@@ -86,6 +83,7 @@ java_test(
     deps = [
         ":protobuf-runtime",
         "//core",
+        "//truffle",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:org_graalvm_truffle_truffle_api",
         "@maven//:org_jspecify_jspecify",
@@ -116,6 +114,7 @@ java_library(
     deps = [
         ":protobuf-runtime",
         "//core",
+        "//truffle",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:org_graalvm_truffle_truffle_api",
         "@maven//:org_jspecify_jspecify",

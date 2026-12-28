@@ -1,10 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.interop.InteropLibrary;
-import com.oracle.truffle.api.interop.InvalidArrayIndexException;
-import com.oracle.truffle.api.library.ExportLibrary;
-import com.oracle.truffle.api.library.ExportMessage;
 import dev.elide.truffledata.*;
 import java.util.ArrayList;
 
@@ -13,12 +8,9 @@ import java.util.ArrayList;
  * the owner's arena, record elements are contiguous record-table entries. Every access checks the
  * owner; {@link #snapshot()} detaches an owned immutable copy.
  */
-@ExportLibrary(InteropLibrary.class)
 public final class TypedArray implements BorrowedArray {
   final TypedOwner owner;
-  // Element contract: a scalar kind or RECORD.
   final Field element;
-  // Slot index (scalar elements) or record-table index (record elements) of element 0.
   final long first;
   final int count;
 
@@ -40,7 +32,7 @@ public final class TypedArray implements BorrowedArray {
     return count;
   }
 
-  private long slot(int index, Field.Kind kind) {
+  long slot(int index, Field.Kind kind) {
     owner.check();
     if (index < 0 || index >= count) throw new IndexOutOfBoundsException(index);
     if (element.kind() != kind) throw new IllegalArgumentException("Element kind mismatch");
@@ -61,6 +53,10 @@ public final class TypedArray implements BorrowedArray {
 
   public String stringValue(int index) {
     return owner.text(slot(index, Field.Kind.STRING));
+  }
+
+  public byte[] utf8Value(int index) {
+    return owner.copyUtf8(slot(index, Field.Kind.STRING));
   }
 
   /** Record element; shares this array's owner. */
@@ -89,7 +85,6 @@ public final class TypedArray implements BorrowedArray {
 
   /** Owned immutable copy; record elements become rows of one {@link Batch}. */
   @Override
-  @TruffleBoundary
   public DataArray snapshot() {
     owner.check();
     Object[] values = new Object[count];
@@ -104,26 +99,5 @@ public final class TypedArray implements BorrowedArray {
       for (int i = 0; i < count; i++) values[i] = element(i);
     }
     return new DataArray(values);
-  }
-
-  @ExportMessage
-  boolean hasArrayElements() {
-    return true;
-  }
-
-  @ExportMessage
-  long getArraySize() {
-    return size();
-  }
-
-  @ExportMessage
-  boolean isArrayElementReadable(long index) {
-    return index >= 0 && index < size();
-  }
-
-  @ExportMessage
-  Object readArrayElement(long index) throws InvalidArrayIndexException {
-    if (index < 0 || index >= size()) throw InvalidArrayIndexException.create(index);
-    return element((int) index);
   }
 }

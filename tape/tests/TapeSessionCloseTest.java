@@ -4,6 +4,7 @@ import static dev.elide.truffledata.tape.TapeReader.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.oracle.truffle.api.Assumption;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,8 +63,7 @@ class TapeSessionCloseTest {
     }
 
     @Override
-    protected long textCapacity(int length, int encoding,
-        com.oracle.truffle.api.strings.TruffleString ascii) {
+    protected long textCapacity(int length, int encoding, boolean ascii) {
       throw new AssertionError("capacity requested before input budget check");
     }
 
@@ -162,7 +162,7 @@ class TapeSessionCloseTest {
     TapeSession<TapeOwner> session = session(backend);
     TapeStream<TapeOwner> stream = stream(session);
     TapeValue root = session.lendStreamed(session.guard(), stream);
-    Assumption alive = root.owner().assumption();
+    Assumption alive = TruffleTape.assumption(root.owner());
 
     List<String> events = new ArrayList<>();
     IllegalStateException[] refused = new IllegalStateException[1];
@@ -240,7 +240,7 @@ class TapeSessionCloseTest {
     // The streamed borrow is still open: its liveness assumption was never invalidated.
     assertTrue(alive.isValid(), "borrow assumption invalidated by a refused close");
     assertEquals(TapeValue.Kind.OBJECT, root.kind(), "lent view is still readable");
-    TapeOwner.CheckOpenNode.create().execute(root.owner());
+    TruffleTape.createCheckOpenNode().execute(root.owner());
 
     // The session is still usable: a subsequent close ends the streamed borrow and releases once.
     session.close();
@@ -262,7 +262,7 @@ class TapeSessionCloseTest {
     TapeSession<TapeOwner> session = session(backend);
     TapeStream<TapeOwner> stream = stream(session);
     TapeValue root = session.lendStreamed(session.guard(), stream);
-    Assumption alive = root.owner().assumption();
+    Assumption alive = TruffleTape.assumption(root.owner());
     assertEquals(TapeValue.Kind.OBJECT, root.kind());
 
     session.close();

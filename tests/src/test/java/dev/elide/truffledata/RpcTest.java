@@ -25,7 +25,7 @@ class RpcTest {
   }
 
   private static RpcPlan dynamic() throws Exception {
-    return ProtoDescriptors.compileService(null, descriptors(), SERVICE, Limits.DEFAULT, 16, MAX);
+    return ProtoDescriptors.compileService(descriptors(), SERVICE, Limits.DEFAULT, 16, MAX);
   }
 
   @Test
@@ -156,23 +156,23 @@ class RpcTest {
         ContractViolation.class,
         () ->
             ProtoDescriptors.compileService(
-                null, set.build().toByteArray(), "b.Service", Limits.DEFAULT, 8, MAX));
+                set.build().toByteArray(), "b.Service", Limits.DEFAULT, 8, MAX));
     set.setFile(1, api.addDependency("types.proto"));
     byte[] wire = set.build().toByteArray();
     assertEquals(
         "a.Item",
-        ProtoDescriptors.compileService(null, wire, "b.Service", Limits.DEFAULT, 8, MAX)
+        ProtoDescriptors.compileService(wire, "b.Service", Limits.DEFAULT, 8, MAX)
             .method("Call")
             .request()
             .name());
     assertThrows(
         ContractViolation.class,
-        () -> ProtoDescriptors.compileService(null, wire, "b.Other", Limits.DEFAULT, 8, MAX));
+        () -> ProtoDescriptors.compileService(wire, "b.Other", Limits.DEFAULT, 8, MAX));
     assertThrows(
         ContractViolation.class,
         () ->
             ProtoDescriptors.compileService(
-                null, wire, "b.Service", Limits.DEFAULT, 8, wire.length - 1));
+                wire, "b.Service", Limits.DEFAULT, 8, wire.length - 1));
     var request =
         CodeGeneratorRequest.newBuilder()
             .addAllProtoFile(set.getFileList())
@@ -211,7 +211,12 @@ class RpcTest {
                           + " 'blob':[0,255], 'children':[{'key':'k','value':{'a':9}}],"
                           + " 'u64':18446744073709551615}");
         reply =
-            method.dispatch(request, r -> RpcReply.snapshot(method.response(), handler.execute(r)));
+            method.dispatch(
+                request,
+                r ->
+                    RpcReply.snapshot(
+                        method.response(),
+                        handler.execute(dev.elide.truffledata.truffle.TruffleData.guest(r))));
       }
       var result = plan.decode(plan.encode(reply));
       assertEquals(42, result.getLong(0));

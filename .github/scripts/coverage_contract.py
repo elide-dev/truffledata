@@ -4,16 +4,26 @@ import json
 from pathlib import Path
 import sys
 
-ACCESS_CLASSES = {
-    'AbstractRow', 'DataArray', 'DataLibrary', 'DynamicRecord', 'ExactNumber',
-    'Missing', 'OwnedArray', 'PayloadBudget', 'ReadBooleanNode', 'ReadDoubleNode', 'ReadLengthNode', 'ReadLongNode',
+CORE_ACCESS_CLASSES = {
+    'AbstractRow', 'DataArray', 'ExactNumber', 'Missing', 'OwnedArray', 'PayloadBudget',
+}
+
+TRUFFLE_ACCESS_CLASSES = {
+    'DataLibrary', 'DynamicRecord', 'ReadBooleanNode', 'ReadDoubleNode', 'ReadLengthNode', 'ReadLongNode',
     # Layout-bound accessors (protobuf performance plan Task B2): AccessorTest and
     # TypedAcceptance.accessors run every method against the uncached DataLibrary.
     'Accessor', 'LibraryAccessor',
 }
 
 
-ACCESS_SOURCES = {f'core/src/main/java/dev/elide/truffledata/{name}.java' for name in ACCESS_CLASSES} | {
+ACCESS_SOURCES = (
+    {f'core/src/main/java/dev/elide/truffledata/{name}.java' for name in CORE_ACCESS_CLASSES}
+    | {f'truffle/src/main/java/dev/elide/truffledata/{name}.java' for name in TRUFFLE_ACCESS_CLASSES}
+    | {
+        f'truffle/src/main/java/dev/elide/truffledata/tape/{name}.java'
+        for name in ('TapeExportNode', 'TruffleSink', 'TypedAccess', 'TypedGuest')
+    }
+    | {
     'protobuf-runtime/src/main/java/dev/elide/truffledata/protobuf/ProtoRow.java',
     'protobuf-runtime/src/main/java/dev/elide/truffledata/protobuf/SlabRow.java',
     'protobuf-runtime/src/main/java/dev/elide/truffledata/protobuf/SlabMessage.java',
@@ -57,10 +67,10 @@ ACCESS_SOURCES = {f'core/src/main/java/dev/elide/truffledata/{name}.java' for na
     # JsonMessage.Lexical → TapeLexical; JavaSink, TruffleSink and the tapes keep their names;
     # TapeSession, TapeStream and TapeFormat hold what JsonSession and JsonStream shared.
     f'tape/src/main/java/dev/elide/truffledata/tape/{name}.java' for name in (
-        'HeapTape', 'TapeReader', 'SvmTape', 'SegmentTape', 'AliasExport', 'HeapValueTape', 'JavaSink', 'OwnerStateException', 'TapeBorrow', 'TapeExportNode',
+        'HeapTape', 'TapeReader', 'SvmTape', 'SegmentTape', 'AliasExport', 'HeapValueTape', 'JavaSink', 'OwnerStateException', 'TapeBorrow', 'TapeExport',
         'TapeDecimals', 'TapeFormat', 'TapeKey', 'TapeLexical', 'TapeMember', 'TapeOwner', 'TapeSession', 'TapeSink', 'TapeSnapshot',
-        'TapeStream', 'TapeText', 'TapeTextArena', 'TapeValue', 'TruffleSink',
-        'TypedAccess', 'TypedArray', 'TypedGuest', 'TypedLayout', 'TypedOwner', 'TypedRecord',
+        'TapeStream', 'TapeText', 'TapeTextArena', 'TapeValue',
+        'TypedArray', 'TypedLayout', 'TypedOwner', 'TypedRecord',
         # Java producers' compact-tape writer (the Java YAML kernel, #41).
         'TapeBuilder',
     )
@@ -106,7 +116,7 @@ ACCESS_SOURCES = {f'core/src/main/java/dev/elide/truffledata/{name}.java' for na
         # The structural index every parse path frames records over, and its built-in kernel.
         'kernel/BlockStep', 'kernel/CsvIndex', 'kernel/CsvIndexer', 'kernel/SwarIndexer',
     )
-}
+})
 
 # Interfaces with only abstract methods have an LCOV record but no executable method. Any method
 # they gain is enforced like every other access method.
@@ -341,7 +351,7 @@ SVM_ONLY_METHODS = {
         'JsonSession$SvmBackend::validate ([B)V',
         'JsonSession$SvmBackend::call ([BIIILdev/elide/truffledata/json/JsonSession$SvmTextArena;)V',
         'JsonSession$SvmBackend::decode (Ljava/lang/foreign/MemorySegment;J)V',
-        'JsonSession$SvmBackend::textCapacity (IILcom/oracle/truffle/api/strings/TruffleString;)J',
+        'JsonSession$SvmBackend::textCapacity (IIZ)J',
         'JsonSession$SvmBackend::textArena ([B)Ldev/elide/truffledata/tape/TapeTextArena;',
         'JsonSession$SvmBackend::borrow ()Ldev/elide/truffledata/tape/TapeBorrow;',
         'JsonSession$SvmBackend::retain ()Ldev/elide/truffledata/json/JsonMessage;',
@@ -367,15 +377,15 @@ SVM_ONLY_METHODS = {
     **_tape_methods('TapeSession', 'TapeSession$Backend::criticalDecodes ()J'),
     # A borrow's assumption is requested only by cached compiled reads of a borrowed view
     # (CompiledReads.borrowed on SVM); the JVM coverage lane runs no compiled code. (Was JsonBorrow.)
-    **_tape_methods('TapeBorrow', 'TapeBorrow::assumption ()Lcom/oracle/truffle/api/Assumption;'),
+    **_tape_methods('TapeBorrow', 'TapeBorrow::assumptionName ()Ljava/lang/String;'),
     # Strings over a session text arena: written only by static-image session parses whose sink
-    # asks for shared text (SvmAcceptance.textArenas); JVM sessions write no text arena. (Was
-    # JsonTextArena::string; array() is the static-image backend's view of the same array.)
+    # asks for shared text (SvmAcceptance.textArenas); JVM sessions write no text arena.
     **_tape_methods(
         'TapeTextArena',
-        'TapeTextArena::string (JLcom/oracle/truffle/api/strings/TruffleString$Encoding;)'
-        'Lcom/oracle/truffle/api/strings/TruffleString;',
         'TapeTextArena::array ()[B',
+        'TapeTextArena::rawArray ()[B',
+        'TapeTextArena::rawEntry (J)J',
+        'TapeTextArena::markShared ()V',
     ),
     # Static typed plans: compile throws from requireRuntime on the JVM (JvmScopedTest asserts it);
     # JVM plans compile through JsonJvm and its own backend instead.
@@ -452,29 +462,19 @@ JVM_UNREACHABLE_METHODS = {
     **_tape_methods('AliasExport', 'AliasExport$1::lexicalByte (J)B'),
     # Defensive export guards, built outside the hot loop: decoders cap nesting below MAX_DEPTH and
     # publish only known node kinds, so no decoded tape reaches either.
-    **_tape_methods('TapeExportNode',
-        'TapeExportNode::depthLimit (Ldev/elide/truffledata/tape/TapeOwner;)Ljava/lang/IllegalStateException;',
-        'TapeExportNode::unknownKind (Ldev/elide/truffledata/tape/TapeOwner;)Ljava/lang/IllegalStateException;'),
-    # Native typed tables always use HotSpot's exact native segment class; these fallbacks are
-    # present for other JVM implementations, matching the JSON typed owner.
-    **_yaml_methods('JvmTypedOwner',
-        'JvmTypedOwner::readOtherLong (Ljava/lang/foreign/MemorySegment;J)J',
-        'JvmTypedOwner::readOtherInt (Ljava/lang/foreign/MemorySegment;J)I'),
+    'truffle/src/main/java/dev/elide/truffledata/tape/TapeExportNode.java': {
+        'dev/elide/truffledata/tape/TapeExportNode::depthLimit (Ldev/elide/truffledata/tape/TapeOwner;)Ljava/lang/IllegalStateException;',
+        'dev/elide/truffledata/tape/TapeExportNode::unknownKind (Ldev/elide/truffledata/tape/TapeOwner;)Ljava/lang/IllegalStateException;',
+    },
+    # Compiled-code fallback for a non-constant TypedAccess: the interpreter reports every value as a
+    # partial-evaluation constant (so it takes walkExploded), and the coverage lane excludes JIT.
+    # Exercised on SVM by the dynamic NestedReads root in json/tests/CompiledReads.java.
+    'truffle/src/main/java/dev/elide/truffledata/tape/TypedAccess.java': {
+        'dev/elide/truffledata/tape/TypedAccess::walk (Ldev/elide/truffledata/tape/TypedRecord;)J',
+    },
     # The borrowed lexical holder owns no native result and is never released independently.
     # Retained results override run() with the actual release, covered by YamlIntegrationTest.
     **_yaml_methods('JvmSessionBackend', 'JvmSessionBackend$Storage::run ()V'),
-    # Compiled-code fallback for a non-constant TypedAccess: the interpreter reports every value as a
-    # partial-evaluation constant (so it takes walkExploded), and the coverage lane excludes JIT.
-    # Exercised on SVM by the dynamic NestedReads root in json/tests/CompiledReads.java. (Was
-    # JsonRecord::walk.)
-    **_tape_methods('TypedRecord', 'TypedRecord::walk (Ldev/elide/truffledata/tape/TypedAccess;)J'),
-    # Fallbacks for a segment that is not HotSpot's native segment class. Typed tables are always
-    # reinterpreted native segments, so on HotSpot only the exact-class fast path runs.
-    **_json_methods(
-        'JvmTypedOwner',
-        'JvmTypedOwner::readOtherLong (Ljava/lang/foreign/MemorySegment;J)J',
-        'JvmTypedOwner::readOtherInt (Ljava/lang/foreign/MemorySegment;J)I',
-    ),
 }
 
 def analyze(text):

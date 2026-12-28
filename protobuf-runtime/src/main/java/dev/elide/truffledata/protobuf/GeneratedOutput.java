@@ -127,12 +127,10 @@ public final class GeneratedOutput {
 
   public static long integer(Object value) {
     if (value instanceof Long number) return number;
-    try {
-      return com.oracle.truffle.api.interop.InteropLibrary.getUncached()
-          .asBigInteger(value)
-          .longValue();
-    } catch (com.oracle.truffle.api.interop.UnsupportedMessageException invalid) {
-      throw new ContractViolation("Expected exact integer");
+    if (value instanceof ExactNumber exact) {
+      var big = exact.boundedInteger();
+      if (big != null) return big.longValue();
     }
+    throw new ContractViolation("Expected exact integer");
   }
 }

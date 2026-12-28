@@ -212,7 +212,7 @@ final class TypedAcceptance {
             }
             Acceptance.rejects(() -> row.getLong(2), IndexOutOfBoundsException.class);
             accessors(row);
-            var accessor = row.accessor(0);
+            var accessor = Accessor.of(row, 0);
             Acceptance.check(!accessor.accepts(expected), "accessor rejects another layout");
             Acceptance.rejects(() -> accessor.read(expected), ContractViolation.class);
             parsed.close();
@@ -2105,8 +2105,9 @@ final class TypedAcceptance {
   static void accessors(AbstractRow row) {
     for (int i = 0; i < row.schema().size(); i++) {
       int ordinal = i;
-      Accessor accessor = row.accessor(i);
-      Acceptance.check(accessor == row.accessor(i) && accessor.accepts(row), "accessor identity");
+      Accessor accessor = Accessor.of(row, i);
+      Acceptance.check(
+          accessor == Accessor.of(row, i) && accessor.accepts(row), "accessor identity");
       equal(DATA.read(row, i), accessor.read(row));
       Acceptance.check(DATA.isPresent(row, i) == accessor.present(row), "accessor presence");
       same(outcome(() -> DATA.readLong(row, ordinal)), outcome(() -> accessor.readLong(row)));
@@ -2119,6 +2120,8 @@ final class TypedAcceptance {
   }
 
   static void equal(Object expected, Object actual) {
+    expected = dev.elide.truffledata.truffle.TruffleData.unwrap(expected);
+    actual = dev.elide.truffledata.truffle.TruffleData.unwrap(actual);
     if (expected instanceof AbstractRow a && actual instanceof AbstractRow b) {
       Acceptance.check(a.schema().size() == b.schema().size(), "typed schema width");
       for (int i = 0; i < a.schema().size(); i++) {

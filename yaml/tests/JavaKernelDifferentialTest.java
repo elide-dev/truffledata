@@ -646,7 +646,7 @@ final class JavaKernelDifferentialTest {
   static String guest(YamlSession session, com.oracle.truffle.api.strings.TruffleString text) {
     try {
       dev.elide.truffledata.tape.JavaSink sink = new dev.elide.truffledata.tape.JavaSink();
-      session.parse(text, sink);
+      dev.elide.truffledata.truffle.TruffleTape.parse(session, text, sink);
       return String.valueOf(sink.result());
     } catch (RuntimeException failure) {
       return "reject " + category(failure);

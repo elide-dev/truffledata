@@ -4,6 +4,7 @@ import static dev.elide.truffledata.protobuf.ProtoPlan.Kind.*;
 import static dev.elide.truffledata.protobuf.SlabFormat.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.elide.truffledata.Accessor;
 import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.Limits;
 import dev.elide.truffledata.OwnedArray;
@@ -228,12 +229,12 @@ class ProjectionTest {
       assertSame(nested.schema(), standalone.schema());
       var first = rootFirst ? standalone : nested;
       var second = rootFirst ? nested : standalone;
-      var a = first.accessor(0);
-      var b = second.accessor(0);
+      var a = Accessor.of(first, 0);
+      var b = Accessor.of(second, 0);
       assertTrue(a.accepts(first));
       assertTrue(b.accepts(second));
       assertNotSame(a, b);
-      assertSame(a, first.accessor(0));
+      assertSame(a, Accessor.of(first, 0));
       assertEquals(first.getLong(0), a.readLong(first));
       assertEquals(second.getLong(0), b.readLong(second));
       assertFalse(a.accepts(second));
@@ -271,7 +272,7 @@ class ProjectionTest {
     assertThrows(ContractViolation.class, () -> array.get(0));
     assertThrows(ContractViolation.class, () -> message.get(1));
     assertThrows(ContractViolation.class, () -> message.stringLength(1));
-    assertThrows(ContractViolation.class, () -> message.accessor(1).length(message));
+    assertThrows(ContractViolation.class, () -> Accessor.of(message, 1).length(message));
     assertThrows(ContractViolation.class, () -> message.get(2));
     assertThrows(ContractViolation.class, () -> message.getSize(4));
     assertThrows(ContractViolation.class, message::encode);

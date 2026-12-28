@@ -1,13 +1,11 @@
 package dev.elide.truffledata;
 
-import com.oracle.truffle.api.interop.TruffleObject;
-
 /**
  * Durable immutable array of normalized values. Implementations own their storage and all elements;
  * neither access nor ownership transfer depends on an external lease. A byte array exposes unsigned
  * INT64 elements in 0..255 and can copy its primitive storage directly.
  */
-public interface OwnedArray extends TruffleObject {
+public interface OwnedArray {
   int size();
 
   Object get(int index);

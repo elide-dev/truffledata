@@ -15,6 +15,8 @@ import dev.elide.truffledata.protobuf.ProtoAccess;
 import dev.elide.truffledata.protobuf.ProtoPlan;
 import dev.elide.truffledata.protobuf.ProtoRow;
 import dev.elide.truffledata.protobuf.ProtobufAdapter;
+import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleProto;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
@@ -111,9 +113,12 @@ public final class JitMatrix {
                   test.receiver() instanceof Object[] variants
                       ? variants[i % variants.length]
                       : test.receiver();
-              Object actual = target.call(receiver);
-              if (!test.expected().equals(actual))
-                throw new AssertionError(test.name() + ": " + actual + " != " + test.expected());
+              Object actual =
+                  dev.elide.truffledata.truffle.TruffleData.unwrap(target.call(receiver));
+              Object expected =
+                  dev.elide.truffledata.truffle.TruffleData.unwrap(test.expected());
+              if (!expected.equals(actual))
+                throw new AssertionError(test.name() + ": " + actual + " != " + expected);
             }
             if (requireCompiled && !rejects && !root.compiled)
               throw new AssertionError("No compiled execution: " + test.name());
@@ -453,7 +458,7 @@ public final class JitMatrix {
         }
         String name = "presence.Wide" + size;
         var plan =
-            new ProtoPlan.Model(
+            TruffleProto.model(
                     useStatic ? BenchmarkLanguage.current().language() : null,
                     List.of(new ProtoPlan.Type(name, false, definitions)),
                     Limits.DEFAULT,
@@ -703,7 +708,9 @@ public final class JitMatrix {
               case CLOSE -> interop.invokeMember(receiver, member);
               case INVOCABLE -> interop.isMemberInvocable(receiver, member);
               case PROTO_NESTED ->
-                  nested.readMember(nested.readArrayElement(data.read(receiver, index), 0), "name");
+                  nested.readMember(
+                      nested.readArrayElement(TruffleData.guest(data.read(receiver, index)), 0),
+                      "name");
               case PROTO_HAS -> ((ProtoAccess) protoClass.profile(receiver)).has(index);
               case READ -> data.read(receiver, index);
               case CREATE_LONG ->
@@ -717,32 +724,34 @@ public final class JitMatrix {
               case BOOLEAN -> bool.execute(receiver, index);
               case LENGTH -> length.execute(receiver, index);
               case PRESENT -> data.isPresent(receiver, index);
-              case MEMBER -> interop.readMember(receiver, member);
-              case ORDINAL -> interop.readArrayElement(receiver, index);
-              case MEMBERS -> nested.getArraySize(interop.getMembers(receiver));
-              case SIZE -> interop.getArraySize(receiver);
-              case READABLE -> interop.isArrayElementReadable(receiver, index);
-              case MEMBER_READABLE -> interop.isMemberReadable(receiver, member);
-              case HAS_MEMBERS -> interop.hasMembers(receiver);
-              case HAS_ARRAY -> interop.hasArrayElements(receiver);
-              case NULL -> interop.isNull(receiver);
-              case DISPLAY -> interop.toDisplayString(receiver, false);
-              case NUMBER -> interop.isNumber(receiver);
-              case FIT_BYTE -> interop.fitsInByte(receiver);
-              case FIT_SHORT -> interop.fitsInShort(receiver);
-              case FIT_INT -> interop.fitsInInt(receiver);
-              case FIT_LONG -> interop.fitsInLong(receiver);
-              case FIT_FLOAT -> interop.fitsInFloat(receiver);
-              case FIT_DOUBLE -> interop.fitsInDouble(receiver);
-              case FIT_BIG -> interop.fitsInBigInteger(receiver);
-              case BYTE -> interop.asByte(receiver);
-              case SHORT -> interop.asShort(receiver);
-              case INT -> interop.asInt(receiver);
-              case AS_LONG -> interop.asLong(receiver);
-              case FLOAT -> interop.asFloat(receiver);
-              case AS_DOUBLE -> interop.asDouble(receiver);
-              case BIG -> interop.asBigInteger(receiver);
-              case NESTED -> nested.readArrayElement(data.read(receiver, index), 0);
+              case MEMBER -> interop.readMember(TruffleData.guest(receiver), member);
+              case ORDINAL -> interop.readArrayElement(TruffleData.guest(receiver), index);
+              case MEMBERS -> nested.getArraySize(interop.getMembers(TruffleData.guest(receiver)));
+              case SIZE -> interop.getArraySize(TruffleData.guest(receiver));
+              case READABLE -> interop.isArrayElementReadable(TruffleData.guest(receiver), index);
+              case MEMBER_READABLE ->
+                  interop.isMemberReadable(TruffleData.guest(receiver), member);
+              case HAS_MEMBERS -> interop.hasMembers(TruffleData.guest(receiver));
+              case HAS_ARRAY -> interop.hasArrayElements(TruffleData.guest(receiver));
+              case NULL -> interop.isNull(TruffleData.guest(receiver));
+              case DISPLAY -> interop.toDisplayString(TruffleData.guest(receiver), false);
+              case NUMBER -> interop.isNumber(TruffleData.guest(receiver));
+              case FIT_BYTE -> interop.fitsInByte(TruffleData.guest(receiver));
+              case FIT_SHORT -> interop.fitsInShort(TruffleData.guest(receiver));
+              case FIT_INT -> interop.fitsInInt(TruffleData.guest(receiver));
+              case FIT_LONG -> interop.fitsInLong(TruffleData.guest(receiver));
+              case FIT_FLOAT -> interop.fitsInFloat(TruffleData.guest(receiver));
+              case FIT_DOUBLE -> interop.fitsInDouble(TruffleData.guest(receiver));
+              case FIT_BIG -> interop.fitsInBigInteger(TruffleData.guest(receiver));
+              case BYTE -> interop.asByte(TruffleData.guest(receiver));
+              case SHORT -> interop.asShort(TruffleData.guest(receiver));
+              case INT -> interop.asInt(TruffleData.guest(receiver));
+              case AS_LONG -> interop.asLong(TruffleData.guest(receiver));
+              case FLOAT -> interop.asFloat(TruffleData.guest(receiver));
+              case AS_DOUBLE -> interop.asDouble(TruffleData.guest(receiver));
+              case BIG -> interop.asBigInteger(TruffleData.guest(receiver));
+              case NESTED ->
+                  nested.readArrayElement(TruffleData.guest(data.read(receiver, index)), 0);
             };
       } catch (UnknownIdentifierException e) {
         result = Failure.UNKNOWN;

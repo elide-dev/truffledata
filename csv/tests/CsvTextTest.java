@@ -8,6 +8,7 @@ import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,7 +53,7 @@ final class CsvTextTest {
           assertTrue(text.contentEquals(utf8(expected)));
           assertEquals(
               TruffleString.fromJavaStringUncached(expected, TruffleString.Encoding.UTF_8),
-              text.toTruffleString());
+              TruffleData.toTruffleString(text));
           byte[] copy = new byte[text.length() + 2];
           text.copyTo(copy, 1);
           assertArrayEquals(utf8(expected), java.util.Arrays.copyOfRange(copy, 1, copy.length - 1));
@@ -124,7 +125,7 @@ final class CsvTextTest {
         () -> text.copyTo(new byte[64], 0),
         () -> sink.add(text.contentEquals(new byte[0])),
         () -> sink.add(text.toString()),
-        () -> sink.add(text.toTruffleString()),
+        () -> sink.add(TruffleData.toTruffleString(text)),
         () -> sink.add(text.hashCode()),
         () -> sink.add(text.equals(other)),
         () -> sink.add(other.equals(text)));
@@ -141,7 +142,7 @@ final class CsvTextTest {
     assertEquals("Zürich", fetched.toString());
     assertEquals(7, fetched.length()); // bytes fetched into the text before the close
     try (Context context = Context.newBuilder().allowHostAccess(HostAccess.ALL).build()) {
-      Value name = context.asValue(batch).getArrayElement(0).getMember("name");
+      Value name = context.asValue(TruffleData.guest(batch)).getArrayElement(0).getMember("name");
       assertEquals("ann", name.asString());
       batch.close();
       assertTrue(name.isString());
@@ -219,13 +220,14 @@ final class CsvTextTest {
     Object generic = data.read(CsvPlan.generic(CsvFormat.RFC4180).withTextCells(true).parse(input).row(0), 0);
     assertInstanceOf(CsvText.class, generic);
     try (Context context = Context.newBuilder().allowHostAccess(HostAccess.ALL).build()) {
-      Value row = context.asValue(texts.parse(input)).getArrayElement(0);
+      Value row = context.asValue(TruffleData.guest(texts.parse(input))).getArrayElement(0);
       Value name = row.getMember("name");
       assertTrue(name.isString());
       assertEquals("ann", name.asString());
       assertEquals("ann", name.toString());
       assertEquals("ann", row.getArrayElement(0).asString());
-      Value standalone = context.asValue(texts.parse(input).row(0).getText(0));
+      Value standalone =
+          context.asValue(TruffleData.guest(texts.parse(input).row(0).getText(0)));
       assertTrue(standalone.isString());
       assertEquals("ann", standalone.asString());
     }
@@ -270,11 +272,12 @@ final class CsvTextTest {
     for (int r = 0; r < batch.size(); r++)
       for (int c = 0; c < 3; c++) {
         CsvText text = batch.row(r).getText(c);
+        Object guest = TruffleData.guest(text);
         String expected = batch.row(r).getString(c);
-        assertTrue(interop.isString(text));
-        assertEquals(expected, interop.asString(text));
-        assertEquals(expected, interop.asTruffleString(text).toJavaStringUncached());
-        assertEquals(expected, interop.toDisplayString(text, false));
+        assertTrue(interop.isString(guest));
+        assertEquals(expected, interop.asString(guest));
+        assertEquals(expected, interop.asTruffleString(guest).toJavaStringUncached());
+        assertEquals(expected, interop.toDisplayString(guest, false));
       }
   }
 }

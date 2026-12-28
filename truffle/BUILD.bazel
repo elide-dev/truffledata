@@ -1,0 +1,52 @@
+load("//bazel:java.bzl", "data_java_library")
+
+package(default_visibility = ["//visibility:public"])
+
+data_java_library(
+    name = "truffle",
+    srcs = [
+        "src/main/java/dev/elide/truffledata/Accessor.java",
+        "src/main/java/dev/elide/truffledata/CoreDataExports.java",
+        "src/main/java/dev/elide/truffledata/DataLibrary.java",
+        "src/main/java/dev/elide/truffledata/DynamicRecord.java",
+        "src/main/java/dev/elide/truffledata/GuestViews.java",
+        "src/main/java/dev/elide/truffledata/LibraryAccessor.java",
+        "src/main/java/dev/elide/truffledata/ReadBooleanNode.java",
+        "src/main/java/dev/elide/truffledata/ReadDoubleNode.java",
+        "src/main/java/dev/elide/truffledata/ReadLengthNode.java",
+        "src/main/java/dev/elide/truffledata/ReadLongNode.java",
+        "src/main/java/dev/elide/truffledata/StaticLayout.java",
+        "src/main/java/dev/elide/truffledata/TruffleRow.java",
+        "src/main/java/dev/elide/truffledata/TruffleValues.java",
+        "src/main/java/dev/elide/truffledata/package-info.java",
+        "src/main/java/dev/elide/truffledata/protobuf/ProtoTruffleExports.java",
+        "src/main/java/dev/elide/truffledata/protobuf/package-info.java",
+        "src/main/java/dev/elide/truffledata/tape/TapeExportNode.java",
+        "src/main/java/dev/elide/truffledata/tape/TapeTextBridge.java",
+        "src/main/java/dev/elide/truffledata/tape/TapeTruffleExports.java",
+        "src/main/java/dev/elide/truffledata/tape/TruffleSink.java",
+        "src/main/java/dev/elide/truffledata/tape/TypedAccess.java",
+        "src/main/java/dev/elide/truffledata/tape/TypedGuest.java",
+        "src/main/java/dev/elide/truffledata/tape/package-info.java",
+        "src/main/java/dev/elide/truffledata/truffle/TruffleData.java",
+        "src/main/java/dev/elide/truffledata/truffle/TruffleProto.java",
+        "src/main/java/dev/elide/truffledata/truffle/TruffleTape.java",
+        "src/main/java/dev/elide/truffledata/truffle/package-info.java",
+    ],
+    deps = [
+        "//core",
+        "//protobuf-runtime",
+        "//tape",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@myna//:values",
+    ],
+)
+
+filegroup(
+    name = "sources",
+    srcs = glob(["src/main/java/**/*.java"]),
+)
+
+exports_files(["BUILD.bazel"])

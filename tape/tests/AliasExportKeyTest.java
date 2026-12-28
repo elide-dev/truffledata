@@ -3,7 +3,6 @@ package dev.elide.truffledata.tape;
 import static dev.elide.truffledata.tape.TapeReader.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.oracle.truffle.api.Assumption;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,8 +32,8 @@ final class AliasExportKeyTest {
     }
 
     @Override
-    public Assumption assumption() {
-      return Assumption.ALWAYS_VALID;
+    protected boolean alwaysValid() {
+      return true;
     }
 
     @Override

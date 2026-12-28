@@ -16,6 +16,7 @@ import dev.elide.truffledata.csv.CsvPlan;
 import dev.elide.truffledata.csv.CsvReader;
 import dev.elide.truffledata.csv.CsvSink;
 import dev.elide.truffledata.csv.CsvText;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -59,8 +60,9 @@ public final class SvmAcceptance {
     var data = DataLibrary.factory().getUncached();
     require(data.read(batch.row(0), 0).equals("say \"hi\""), "escaped DataLibrary read");
     var interop = InteropLibrary.getUncached();
-    require(interop.getArraySize(batch) == 2, "interop rows");
-    Object row = interop.readArrayElement(batch, 0);
+    Object guestBatch = TruffleData.guest(batch);
+    require(interop.getArraySize(guestBatch) == 2, "interop rows");
+    Object row = interop.readArrayElement(guestBatch, 0);
     require(interop.asString(interop.readMember(row, "name")).equals("say \"hi\""), "interop asString");
     require(interop.asString(interop.readArrayElement(row, 1)).equals("a,b\nc"), "interop element");
     var positional = Csv.parse(utf8("a,b\n"), CsvFormat.RFC4180.withHeader(false));
@@ -235,7 +237,9 @@ public final class SvmAcceptance {
             byte[] copy = new byte[value.length()];
             value.copyTo(copy, 0);
             require(value.contentEquals(copy), "contentEquals");
-            require(value.toTruffleString().toJavaStringUncached().equals(value.toString()), "views");
+            require(
+                TruffleData.toTruffleString(value).toJavaStringUncached().equals(value.toString()),
+                "views");
             events.add(column + "=" + new String(copy, StandardCharsets.UTF_8));
           }
 

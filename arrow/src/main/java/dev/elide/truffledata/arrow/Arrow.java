@@ -1,6 +1,5 @@
 package dev.elide.truffledata.arrow;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Constraints;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
@@ -42,7 +41,6 @@ public final class Arrow {
   }
 
   /** Decode a defensive copy. Mutating the source afterwards never changes the batch. */
-  @TruffleBoundary
   public ArrowBatch decode(byte[] input) {
     checkThread();
     checkSize(input.length);
@@ -53,7 +51,6 @@ public final class Arrow {
    * Retains the caller's array. The caller must keep it immutable through all aliases from entry
    * until batch close. Native code borrows the array only for the validation call.
    */
-  @TruffleBoundary
   public ArrowBatch borrow(byte[] input) {
     checkThread();
     checkSize(input.length);
@@ -88,7 +85,6 @@ public final class Arrow {
   /**
    * Encode typed source columns in order. Their backing arrays must stay stable during the call.
    */
-  @TruffleBoundary
   public byte[] encode(ArrowColumn... columns) {
     byte[] input = new byte[workspaceSize(columns)];
     pack(input, columns);
@@ -96,7 +92,6 @@ public final class Arrow {
   }
 
   /** Exact workspace bytes for the current source values, excluding the final output. */
-  @TruffleBoundary
   public int workspaceSize(ArrowColumn... columns) {
     checkThread();
     if (columns.length > MAX_COLUMNS) throw new IllegalArgumentException("Too many Arrow columns");
@@ -119,7 +114,6 @@ public final class Arrow {
    * and the source arrays. The workspace retains raw values, including null slots. Returns the
    * required output size, leaving an undersized output untouched.
    */
-  @TruffleBoundary
   public int encode(byte[] workspace, byte[] out, ArrowColumn... columns) {
     int required = workspaceSize(columns);
     checkSize(workspace.length);
@@ -140,7 +134,6 @@ public final class Arrow {
   }
 
   /** Encode directly from a live batch without constructing rows or materializing its columns. */
-  @TruffleBoundary
   public byte[] encode(ArrowBatch batch) {
     checkThread();
     return encode(batch.bytes(), batch.directory, true);
@@ -156,7 +149,6 @@ public final class Arrow {
   }
 
   /** Returns the required size. If the output is too small the caller must retry. */
-  @TruffleBoundary
   public int encode(ArrowBatch batch, byte[] out) {
     checkThread();
     byte[] input = batch.bytes();

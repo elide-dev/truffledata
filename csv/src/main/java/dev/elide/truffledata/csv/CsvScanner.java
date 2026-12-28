@@ -1,7 +1,5 @@
 package dev.elide.truffledata.csv;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.TruffleOptions;
 import dev.elide.truffledata.csv.kernel.CsvIndexer;
 import org.jspecify.annotations.Nullable;
 
@@ -21,6 +19,11 @@ final class CsvScanner {
     /** {@code start} is the record's first byte, {@code end} the offset after its terminator. */
     boolean record(long[] spans, int count, int start, int end); // false: stop before this record
   }
+
+  // Set by the Native Image builder during build-time initialization, not host machine state.
+  @SuppressWarnings("TruffleHostValueInImageHeap")
+  private static final boolean AOT =
+      System.getProperty("org.graalvm.nativeimage.imagecode") != null;
 
   private static final byte CR = '\r';
   private static final byte LF = '\n';
@@ -290,13 +293,11 @@ final class CsvScanner {
     return syntax(recordBase + ordinal + 1, byteBase + offset, reason);
   }
 
-  @TruffleBoundary
   static IllegalArgumentException syntax(long record, long offset, String reason) {
     return new IllegalArgumentException(
         "CSV syntax at record " + record + ", byte " + offset + ": " + reason);
   }
 
-  @TruffleBoundary
   static IllegalArgumentException limit(String name) {
     return new IllegalArgumentException("CSV resource limit: " + name);
   }
@@ -342,7 +343,7 @@ final class CsvScanner {
       int q = i;
       while (q < to && input[q] != quote) q++;
       int run = q < to ? q + 1 - i : q - i;
-      if (TruffleOptions.AOT && run <= 16) {
+      if (AOT && run <= 16) {
         for (int k = 0; k < run; k++) target[out + k] = input[i + k];
       } else {
         System.arraycopy(input, i, target, out, run);

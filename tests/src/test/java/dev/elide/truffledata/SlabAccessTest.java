@@ -72,10 +72,10 @@ class SlabAccessTest {
     assertSame(row.get(8), row.get(8));
     assertSame(row.get(14), row.get(14));
     assertEquals(3, row.stringLength(14));
-    assertEquals(3, row.accessor(14).length(row));
+    assertEquals(3, Accessor.of(row, 14).length(row));
     assertEquals(2, row.getSize(8));
-    assertEquals(2, row.accessor(8).length(row));
-    assertEquals(3, row.accessor(2).length(row));
+    assertEquals(2, Accessor.of(row, 8).length(row));
+    assertEquals(3, Accessor.of(row, 2).length(row));
     var items = (OwnedArray) row.get(8);
     var bytes = (OwnedArray) row.get(2);
     assertSame(items, Values.normalize(items));
@@ -86,13 +86,14 @@ class SlabAccessTest {
     byte[] copied = new byte[3];
     bytes.copyBytesTo(copied, 0);
     assertArrayEquals(new byte[] {'a', 'b', 'c'}, copied);
-    for (Object array : new Object[] {items, bytes}) {
+    for (OwnedArray raw : new OwnedArray[] {items, bytes}) {
+      Object array = dev.elide.truffledata.truffle.TruffleData.guest(raw);
       var io = InteropLibrary.getUncached(array);
       assertTrue(io.hasArrayElements(array));
       assertTrue(io.isArrayElementReadable(array, 0));
       assertFalse(io.isArrayElementReadable(array, -1));
-      assertEquals(((OwnedArray) array).size(), io.getArraySize(array));
-      assertEquals(((OwnedArray) array).get(0), io.readArrayElement(array, 0));
+      assertEquals(raw.size(), io.getArraySize(array));
+      assertEquals(raw.get(0), io.readArrayElement(array, 0));
       assertThrows(InvalidArrayIndexException.class, () -> io.readArrayElement(array, -1));
     }
     row.close();
@@ -113,16 +114,16 @@ class SlabAccessTest {
     assertEquals(0.0, empty.getDouble(11));
     assertFalse(empty.getBoolean(13));
     assertEquals(0, empty.getSize(8));
-    assertEquals(0, empty.accessor(2).length(empty));
+    assertEquals(0, Accessor.of(empty, 2).length(empty));
     assertEquals(0, empty.stringLength(14));
     assertThrows(ContractViolation.class, () -> row.getSize(0));
     assertThrows(ContractViolation.class, () -> row.stringLength(0));
     assertThrows(ContractViolation.class, () -> row.getLong(8));
     assertThrows(ContractViolation.class, () -> row.getDouble(8));
     assertThrows(ContractViolation.class, () -> row.getBoolean(8));
-    assertThrows(UnexpectedResultException.class, () -> row.accessor(14).readLong(row));
-    assertThrows(UnexpectedResultException.class, () -> row.accessor(14).readDouble(row));
-    assertThrows(UnexpectedResultException.class, () -> row.accessor(14).readBoolean(row));
+    assertThrows(UnexpectedResultException.class, () -> Accessor.of(row, 14).readLong(row));
+    assertThrows(UnexpectedResultException.class, () -> Accessor.of(row, 14).readDouble(row));
+    assertThrows(UnexpectedResultException.class, () -> Accessor.of(row, 14).readBoolean(row));
   }
 
   /**
@@ -189,13 +190,13 @@ class SlabAccessTest {
       child, grandchild, standaloneChild, standalone, root, projected, projectedChild, runtimeRoot
     };
     for (int ordinal = 0; ordinal < childPlan.size(); ordinal++) {
-      Accessor exact = child.accessor(ordinal);
-      assertSame(exact, standaloneChild.accessor(ordinal));
+      Accessor exact = Accessor.of(child, ordinal);
+      assertSame(exact, Accessor.of(standaloneChild, ordinal));
       assertSame(child.getClass(), exact.exactRowClass);
       assertTrue(exact.accepts(child) && exact.accepts(grandchild));
       assertTrue(exact.accepts(standaloneChild));
       // The root of the same type, projected rows and runtime rows are other layouts.
-      Accessor rootExact = standalone.accessor(ordinal);
+      Accessor rootExact = Accessor.of(standalone, ordinal);
       assertNotSame(exact, rootExact);
       assertSame(standalone.getClass(), rootExact.exactRowClass);
       for (Object other : new Object[] {standalone, root, projected, projectedChild, runtimeRoot}) {
@@ -203,13 +204,13 @@ class SlabAccessTest {
         assertThrows(ContractViolation.class, () -> exact.read(other));
       }
       assertFalse(rootExact.accepts(child));
-      assertFalse(runtimeRoot.accessor(ordinal).accepts(standalone));
-      assertFalse(projectedChild.accessor(ordinal).accepts(runtimeRoot));
+      assertFalse(Accessor.of(runtimeRoot, ordinal).accepts(standalone));
+      assertFalse(Accessor.of(projectedChild, ordinal).accepts(runtimeRoot));
       for (Object candidate : rows)
         assertEquals(exact.accepts(candidate), Accessor.bound(exact, candidate));
       // The generic slot of the shared layout still accepts every row of its (layout, type); the
       // generated accessor is the strict side, and both agree on every value.
-      Accessor generic = projectedChild.accessor(ordinal);
+      Accessor generic = Accessor.of(projectedChild, ordinal);
       assertNull(generic.exactRowClass);
       assertTrue(generic.accepts(child));
       // The generic slot is bound to its layout, the generated accessor to the type: the same
@@ -232,7 +233,7 @@ class SlabAccessTest {
     // Root reads agree with the generic root for every Sample ordinal, present or absent.
     for (int ordinal = 0; ordinal < sample.size(); ordinal++) {
       int o = ordinal;
-      Accessor exact = root.accessor(o), generic = projected.accessor(o);
+      Accessor exact = Accessor.of(root, o), generic = Accessor.of(projected, o);
       assertSame(root.getClass(), exact.exactRowClass);
       assertEquals(outcome(() -> projected.get(o)), outcome(() -> root.get(o)));
       assertEquals(outcome(() -> projected.getLong(o)), outcome(() -> root.getLong(o)));
@@ -260,7 +261,7 @@ class SlabAccessTest {
     }
     assertThrows(IndexOutOfBoundsException.class, () -> root.get(sample.size()));
     assertThrows(IndexOutOfBoundsException.class, () -> root.has(-1));
-    assertThrows(IndexOutOfBoundsException.class, () -> root.accessor(sample.size()));
+    assertThrows(IndexOutOfBoundsException.class, () -> Accessor.of(root, sample.size()));
   }
 
   /** A read's value, or the class of the exception it throws; structural values compare by content. */

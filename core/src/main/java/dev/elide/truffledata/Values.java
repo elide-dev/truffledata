@@ -1,12 +1,10 @@
 package dev.elide.truffledata;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import org.jspecify.annotations.Nullable;
 
 public final class Values {
   private Values() {}
 
-  @TruffleBoundary
   public static Object normalize(@Nullable Object value) {
     if (value == null) return DataNull.INSTANCE;
     if (value instanceof Byte || value instanceof Short || value instanceof Integer)
@@ -43,7 +41,6 @@ public final class Values {
 
   // External immutable-array implementations are checked at ownership-transfer boundaries.
   // DataArray already checks each element when it takes its defensive copy.
-  @TruffleBoundary
   private static void requireOwnedArray(OwnedArray array, int depth) {
     if (depth > 128 || array.size() < 0)
       throw new ContractViolation("Array nesting or size budget");
@@ -136,20 +133,14 @@ public final class Values {
       validateExact(field, number);
   }
 
-  // Variable-size recursive walks must not expand into an unbounded guest compilation graph.
-  // Scalar validation and the compact-byte fast path remain inline; no data is copied here.
-  @TruffleBoundary
   private static void validateElements(Field element, OwnedArray array, int depth) {
     for (int i = 0; i < array.size(); i++) validate(element, array.get(i), depth + 1);
   }
 
-  @TruffleBoundary
   private static void validateBorrowedElements(Field field, BorrowedArray array, int depth) {
     for (int i = 0; i < array.size(); i++) validate(field, array.element(i), depth + 1);
   }
 
-  // Compact bytes establish every element's type, presence and range without scanning or boxing.
-  // Narrower contracts still inspect actual values: e.g. signed INT8 can accept a 0..127 payload.
   private static boolean acceptsUnsignedBytes(Field field) {
     if (field.kind() == Field.Kind.ANY) return true;
     if (field.kind() != Field.Kind.INT64) return false;
@@ -163,13 +154,10 @@ public final class Values {
     return unit == Constraints.LengthUnit.CODE_POINTS ? codePointLength(value) : value.length();
   }
 
-  // Unicode traversal and its JDK bounds-check machinery do not belong in guest compilation.
-  @TruffleBoundary
   private static int codePointLength(String value) {
     return value.codePointCount(0, value.length());
   }
 
-  @TruffleBoundary
   private static void validateExact(Field field, ExactNumber value) {
     try {
       var width = field.constraints().integer();
@@ -191,7 +179,6 @@ public final class Values {
     }
   }
 
-  @TruffleBoundary
   private static ContractViolation violation(Field field, String reason) {
     return new ContractViolation("Field '" + field.name() + "': " + reason);
   }

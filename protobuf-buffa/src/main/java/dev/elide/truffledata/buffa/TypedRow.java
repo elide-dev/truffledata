@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Schema-stable native typed view. The enclosing message owns every borrowed payload. */
 @ExportLibrary(DataLibrary.class)
-public abstract sealed class TypedRow extends AbstractRow implements ProtoAccess
+public abstract sealed class TypedRow extends TruffleRow implements ProtoAccess
     permits TypedRow.ArrayRow {
   final ViewOwner owner;
   private final ProtoPlan plan;
@@ -45,7 +45,7 @@ public abstract sealed class TypedRow extends AbstractRow implements ProtoAccess
     @Override
     public Accessor accessor(int ordinal) {
       ProtoPlan rowPlan = plan();
-      return descriptor.accessor(ArrayRow.class, ordinal, i -> new Eager(rowPlan, i));
+      return Accessor.of(descriptor, ArrayRow.class, ordinal, i -> new Eager(rowPlan, i));
     }
   }
 

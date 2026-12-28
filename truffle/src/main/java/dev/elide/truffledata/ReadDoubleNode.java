@@ -5,37 +5,32 @@ import com.oracle.truffle.api.library.CachedLibrary;
 import com.oracle.truffle.api.nodes.*;
 
 /** Bounded schema/ordinal PIC. The generic path preserves all null/type checks. */
-// This public accessor owns an independent bounded PIC and is adopted as a child by callers.
 @GenerateInline(false)
 @Introspectable
 @GenerateUncached
 @ImportStatic(Accessor.class)
-public abstract class ReadLongNode extends Node {
-  public abstract long execute(Object row, int index);
+public abstract class ReadDoubleNode extends Node {
+  public abstract double execute(Object row, int index);
 
-  public static ReadLongNode create() {
-    return ReadLongNodeGen.create();
+  public static ReadDoubleNode create() {
+    return ReadDoubleNodeGen.create();
   }
 
-  /**
-   * A layout-bound accessor: one identity guard and the representation's own loads. Rows that only
-   * offer the library-backed default accessor fall through to the library specializations.
-   */
   @Specialization(
       guards = {"index == cachedIndex", "bound(accessor, row)"},
       limit = "3")
-  static long accessed(
+  static double accessed(
       Object row,
       int index,
       @Cached("index") int cachedIndex,
       @Cached("bind(row, cachedIndex)") Accessor accessor) {
     com.oracle.truffle.api.CompilerAsserts.partialEvaluationConstant(accessor);
     try {
-      long value = accessor.readLongBound(row);
+      double value = accessor.readDoubleBound(Accessor.unwrapRow(row));
       if (Accessor.STRICT) Accessor.audit(accessor, value);
       return value;
     } catch (UnexpectedResultException e) {
-      throw new ContractViolation("Expected a present, non-null INT64");
+      throw new ContractViolation("Expected a present, non-null FLOAT64");
     }
   }
 
@@ -43,10 +38,10 @@ public abstract class ReadLongNode extends Node {
       guards = {
         "data.getSchema(row) == schema",
         "index == cachedIndex",
-        "schema.requiredLong(cachedIndex)"
+        "requiredDouble(schema, cachedIndex)"
       },
       limit = "3")
-  static long required(
+  static double required(
       Object row,
       int index,
       @CachedLibrary("row") DataLibrary data,
@@ -58,15 +53,15 @@ public abstract class ReadLongNode extends Node {
   }
 
   @Specialization(replaces = {"accessed", "required"})
-  static long generic(Object row, int index, @CachedLibrary(limit = "3") DataLibrary data) {
+  static double generic(Object row, int index, @CachedLibrary(limit = "3") DataLibrary data) {
     return checked(data, row, index);
   }
 
-  private static long checked(DataLibrary data, Object row, int index) {
+  private static double checked(DataLibrary data, Object row, int index) {
     try {
-      return data.readLong(row, index);
+      return data.readDouble(row, index);
     } catch (UnexpectedResultException e) {
-      throw new ContractViolation("Expected a present, non-null INT64");
+      throw new ContractViolation("Expected a present, non-null FLOAT64");
     }
   }
 
@@ -76,38 +71,39 @@ public abstract class ReadLongNode extends Node {
   @GenerateUncached
   @ImportStatic(Accessor.class)
   public abstract static class InlineReader extends Node {
-    public abstract long execute(Node node, Object row, int index);
+    public abstract double execute(Node node, Object row, int index);
 
     @Specialization(
         guards = {"index == cachedIndex", "bound(accessor, row)"},
         limit = "3")
-    static long accessedInline(
+    static double accessedInline(
         Object row,
         int index,
         @Cached("index") int cachedIndex,
         @Cached("bind(row, cachedIndex)") Accessor accessor) {
-      return ReadLongNode.accessed(row, index, cachedIndex, accessor);
+      return ReadDoubleNode.accessed(row, index, cachedIndex, accessor);
     }
 
     @Specialization(
         guards = {
           "data.getSchema(row) == schema",
           "index == cachedIndex",
-          "schema.requiredLong(cachedIndex)"
+          "requiredDouble(schema, cachedIndex)"
         },
         limit = "3")
-    static long requiredInline(
+    static double requiredInline(
         Object row,
         int index,
         @CachedLibrary("row") DataLibrary data,
         @Cached("data.getSchema(row)") Schema schema,
         @Cached("index") int cachedIndex) {
-      return ReadLongNode.required(row, index, data, schema, cachedIndex);
+      return ReadDoubleNode.required(row, index, data, schema, cachedIndex);
     }
 
     @Specialization(replaces = {"accessedInline", "requiredInline"})
-    static long genericInline(Object row, int index, @CachedLibrary(limit = "3") DataLibrary data) {
-      return ReadLongNode.generic(row, index, data);
+    static double genericInline(
+        Object row, int index, @CachedLibrary(limit = "3") DataLibrary data) {
+      return ReadDoubleNode.generic(row, index, data);
     }
   }
 }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -83,7 +84,7 @@ final class CsvExportTest {
             byte[] copy = new byte[bytes.length + 2];
             value.copyTo(copy, 1);
             for (int i = 0; i < bytes.length; i++) assertEquals(bytes[i], copy[i + 1]);
-            TruffleString string = value.toTruffleString();
+            TruffleString string = TruffleData.toTruffleString(value);
             assertEquals(expected, string.toJavaStringUncached());
             assertTrue(string.isValidUncached(TruffleString.Encoding.UTF_8));
             if (column == 0) {

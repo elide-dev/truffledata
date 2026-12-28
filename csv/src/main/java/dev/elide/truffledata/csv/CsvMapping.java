@@ -1,6 +1,5 @@
 package dev.elide.truffledata.csv;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -96,7 +95,6 @@ public final class CsvMapping implements AutoCloseable {
     if (!open) throw closed();
   }
 
-  @TruffleBoundary
   static IllegalStateException closed() {
     return new IllegalStateException("CSV mapping closed");
   }

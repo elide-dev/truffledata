@@ -2,10 +2,6 @@ package dev.elide.truffledata.protobuf;
 
 import static dev.elide.truffledata.protobuf.SlabFormat.*;
 
-import com.oracle.truffle.api.interop.InteropLibrary;
-import com.oracle.truffle.api.interop.InvalidArrayIndexException;
-import com.oracle.truffle.api.library.ExportLibrary;
-import com.oracle.truffle.api.library.ExportMessage;
 import dev.elide.truffledata.DataArray;
 import dev.elide.truffledata.OwnedArray;
 import java.util.Objects;
@@ -15,29 +11,28 @@ import java.util.Objects;
  * category, child type, expansion and projection outcome are decided once when the view is
  * created, so an element read is a bounds check, one slab load and the category's conversion.
  */
-@ExportLibrary(InteropLibrary.class)
 final class SlabArray implements OwnedArray {
   static final DataArray EMPTY = new DataArray(new Object[0]);
 
-  private static final int MESSAGE = 0;
-  private static final int STRING = 1;
-  private static final int BYTES = 2;
-  private static final int INT = 3;
-  private static final int UINT32 = 4;
-  private static final int LONG = 5;
-  private static final int UINT64 = 6;
-  private static final int FLOAT = 7;
-  private static final int DOUBLE = 8;
-  private static final int BOOL = 9;
+  static final int MESSAGE = 0;
+  static final int STRING = 1;
+  static final int BYTES = 2;
+  static final int INT = 3;
+  static final int UINT32 = 4;
+  static final int LONG = 5;
+  static final int UINT64 = 6;
+  static final int FLOAT = 7;
+  static final int DOUBLE = 8;
+  static final int BOOL = 9;
 
-  private final SlabMessage owner;
-  private final int list;
-  private final int count;
-  private final int width;
-  private final int category;
-  private final int childType;
-  private final boolean expandedChild;
-  private final boolean omitted;
+  final SlabMessage owner;
+  final int list;
+  final int count;
+  final int width;
+  final int category;
+  final int childType;
+  final boolean expandedChild;
+  final boolean omitted;
 
   SlabArray(SlabMessage owner, int type, int ordinal, int list, boolean expanded) {
     this.owner = owner;
@@ -86,26 +81,5 @@ final class SlabArray implements OwnedArray {
       case DOUBLE -> Double.longBitsToDouble(SlabFormat.getLong(slab, at));
       default -> getUnsignedByte(slab, at) != 0;
     };
-  }
-
-  @ExportMessage
-  boolean hasArrayElements() {
-    return true;
-  }
-
-  @ExportMessage
-  long getArraySize() {
-    return count;
-  }
-
-  @ExportMessage
-  boolean isArrayElementReadable(long index) {
-    return index >= 0 && index < count;
-  }
-
-  @ExportMessage
-  Object readArrayElement(long index) throws InvalidArrayIndexException {
-    if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return get((int) index);
   }
 }

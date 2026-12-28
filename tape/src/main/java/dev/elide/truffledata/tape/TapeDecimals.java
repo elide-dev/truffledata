@@ -1,10 +1,11 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.memory.ByteArraySupport;
 import dev.elide.myna.values.ValueTape;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteOrder;
 
 /**
  * Reusable exact decimal reader, one per reader thread. Results are detached. The token limit is
@@ -13,11 +14,12 @@ import java.math.BigInteger;
  * when the original spelling, including a negative sign on zero, matters.
  */
 public final class TapeDecimals {
+  private static final VarHandle WORD_BE =
+      MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
   private final byte[] bytes = new byte[38];
   private final byte[] magnitude = new byte[16];
 
   /** Read one number directly from its source token, with the same scale as BigDecimal(String). */
-  @TruffleBoundary
   public BigDecimal read(TapeValue value) {
     TapeOwner owner = value.owner();
     owner.check();
@@ -28,7 +30,6 @@ public final class TapeDecimals {
    * Read a numeric array into an equally sized destination, in order and without a random-access
    * index. An invalid element can leave earlier entries written.
    */
-  @TruffleBoundary
   public void readArray(TapeValue array, BigDecimal[] output) {
     TapeOwner owner = array.owner();
     owner.check();
@@ -88,8 +89,8 @@ public final class TapeDecimals {
       scale += negative ? exponent : -exponent;
     }
     if (high == 0 && low >= 0) return BigDecimal.valueOf(bytes[0] == '-' ? -low : low, scale);
-    ByteArraySupport.bigEndian().putLong(magnitude, 0, high);
-    ByteArraySupport.bigEndian().putLong(magnitude, 8, low);
+    WORD_BE.set(magnitude, 0, high);
+    WORD_BE.set(magnitude, 8, low);
     return new BigDecimal(new BigInteger(bytes[0] == '-' ? -1 : 1, magnitude), scale);
   }
 }

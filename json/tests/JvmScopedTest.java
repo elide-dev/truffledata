@@ -28,6 +28,8 @@ import dev.elide.truffledata.tape.TypedAccess;
 import dev.elide.truffledata.tape.TypedArray;
 import dev.elide.truffledata.tape.TypedLayout;
 import dev.elide.truffledata.tape.TypedRecord;
+import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
@@ -174,13 +176,13 @@ final class JvmScopedTest {
       other.join();
       assertEquals(2, rejected.get());
       assertEquals(2, root.size());
-      var alive = message.assumption();
+      var alive = TruffleTape.assumption(message);
       assertTrue(alive.isValid());
       message.close();
       message.close();
       assertThrows(IllegalStateException.class, root::size);
       assertFalse(alive.isValid());
-      assertThrows(IllegalStateException.class, message::assumption);
+      assertThrows(IllegalStateException.class, () -> TruffleTape.assumption(message));
     }
   }
 
@@ -274,7 +276,7 @@ final class JvmScopedTest {
 
   @Test
   void checkOpenNodeCachesLiveOwnersThenChecksGenerically() {
-    var check = dev.elide.truffledata.tape.TapeOwner.CheckOpenNode.create();
+    var check = TruffleTape.createCheckOpenNode();
     try (JsonDecoder decoder = JsonJvm.open(library())) {
       JsonMessage[] messages = new JsonMessage[4];
       for (int i = 0; i < messages.length; i++) messages[i] = decoder.decode(utf8("[" + i + "]"));
@@ -283,7 +285,7 @@ final class JvmScopedTest {
       check.execute(messages[0].snapshot());
       messages[0].close();
       assertThrows(IllegalStateException.class, () -> check.execute(messages[0]));
-      var fresh = dev.elide.truffledata.tape.TapeOwner.CheckOpenNode.create();
+      var fresh = TruffleTape.createCheckOpenNode();
       fresh.execute(messages[1]);
       messages[1].close();
       assertThrows(IllegalStateException.class, () -> fresh.execute(messages[1]));
@@ -332,7 +334,7 @@ final class JvmScopedTest {
     assertEquals(TapeValue.Kind.ARRAY, subtree.root().kind());
     assertEquals(5, subtree.nodeCount());
     assertEquals("plain text that is long enough", subtree.root().element(3).stringValue());
-    assertTrue(snapshot.assumption().isValid());
+    assertTrue(TruffleTape.assumption(snapshot).isValid());
     String[] fromOtherThread = new String[1];
     Thread other = new Thread(() -> fromOtherThread[0] = snapshot.root().member("n").numberText());
     other.start();
@@ -538,7 +540,7 @@ final class JvmScopedTest {
       assertEquals(127, record.longValue(0));
       assertSame(schema, data.getSchema(record));
       assertEquals(127, data.readLong(record, 0));
-      assertEquals("😀", InteropLibrary.getUncached().readMember(record, "s"));
+      assertEquals("😀", InteropLibrary.getUncached().readMember(TruffleData.guest(record), "s"));
       assertInstanceOf(ExactNumber.class, data.read(record, 2));
       assertThrows(ContractViolation.class, () -> new DataArray(new Object[] {record}));
       UnexpectedResultException wrong =
@@ -611,7 +613,7 @@ final class JvmScopedTest {
       var record = plan.decode(input);
       Arrays.fill(input, (byte) 'x');
       plan.close();
-      var guest = record.guestView();
+      var guest = TruffleTape.guestView(record);
       assertTrue(interop.hasMembers(guest));
       assertEquals(6, interop.getArraySize(interop.getMembers(guest)));
       assertTrue(interop.hasArrayElements(guest));
@@ -633,7 +635,7 @@ final class JvmScopedTest {
       var cell = site.readMember(guest, "s");
       assertTrue(interop.isString(site.readMember(guest, "s")));
       assertTrue(interop.isString(cell));
-      assertInstanceOf(String.class, interop.readMember(record, "s"));
+      assertInstanceOf(String.class, interop.readMember(TruffleData.guest(record), "s"));
       String detached = interop.asString(cell);
       var truffleText = interop.asTruffleString(interop.readArrayElement(guest, 0));
       var names = interop.readMember(guest, "names");
@@ -654,7 +656,7 @@ final class JvmScopedTest {
       record.close();
       assertEquals("abcdefghijk\0中😀", detached);
       assertEquals(detached, truffleText.toJavaStringUncached());
-      assertThrows(IllegalStateException.class, record::guestView);
+      assertThrows(IllegalStateException.class, () -> TruffleTape.guestView(record));
       assertThrows(IllegalStateException.class, () -> interop.asString(cell));
       assertThrows(IllegalStateException.class, () -> interop.asTruffleString(nested));
       assertThrows(IllegalStateException.class, () -> interop.readArrayElement(names, 1));
@@ -756,21 +758,22 @@ final class JvmScopedTest {
       TypedArray names = (TypedArray) data.read(record, 4);
       assertEquals(0, names.size());
       assertEquals(0, names.snapshot().size());
-      Object guestPoints = interop.readMember(record, "points");
+      Object guestRecord = TruffleData.guest(record);
+      Object guestPoints = interop.readMember(guestRecord, "points");
       assertTrue(interop.hasArrayElements(guestPoints));
       assertEquals(3, interop.getArraySize(guestPoints));
       assertEquals(20L, interop.readMember(interop.readArrayElement(guestPoints, 1), "x"));
-      assertEquals(2L, interop.readArrayElement(interop.readMember(record, "scores"), 1));
+      assertEquals(2L, interop.readArrayElement(interop.readMember(guestRecord, "scores"), 1));
       assertEquals(
           2.5,
-          interop.readMember(interop.readMember(interop.readMember(record, "line"), "a"), "y"));
+          interop.readMember(interop.readMember(interop.readMember(guestRecord, "line"), "a"), "y"));
       assertThrows(InvalidArrayIndexException.class, () -> interop.readArrayElement(guestPoints, 3));
       assertThrows(ContractViolation.class, () -> new DataArray(new Object[] {points}));
       assertEquals(2, rejectedOnOtherThread(points::size, () -> x.longValue(record)));
 
       // Snapshots are owned rows and arrays that outlive the owner.
       var owner = record.owner();
-      var alive = owner.assumption();
+      var alive = TruffleTape.assumption(owner);
       AbstractRow snapshot = record.snapshot();
       DataArray pointsSnapshot = points.snapshot();
       record.close();
@@ -789,7 +792,8 @@ final class JvmScopedTest {
       assertSame(DataNull.INSTANCE, data.read(pointsSnapshot.get(2), 2));
       assertEquals(100L, ((DataArray) data.read(snapshot, 3)).get(2));
       assertEquals(0, ((DataArray) data.read(snapshot, 4)).size());
-      assertEquals(30L, interop.readMember(interop.readArrayElement(snapPoints, 2), "x"));
+      assertEquals(
+          30L, interop.readMember(interop.readArrayElement(TruffleData.guest(snapPoints), 2), "x"));
       assertEquals(1, new DataArray(new Object[] {snapshot}).size());
       for (Executable closed :
           new Executable[] {
@@ -1167,21 +1171,26 @@ final class JvmScopedTest {
               com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_8
             }) {
           var guest = new dev.elide.truffledata.tape.JavaSink();
-          session.parse(com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(source, encoding), guest);
+          TruffleTape.parse(
+              session,
+              com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(source, encoding),
+              guest);
           assertEquals(expected, tree(guest));
         }
       }
       assertThrows(
           IllegalArgumentException.class,
           () ->
-              session.parse(
+              TruffleTape.parse(
+                  session,
                   com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(
                       "[\"\ud800\"]", com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16),
                   new dev.elide.truffledata.tape.JavaSink()));
       assertThrows(
           IllegalArgumentException.class,
           () ->
-              session.parse(
+              TruffleTape.parse(
+                  session,
                   com.oracle.truffle.api.strings.TruffleString.fromByteArrayUncached(
                       new byte[] {'[', '"', (byte) 0xff, '"', ']'},
                       com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_8,
@@ -1260,9 +1269,9 @@ final class JvmScopedTest {
       try (var session = JsonJvm.openSession(library(), bounds)) {
         var sink = new dev.elide.truffledata.tape.JavaSink();
         if (limit < bytes) {
-          assertThrows(IllegalArgumentException.class, () -> session.parse(text, sink));
+          assertThrows(IllegalArgumentException.class, () -> TruffleTape.parse(session, text, sink));
         } else {
-          session.parse(text, sink);
+          TruffleTape.parse(session, text, sink);
           assertEquals(Map.of("clé", "中 😀"), tree(sink));
         }
       }
@@ -1338,7 +1347,8 @@ final class JvmScopedTest {
       // UTF-16 guest strings count their UTF-16 bytes against the limit.
       var guest = new dev.elide.truffledata.tape.JavaSink();
       long before = session.criticalDecodes();
-      session.parse(
+      TruffleTape.parse(
+          session,
           com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(
               "{\"中\":1}", com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16),
           guest);

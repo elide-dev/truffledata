@@ -15,15 +15,21 @@ data_java_library(
         "src/main/java/dev/elide/truffledata/protobuf/ProtobufAdapter.java",
         "src/main/java/dev/elide/truffledata/protobuf/ProtovalidateContracts.java",
         "src/main/java/dev/elide/truffledata/protobuf/RpcGenerator.java",
+        "src/main/java/dev/elide/truffledata/protobuf/RpcReply.java",
         "src/main/java/dev/elide/truffledata/protobuf/SlabGenerator.java",
         "src/main/java/dev/elide/truffledata/protobuf/package-info.java",
     ],
-    exports = ["//protobuf-runtime"],
+    exports = [
+        "//protobuf-runtime",
+        "//truffle",
+    ],
     deps = [
         "//core",
         "//protobuf-runtime",
+        "//truffle",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:com_google_protobuf_protobuf_java_util",
+        "@maven//:org_graalvm_polyglot_polyglot",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )

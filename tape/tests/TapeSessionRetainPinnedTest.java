@@ -4,6 +4,7 @@ import static dev.elide.truffledata.tape.TapeReader.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.oracle.truffle.api.Assumption;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -122,8 +123,8 @@ class TapeSessionRetainPinnedTest {
     }
 
     @Override
-    public Assumption assumption() {
-      return Assumption.ALWAYS_VALID;
+    protected boolean alwaysValid() {
+      return true;
     }
 
     @Override
@@ -191,7 +192,7 @@ class TapeSessionRetainPinnedTest {
     TapeSession<TapeOwner> session = session(backend);
     TapeStream<TapeOwner> stream = stream(session);
     TapeValue root = session.lendStreamed(session.guard(), stream);
-    Assumption alive = root.owner().assumption();
+    Assumption alive = TruffleTape.assumption(root.owner());
 
     List<String> events = new ArrayList<>();
     IllegalStateException[] refused = new IllegalStateException[1];
@@ -259,7 +260,7 @@ class TapeSessionRetainPinnedTest {
     // The streamed borrow is still tracked and open: its liveness assumption was never invalidated.
     assertTrue(alive.isValid(), "borrow assumption invalidated by a refused retain");
     assertEquals(TapeValue.Kind.OBJECT, root.kind(), "lent view is still readable");
-    TapeOwner.CheckOpenNode.create().execute(root.owner());
+    TruffleTape.createCheckOpenNode().execute(root.owner());
 
     // The retry succeeds once the walk has ended: the streamed borrow is still tracked, so the end
     // now runs and the document is detached into an owned message.
@@ -294,7 +295,7 @@ class TapeSessionRetainPinnedTest {
     TapeSession<TapeOwner> session = session(backend);
     TapeStream<TapeOwner> stream = stream(session);
     TapeValue root = session.lendStreamed(session.guard(), stream);
-    Assumption alive = root.owner().assumption();
+    Assumption alive = TruffleTape.assumption(root.owner());
     assertEquals(TapeValue.Kind.OBJECT, root.kind());
 
     TapeOwner retained = stream.retain();
@@ -326,7 +327,7 @@ class TapeSessionRetainPinnedTest {
     TapeSession<TapeOwner> session = session(backend);
     TapeStream<TapeOwner> stream = stream(session);
     TapeValue root = session.lendStreamed(session.guard(), stream);
-    Assumption alive = root.owner().assumption();
+    Assumption alive = TruffleTape.assumption(root.owner());
 
     List<String> events = new ArrayList<>();
     IllegalStateException[] retainRefused = new IllegalStateException[1];
@@ -427,7 +428,7 @@ class TapeSessionRetainPinnedTest {
     TapeSession<TapeOwner> session = session(backend);
     TapeStream<TapeOwner> stream = stream(session);
     TapeValue root = session.lendStreamed(session.guard(), stream);
-    Assumption alive = root.owner().assumption();
+    Assumption alive = TruffleTape.assumption(root.owner());
 
     List<String> events = new ArrayList<>();
     root.export(

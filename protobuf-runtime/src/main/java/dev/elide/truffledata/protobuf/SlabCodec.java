@@ -2,7 +2,6 @@ package dev.elide.truffledata.protobuf;
 
 import static dev.elide.truffledata.protobuf.SlabFormat.*;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.*;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -791,7 +790,6 @@ public final class SlabCodec {
     return header;
   }
 
-  @TruffleBoundary
   private static ContractViolation invalidUtf8(int offset) {
     return bad("Invalid UTF-8 at byte " + offset);
   }

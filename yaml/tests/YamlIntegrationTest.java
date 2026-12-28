@@ -6,6 +6,8 @@ import dev.elide.truffledata.TargetAbi;
 import dev.elide.truffledata.tape.JavaSink;
 import dev.elide.truffledata.tape.TapeSink;
 import dev.elide.truffledata.tape.TapeText;
+import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleTape;
 import dev.elide.truffledata.yaml.*;
 import dev.elide.truffledata.yaml.generated.YamlAbi;
 import java.nio.file.Files;
@@ -216,13 +218,20 @@ final class YamlIntegrationTest {
       assertFalse(Yaml.isAlias(root.member("a")));
       assertTrue(Yaml.isAlias(root.member("b")));
       assertTrue(Yaml.isAlias(root.memberAt(1)));
+      Object guestRoot = TruffleTape.guest(root);
       Object alias =
-          com.oracle.truffle.api.interop.InteropLibrary.getUncached().readMember(root, "b");
-      assertTrue(Yaml.isAlias((dev.elide.truffledata.tape.TapeValue) alias));
+          com.oracle.truffle.api.interop.InteropLibrary.getUncached().readMember(guestRoot, "b");
+      assertTrue(Yaml.isAlias((dev.elide.truffledata.tape.TapeValue) TruffleData.unwrap(alias)));
       // An adopted cached site folds the owner's confinement policy before its field checks.
       var cachedSite = new CachedMemberRead().getCallTarget();
-      assertTrue(Yaml.isAlias((dev.elide.truffledata.tape.TapeValue) cachedSite.call(root, "b")));
-      assertTrue(Yaml.isAlias((dev.elide.truffledata.tape.TapeValue) cachedSite.call(root, "b")));
+      assertTrue(
+          Yaml.isAlias(
+              (dev.elide.truffledata.tape.TapeValue)
+                  TruffleData.unwrap(cachedSite.call(guestRoot, "b"))));
+      assertTrue(
+          Yaml.isAlias(
+              (dev.elide.truffledata.tape.TapeValue)
+                  TruffleData.unwrap(cachedSite.call(guestRoot, "b"))));
       assertArrayEquals(SvmAcceptance.bytes("Hello"), Yaml.binary(root.member("b")));
       assertEquals(KeyKind.INT, Yaml.keyKind(root, 2));
       assertEquals(Style.SINGLE, Yaml.style(root.member("12")));
@@ -283,9 +292,12 @@ final class YamlIntegrationTest {
       iterator.next();
       assertTrue(Yaml.isAlias(iterator.next()));
       var interop = com.oracle.truffle.api.interop.InteropLibrary.getUncached();
-      assertEquals(42, interop.asLong(interop.readArrayElement(root, 1)));
+      Object guestRoot = TruffleTape.guest(root);
+      assertEquals(42, interop.asLong(interop.readArrayElement(guestRoot, 1)));
       assertTrue(
-          Yaml.isAlias((dev.elide.truffledata.tape.TapeValue) interop.readArrayElement(root, 2)));
+          Yaml.isAlias(
+              (dev.elide.truffledata.tape.TapeValue)
+                  TruffleData.unwrap(interop.readArrayElement(guestRoot, 2))));
     }
   }
 
@@ -356,9 +368,11 @@ final class YamlIntegrationTest {
     try (YamlSession session = YamlJvm.openSession(library());
         YamlMessage message = session.decode(SvmAcceptance.bytes("[.nan, .inf, -.inf]"))) {
       var interop = com.oracle.truffle.api.interop.InteropLibrary.getUncached();
-      assertTrue(Double.isNaN(interop.asDouble(message.root().element(0))));
-      assertEquals(Double.POSITIVE_INFINITY, interop.asDouble(message.root().element(1)));
-      assertEquals(Double.NEGATIVE_INFINITY, interop.asDouble(message.root().element(2)));
+      assertTrue(Double.isNaN(interop.asDouble(TruffleTape.guest(message.root().element(0)))));
+      assertEquals(
+          Double.POSITIVE_INFINITY, interop.asDouble(TruffleTape.guest(message.root().element(1))));
+      assertEquals(
+          Double.NEGATIVE_INFINITY, interop.asDouble(TruffleTape.guest(message.root().element(2))));
       java.util.concurrent.atomic.AtomicReference<Throwable> failure =
           new java.util.concurrent.atomic.AtomicReference<>();
       Thread thread =
@@ -411,7 +425,8 @@ final class YamlIntegrationTest {
       JavaSink nativeSink = new JavaSink();
       session.parse(segment, input.length, nativeSink);
       JavaSink textSink = new JavaSink();
-      session.parse(
+      TruffleTape.parse(
+          session,
           com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(
               "name: 'héllö 😀'\n", com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16),
           textSink);
@@ -518,9 +533,9 @@ final class YamlIntegrationTest {
     com.oracle.truffle.api.Assumption assumption;
     try (YamlSession session = YamlJvm.openSession(library());
         YamlMessage message = session.decode(SvmAcceptance.bytes("a: &a !custom text\nb: *a\n"))) {
-      assumption = message.assumption();
+      assumption = TruffleTape.assumption(message);
       assertTrue(assumption.isValid());
-      assertSame(assumption, message.assumption());
+      assertSame(assumption, TruffleTape.assumption(message));
       var metadata = message.metadata();
       assertEquals("a", metadata.anchor(3));
       assertNull(metadata.anchor(2));

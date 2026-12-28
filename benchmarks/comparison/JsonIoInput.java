@@ -85,7 +85,7 @@ final class JsonIoInput {
           sum += bytes[i].length;
         } else {
           var sink = new TruffleSink(keys);
-          if (guest) session.parse(text[i], sink);
+          if (guest) dev.elide.truffledata.truffle.TruffleTape.parse(session, text[i], sink);
           else session.parse(bytes[i], sink);
           output[i] = (TruffleString) Objects.requireNonNull(sink.result());
           sum += output[i].byteLength(UTF_16);

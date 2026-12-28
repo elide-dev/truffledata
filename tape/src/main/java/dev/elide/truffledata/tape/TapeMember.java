@@ -1,6 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.myna.values.ValueTape;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -24,7 +23,6 @@ public final class TapeMember {
   }
 
   /** One or more object member names, in order from the supplied view to the leaf. */
-  @TruffleBoundary
   public TapeMember(String name, String... nested) {
     keys = new TapeKey[nested.length + 1];
     keys[0] = TapeKey.of(name);
@@ -44,7 +42,6 @@ public final class TapeMember {
     return node;
   }
 
-  @TruffleBoundary
   private static RuntimeException lookupFailure(TapeOwner owner, long node) {
     if (owner.tag(node) != ValueTape.OBJECT)
       return new IllegalStateException("Not a " + owner.format().name + " object");

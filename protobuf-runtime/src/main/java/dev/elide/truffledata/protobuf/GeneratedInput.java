@@ -1,6 +1,5 @@
 package dev.elide.truffledata.protobuf;
 
-import com.oracle.truffle.api.CompilerDirectives;
 import dev.elide.truffledata.*;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +24,6 @@ public final class GeneratedInput {
   }
 
   private static ContractViolation bad(String reason) {
-    CompilerDirectives.transferToInterpreter();
     return new ContractViolation(reason);
   }
 

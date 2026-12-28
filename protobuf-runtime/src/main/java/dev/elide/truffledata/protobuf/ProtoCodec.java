@@ -238,8 +238,8 @@ final class ProtoCodec {
           }
           if (field.map()) {
             Map<Object, Object> entries = new LinkedHashMap<>();
-            var data = DataLibrary.factory().getUncached();
-            for (Object entry : finished) entries.put(ProtoRow.mapKey(data.read(entry, 0)), entry);
+            for (Object entry : finished)
+              entries.put(ProtoRow.mapKey(((ProtoAccess) entry).get(0)), entry);
             values[i] = DataArray.copyOf(entries.values());
             retained(values[i], depth);
           } else {
@@ -722,13 +722,11 @@ final class ProtoCodec {
 
     long integer(Object value) {
       if (value instanceof Long n) return n;
-      try {
-        return com.oracle.truffle.api.interop.InteropLibrary.getUncached()
-            .asBigInteger(value)
-            .longValue();
-      } catch (com.oracle.truffle.api.interop.UnsupportedMessageException e) {
-        throw bad("Invalid integer");
+      if (value instanceof ExactNumber exact) {
+        var big = exact.boundedInteger();
+        if (big != null) return big.longValue();
       }
+      throw bad("Invalid integer");
     }
 
     // utf8Length has already checked every surrogate and the caller reserved the exact

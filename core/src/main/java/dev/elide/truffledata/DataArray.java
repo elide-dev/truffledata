@@ -1,10 +1,6 @@
 package dev.elide.truffledata;
 
-import com.oracle.truffle.api.interop.*;
-import com.oracle.truffle.api.library.*;
-
-/** Immutable interop sequence of already normalized values. */
-@ExportLibrary(InteropLibrary.class)
+/** Immutable sequence of already normalized values. */
 public final class DataArray implements OwnedArray {
   private final Object values;
 
@@ -46,6 +42,7 @@ public final class DataArray implements OwnedArray {
   }
 
   /** Copy primitive bytes directly into caller-owned output, without element boxing. */
+  @Override
   public void copyBytesTo(byte[] target, int offset) {
     if (!(values instanceof byte[] bytes)) throw new ContractViolation("Expected byte storage");
     java.util.Objects.checkFromIndexSize(offset, bytes.length, target.length);
@@ -58,38 +55,20 @@ public final class DataArray implements OwnedArray {
     target.put(bytes);
   }
 
+  @Override
   public boolean isBytes() {
     return values instanceof byte[];
   }
 
+  @Override
   public int size() {
     return values instanceof byte[] bytes ? bytes.length : ((Object[]) values).length;
   }
 
+  @Override
   public Object get(int index) {
     return values instanceof byte[] bytes
         ? (long) Byte.toUnsignedInt(bytes[index])
         : ((Object[]) values)[index];
-  }
-
-  @ExportMessage
-  public boolean hasArrayElements() {
-    return true;
-  }
-
-  @ExportMessage
-  public long getArraySize() {
-    return size();
-  }
-
-  @ExportMessage
-  public boolean isArrayElementReadable(long index) {
-    return index >= 0 && index < size();
-  }
-
-  @ExportMessage
-  public Object readArrayElement(long index) throws InvalidArrayIndexException {
-    if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return get((int) index);
   }
 }

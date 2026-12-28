@@ -13,6 +13,7 @@ import dev.elide.truffledata.grpc.GrpcFrames;
 import dev.elide.truffledata.protobuf.ProtoDescriptors;
 import dev.elide.truffledata.protobuf.ProtoRow;
 import dev.elide.truffledata.protobuf.RpcReply;
+import dev.elide.truffledata.truffle.TruffleData;
 import io.grpc.CallOptions;
 import io.grpc.MethodDescriptor.Marshaller;
 import io.grpc.Status;
@@ -105,7 +106,8 @@ final class HealthRowsTest {
         var outbound = Arena.ofConfined()) {
       var guest = context.eval("js", "request => ({status: request.service === 'demo' ? 1 : 2})");
       var rpc =
-          new EmbeddedHealth(servicePlan, row -> RpcReply.snapshot(responses, guest.execute(row)));
+          new EmbeddedHealth(
+              servicePlan, row -> RpcReply.snapshot(responses, guest.execute(TruffleData.guest(row))));
       for (String service : new String[] {"demo", "offline"}) {
         ProtoRow request;
         try (var inbound = Arena.ofConfined()) {

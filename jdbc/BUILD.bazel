@@ -17,8 +17,10 @@ data_java_library(
         "src/main/java/dev/elide/truffledata/jdbc/SqliteSource.java",
         "src/main/java/dev/elide/truffledata/jdbc/package-info.java",
     ],
+    exports = ["//truffle"],
     deps = [
         "//core",
+        "//truffle",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )

@@ -1,6 +1,5 @@
 package dev.elide.truffledata.json;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.tape.TapeStream;
 
 /**
@@ -34,7 +33,6 @@ public final class JsonStream extends TapeStream<JsonMessage> {
    * stream has not failed or its failure cannot be skipped (invalid UTF-8 or raw control bytes,
    * truncation, allocation failure, an incomplete document above {@code maxDocumentBytes}).
    */
-  @TruffleBoundary
   public boolean skip() {
     return json().streamSkip(handle()) == 0;
   }
@@ -43,7 +41,6 @@ public final class JsonStream extends TapeStream<JsonMessage> {
    * Buffered bytes past the last decoded document; after a truncation failure, the incomplete final
    * document.
    */
-  @TruffleBoundary
   public long truncatedBytes() {
     return json().streamTruncatedBytes(handle());
   }

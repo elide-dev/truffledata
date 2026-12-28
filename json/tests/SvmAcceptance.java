@@ -9,6 +9,8 @@ import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.json.generated.JsonAbi;
 import dev.elide.truffledata.json.generated.JsonConstants;
 import dev.elide.truffledata.json.generated.JsonConstants.Status;
+import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import org.graalvm.nativeimage.PinnedObject;
@@ -88,9 +90,11 @@ public final class SvmAcceptance {
     } catch (IllegalStateException expected) {
     }
     var interop = InteropLibrary.getUncached();
-    require(interop.hasMembers(root) && interop.hasArrayElements(root.member("a")));
+    Object guestRoot = TruffleTape.guest(root);
+    Object guestA = TruffleTape.guest(root.member("a"));
+    require(interop.hasMembers(guestRoot) && interop.hasArrayElements(guestA));
     try {
-      interop.asLong(interop.readArrayElement(root.member("a"), 2));
+      interop.asLong(interop.readArrayElement(guestA, 2));
       throw new AssertionError("asLong on a JSON object");
     } catch (com.oracle.truffle.api.interop.UnsupportedMessageException expected) {
       // element 2 is an object: asLong is unsupported, which is the contract under test
@@ -98,14 +102,14 @@ public final class SvmAcceptance {
       throw new AssertionError(failure);
     }
     try {
-      require(interop.isNull(interop.readArrayElement(root.member("a"), 1)));
-      require(interop.asBoolean(interop.readArrayElement(root.member("a"), 0)));
-      require(interop.asString(interop.readMember(interop.readArrayElement(root.member("a"), 2), "s")).equals("retained child"));
-      require(!interop.fitsInDouble(interop.readMember(root, "n")) && interop.isNumber(interop.readMember(root, "n")));
+      require(interop.isNull(interop.readArrayElement(guestA, 1)));
+      require(interop.asBoolean(interop.readArrayElement(guestA, 0)));
+      require(interop.asString(interop.readMember(interop.readArrayElement(guestA, 2), "s")).equals("retained child"));
+      require(!interop.fitsInDouble(interop.readMember(guestRoot, "n")) && interop.isNumber(interop.readMember(guestRoot, "n")));
     } catch (com.oracle.truffle.api.interop.InteropException failure) {
       throw new AssertionError(failure);
     }
-    var assumption = message.assumption();
+    var assumption = TruffleTape.assumption(message);
     require(assumption.isValid());
     var snapshot = message.snapshot();
     message.close();
@@ -143,7 +147,7 @@ public final class SvmAcceptance {
           try (var record = plan.decode(input)) {
             Arrays.fill(input, (byte) 'x');
             require(record.stringValue(0).equals(expected));
-            Object text = interop.readMember(record.guestView(), "s");
+            Object text = interop.readMember(TruffleTape.guestView(record), "s");
             require(interop.isString(text) && interop.asString(text).equals(expected));
             require(interop.asTruffleString(text).toJavaStringUncached().equals(expected));
           }
@@ -194,7 +198,7 @@ public final class SvmAcceptance {
     require(record.longValue(0) == 127);
     require(data.getSchema(record) == schema);
     require(data.readLong(record, 0) == 127);
-    require(InteropLibrary.getUncached().readMember(record, "s").equals("😀"));
+    require(InteropLibrary.getUncached().readMember(TruffleData.guest(record), "s").equals("😀"));
     require(data.read(record, 2) instanceof ExactNumber);
     try {
       new DataArray(new Object[] {record});
@@ -370,13 +374,14 @@ public final class SvmAcceptance {
     require(scores.size() == 3 && scores.longValue(2) == 100 && scores.element(0).equals(1L));
     var names = (dev.elide.truffledata.tape.TypedArray) data.read(record, 4);
     require(names.size() == 0 && names.snapshot().size() == 0);
-    var guestPoints = interop.readMember(record, "points");
+    var guestRecord = TruffleData.guest(record);
+    var guestPoints = interop.readMember(guestRecord, "points");
     require(interop.hasArrayElements(guestPoints) && interop.getArraySize(guestPoints) == 3);
     require(interop.readMember(interop.readArrayElement(guestPoints, 1), "x").equals(20L));
-    require(interop.readArrayElement(interop.readMember(record, "scores"), 1).equals(2L));
+    require(interop.readArrayElement(interop.readMember(guestRecord, "scores"), 1).equals(2L));
     require(
         interop
-            .readMember(interop.readMember(interop.readMember(record, "line"), "a"), "y")
+            .readMember(interop.readMember(interop.readMember(guestRecord, "line"), "a"), "y")
             .equals(2.5));
     try {
       interop.readArrayElement(guestPoints, 3);
@@ -410,7 +415,7 @@ public final class SvmAcceptance {
 
     // Snapshots are owned rows and arrays that outlive the owner.
     var owner = record.owner();
-    var alive = owner.assumption();
+    var alive = TruffleTape.assumption(owner);
     var snapshot = record.snapshot();
     var pointsSnapshot = points.snapshot();
     record.close();
@@ -427,7 +432,10 @@ public final class SvmAcceptance {
     require(data.read(pointsSnapshot.get(2), 2) == DataNull.INSTANCE);
     require(((DataArray) data.read(snapshot, 3)).get(2).equals(100L));
     require(((DataArray) data.read(snapshot, 4)).size() == 0);
-    require(interop.readMember(interop.readArrayElement(snapPoints, 2), "x").equals(30L));
+    require(
+        interop
+            .readMember(interop.readArrayElement(TruffleData.guest(snapPoints), 2), "x")
+            .equals(30L));
     require(new DataArray(new Object[] {snapshot}).size() == 1);
     for (Runnable closed :
         new Runnable[] {
@@ -899,7 +907,7 @@ public final class SvmAcceptance {
       String doc = "[\"key\",\"" + prefix + suffix + "\"]";
       try (var session = dev.elide.truffledata.json.JsonSession.open()) {
         var sink = new dev.elide.truffledata.tape.TruffleSink(keys);
-        session.parse(utf16(doc), sink);
+        TruffleTape.parse(session, utf16(doc), sink);
         var items = (java.util.List<?>) java.util.Objects.requireNonNull(sink.result());
         require(utf16(prefix + (suffix.startsWith("\\") ? "東" : suffix)).equals(items.get(1)));
         byte[] arena = latin1Storage((com.oracle.truffle.api.strings.TruffleString) items.get(0));
@@ -909,7 +917,7 @@ public final class SvmAcceptance {
         // when the first parse used a tight buffer and both inputs use the same encoding.
         var next = new dev.elide.truffledata.tape.TruffleSink(keys);
         String replacement = "[\"new\",\"" + suffix + "\"]";
-        session.parse(utf16(replacement), next);
+        TruffleTape.parse(session, utf16(replacement), next);
         var later = (java.util.List<?>) java.util.Objects.requireNonNull(next.result());
         require(utf16("new").equals(later.get(0)));
         require(latin1Storage((com.oracle.truffle.api.strings.TruffleString) later.get(0)) != arena);
@@ -990,7 +998,7 @@ public final class SvmAcceptance {
   private static Object javaTree(dev.elide.truffledata.json.JsonSession session, Object input) {
     var sink = new dev.elide.truffledata.tape.JavaSink();
     if (input instanceof byte[] utf8) session.parse(utf8, sink);
-    else session.parse((com.oracle.truffle.api.strings.TruffleString) input, sink);
+    else TruffleTape.parse(session, (com.oracle.truffle.api.strings.TruffleString) input, sink);
     return java.util.Objects.requireNonNull(sink.result());
   }
 
@@ -1017,20 +1025,23 @@ public final class SvmAcceptance {
         require(expected.equals(javaTree(session, com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(source, utf8))));
         // Shared text from UTF-16 input.
         var sink = new dev.elide.truffledata.tape.TruffleSink(new dev.elide.truffledata.tape.TruffleSink.KeyCache());
-        session.parse(utf16(source), sink);
+        TruffleTape.parse(session, utf16(source), sink);
         require(sink.result() instanceof java.util.Map<?, ?> map && map.size() == ((java.util.Map<?, ?>) expected).size());
       }
       // Unpaired surrogates are invalid JSON input, in and outside strings; the session survives.
       for (String bad : new String[] {"[\"\ud800\"]", "[\"x\udc00\"]", "[1]\ud800"}) {
         try {
-          session.parse(utf16(bad), new NoopSink());
+          TruffleTape.parse(session, utf16(bad), new NoopSink());
           throw new AssertionError("unpaired surrogate accepted");
         } catch (IllegalArgumentException expected) {
         }
       }
       byte[] invalid = {'[', '"', (byte) 0xff, '"', ']'};
       try {
-        session.parse(com.oracle.truffle.api.strings.TruffleString.fromByteArrayUncached(invalid, utf8, false), new NoopSink());
+        TruffleTape.parse(
+            session,
+            com.oracle.truffle.api.strings.TruffleString.fromByteArrayUncached(invalid, utf8, false),
+            new NoopSink());
         throw new AssertionError("invalid UTF-8 accepted");
       } catch (IllegalArgumentException expected) {
       }
@@ -1041,9 +1052,9 @@ public final class SvmAcceptance {
       for (String unit : new String[] {"a", "é", "中"}) {
         var big = utf16("[\"" + unit.repeat(300_000) + "\"]");
         var sink = new NoopSink();
-        session.parse(big, sink);
+        TruffleTape.parse(session, big, sink);
         long before = counter.getThreadAllocatedBytes(thread);
-        for (int i = 0; i < 4; i++) session.parse(big, sink);
+        for (int i = 0; i < 4; i++) TruffleTape.parse(session, big, sink);
         long perParse = (counter.getThreadAllocatedBytes(thread) - before) / 4;
         require(sink.events == 10 && perParse < 4096);
       }

@@ -97,7 +97,9 @@ public final class ContractPlugin {
                     + " create(com.oracle.truffle.api.@org.jspecify.annotations.Nullable"
                     + " TruffleLanguage<?> language, Limits limits, int maxDepth, int maxWireBytes)"
                     + " {\n")
-            .append(" return new ProtoPlan.Model(language, List.of(");
+            .append(
+                " return new ProtoPlan.Model("
+                    + "dev.elide.truffledata.truffle.TruffleProto.storage(language), List.of(");
     for (int i = 0; i < definitions.size(); i++) {
       if (i != 0) source.append(",");
       source.append("type").append(i).append("()");
@@ -315,6 +317,10 @@ public final class ContractPlugin {
           + quote(HexFormat.of().formatHex(array))
           + "))";
     }
+    if (value instanceof ExactNumber exact)
+      return "Values.normalize(new java.math.BigInteger("
+          + quote(java.util.Objects.requireNonNull(exact.boundedInteger()).toString())
+          + "))";
     return "Values.normalize(new java.math.BigInteger("
         + quote(
             com.oracle.truffle.api.interop.InteropLibrary.getUncached()

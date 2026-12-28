@@ -38,9 +38,10 @@ class PolyglotTest {
             .allowExperimentalOptions(true)
             .allowHostAccess(HostAccess.NONE)
             .build()) {
-      context.getBindings("js").putMember("row", row);
+      Object guest = dev.elide.truffledata.truffle.TruffleData.guest(row);
+      context.getBindings("js").putMember("row", guest);
       assertEquals(2000L, context.eval("js", "row.a + row[0]").asLong());
-      context.getBindings("python").putMember("row", row);
+      context.getBindings("python").putMember("row", guest);
       assertEquals(2000L, context.eval("python", "row.a + row[0]").asLong());
     }
   }

@@ -1089,7 +1089,7 @@ class ProtoNativeTest {
       assertEquals(
           new java.math.BigInteger("18446744073709551615"),
           com.oracle.truffle.api.interop.InteropLibrary.getUncached()
-              .asBigInteger(get(row, "u64")));
+              .asBigInteger(dev.elide.truffledata.truffle.TruffleData.guest(get(row, "u64"))));
       assertEquals(999L, get(row, "status"));
       assertEquals(255L, ((DataArray) get(row, "blob")).get(1));
       assertEquals(builder.build(), DynamicMessage.parseFrom(d, plan.encode(row)));

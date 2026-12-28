@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.oracle.truffle.api.interop.InteropLibrary;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.math.BigInteger;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -39,8 +40,8 @@ class CborTest {
     byte[] pair = hex("bf656669727374626869667365636f6e64182aff");
     assertArrayEquals(pair, plan.encode(new Object[] {"hi", 42}));
     var row = plan.decode(pair);
-    assertEquals("hi", InteropLibrary.getUncached().readMember(row, "first"));
-    assertEquals(42L, row.accessor(1).readLong(row));
+    assertEquals("hi", InteropLibrary.getUncached().readMember(TruffleData.guest(row), "first"));
+    assertEquals(42L, Accessor.of(row, 1).readLong(row));
   }
 
   @Test

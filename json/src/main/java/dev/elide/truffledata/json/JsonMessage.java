@@ -1,8 +1,5 @@
 package dev.elide.truffledata.json;
 
-import com.oracle.truffle.api.Assumption;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.Truffle;
 import dev.elide.truffledata.tape.TapeReader;
 import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TapeOwner;
@@ -25,7 +22,6 @@ public abstract class JsonMessage extends TapeOwner implements AutoCloseable {
    * and the original spelling of every number. Returns the byte count. Supply the input length
    * for a single pass. A smaller destination is checked for exact fit before any write.
    */
-  @TruffleBoundary
   public final int writeCompact(byte[] output, int offset) {
     check();
     java.util.Objects.checkFromIndexSize(offset, 0, output.length);
@@ -76,8 +72,6 @@ public abstract class JsonMessage extends TapeOwner implements AutoCloseable {
    */
   interface Storage extends Runnable {}
 
-  private @Nullable Assumption alive;
-
   JsonMessage(TapeReader tape) { super(tape, Thread.currentThread()); }
   JsonMessage() { super(Thread.currentThread()); }
   protected abstract void release();
@@ -98,14 +92,6 @@ public abstract class JsonMessage extends TapeOwner implements AutoCloseable {
   }
 
   @Override
-  @TruffleBoundary
-  public Assumption assumption() {
-    check();
-    if (alive == null) alive = Truffle.getRuntime().createAssumption("JSON message alive");
-    return alive;
-  }
-
-  @Override
   protected long lexical(long node) {
     if (node < 0 || node >= tape.nodeCount()) throw new IndexOutOfBoundsException("Node index");
     return tape.span(node);
@@ -117,10 +103,8 @@ public abstract class JsonMessage extends TapeOwner implements AutoCloseable {
   }
 
   @Override
-  @TruffleBoundary
   public void close() {
     if (markClosed()) {
-      if (alive != null) alive.invalidate();
       release();
     }
   }

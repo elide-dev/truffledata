@@ -138,7 +138,7 @@ final class ProtoText {
       if (plan.field(entry.getKey()).map()) {
         Map<Object, Object> keys = new LinkedHashMap<>();
         for (Object item : items)
-          keys.put(ProtoRow.mapKey(DataLibrary.factory().getUncached().read(item, 0)), item);
+          keys.put(ProtoRow.mapKey(((ProtoAccess) item).get(0)), item);
         builder.set(entry.getKey(), new DataArray(keys.values().toArray()));
       } else builder.set(entry.getKey(), new DataArray(items.toArray()));
     }

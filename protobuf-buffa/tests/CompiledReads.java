@@ -382,17 +382,19 @@ final class CompiledReads {
       Acceptance.rejects(() -> message.row().get(-1), IndexOutOfBoundsException.class);
       Acceptance.rejects(() -> message.row().get(contract.size()), IndexOutOfBoundsException.class);
       Object array = data.read(message.row(), 0);
+      Object guestArray = dev.elide.truffledata.truffle.TruffleData.guest(array);
       try {
-        Acceptance.check(interop.hasArrayElements(array), "native array interop");
-        Acceptance.check(interop.getArraySize(array) == 2, "native interop count");
+        Acceptance.check(interop.hasArrayElements(guestArray), "native array interop");
+        Acceptance.check(interop.getArraySize(guestArray) == 2, "native interop count");
         Acceptance.check(
-            !interop.isArrayElementReadable(array, -1)
-                && interop.isArrayElementReadable(array, 1)
-                && !interop.isArrayElementReadable(array, 2),
+            !interop.isArrayElementReadable(guestArray, -1)
+                && interop.isArrayElementReadable(guestArray, 1)
+                && !interop.isArrayElementReadable(guestArray, 2),
             "native array bounds");
-        Acceptance.check(interop.readArrayElement(array, 1).equals(-2L), "native array element");
+        Acceptance.check(
+            interop.readArrayElement(guestArray, 1).equals(-2L), "native array element");
         try {
-          interop.readArrayElement(array, 2);
+          interop.readArrayElement(guestArray, 2);
           throw new AssertionError("Expected native array bounds rejection");
         } catch (InvalidArrayIndexException expected) {
           /* bounds */
@@ -990,6 +992,9 @@ final class CompiledReads {
     private final @org.jspecify.annotations.Nullable Object constantRow;
     @Child private ReadLengthNode length = ReadLengthNode.create();
     @Child private DataLibrary rows = DataLibrary.factory().createDispatched(3);
+    @Child
+    private dev.elide.truffledata.truffle.TruffleData.ProjectNode project =
+        dev.elide.truffledata.truffle.TruffleData.ProjectNode.create();
     @Child private InteropLibrary bytes = InteropLibrary.getFactory().createDispatched(3);
     @Child private InteropLibrary numbers = InteropLibrary.getFactory().createDispatched(3);
     boolean compiled;
@@ -1006,7 +1011,7 @@ final class CompiledReads {
     @Override
     public Object execute(VirtualFrame frame) {
       Object row = constantRow == null ? frame.getArguments()[0] : constantRow;
-      Object value = rows.read(row, 2);
+      Object value = project.execute(rows.read(row, 2));
       if (length.execute(row, 2) != 1) throw new AssertionError("compiled length");
       int count = (Integer) frame.getArguments()[1];
       long sum = 0;

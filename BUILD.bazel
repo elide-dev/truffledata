@@ -27,6 +27,7 @@ filegroup(
         "//bazel/gazelle:sources.json",
     ] + ["//%s:%s" % (module, target) for module in [
         "core",
+        "truffle",
         "jdbc",
         "jdbc-sqlite",
         "jdbc-mysql",

@@ -262,7 +262,10 @@ class ProtobufTest {
     assertEquals(512, bytes.size());
     input[0] = 0;
     assertEquals(255L, bytes.get(0));
-    assertEquals(255L, InteropLibrary.getUncached().readArrayElement(bytes, 511));
+    assertEquals(
+        255L,
+        InteropLibrary.getUncached()
+            .readArrayElement(dev.elide.truffledata.truffle.TruffleData.guest(bytes), 511));
     var bounded =
         new ProtobufAdapter(
             com.google.protobuf.BytesValue.getDescriptor(), new Limits(1, 1, 511, 0), 8);
@@ -310,7 +313,9 @@ class ProtobufTest {
   void presenceDefaultsOneofAndUnsignedAreLossless() throws Exception {
     Descriptor descriptor = descriptor();
     var adapter = new ProtobufAdapter(descriptor, Limits.DEFAULT, 16);
-    var empty = adapter.snapshot(DynamicMessage.getDefaultInstance(descriptor));
+    var empty =
+        dev.elide.truffledata.truffle.TruffleData.guest(
+            adapter.snapshot(DynamicMessage.getDefaultInstance(descriptor)));
     InteropLibrary io = InteropLibrary.getUncached();
     assertEquals(0L, io.readMember(empty, "implicit_value"));
     assertFalse(io.isMemberReadable(empty, "optional_value"));
@@ -321,7 +326,7 @@ class ProtobufTest {
             .setField(descriptor.findFieldByName("unsigned_value"), -1L)
             .setField(descriptor.findFieldByName("text"), "hello")
             .setField(descriptor.findFieldByName("number"), 7L);
-    var row = adapter.snapshot(builder.build());
+    var row = dev.elide.truffledata.truffle.TruffleData.guest(adapter.snapshot(builder.build()));
     builder.setField(descriptor.findFieldByName("optional_value"), 5L);
     assertEquals(0L, io.readMember(row, "optional_value"));
     assertFalse(io.isMemberReadable(row, "text"));

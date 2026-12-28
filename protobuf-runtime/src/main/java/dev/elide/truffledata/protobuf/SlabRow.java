@@ -2,9 +2,6 @@ package dev.elide.truffledata.protobuf;
 
 import static dev.elide.truffledata.protobuf.SlabFormat.*;
 
-import com.oracle.truffle.api.library.ExportLibrary;
-import com.oracle.truffle.api.library.ExportMessage;
-import com.oracle.truffle.api.nodes.UnexpectedResultException;
 import dev.elide.truffledata.*;
 import java.math.BigInteger;
 import java.util.Objects;
@@ -15,7 +12,6 @@ import java.util.Objects;
  * the ordinal-dispatched reads with constant-offset loads through the protected slot readers; the
  * generic reads below serve runtime plans, projected slabs and lazily expanded rows.
  */
-@ExportLibrary(DataLibrary.class)
 public class SlabRow extends AbstractRow implements ProtoAccess {
   final SlabMessage owner;
   final Layout layout;
@@ -51,9 +47,10 @@ public class SlabRow extends AbstractRow implements ProtoAccess {
     return layout.plan(type);
   }
 
-  // Slot readers for generated subclasses. Offsets are per-type record offsets (identical in every
-  // layout containing the type); they never consult the projection, which is why generated rows
-  // exist only on unprojected owners.
+  @Override
+  public final Object readValue(int index) {
+    return get(index);
+  }
 
   /** Presence bit of {@code ordinal} in this record. */
   protected final boolean present(int ordinal) {
@@ -241,190 +238,9 @@ public class SlabRow extends AbstractRow implements ProtoAccess {
     return unknownFieldByteCount() != 0;
   }
 
-  /**
-   * Number of raw unknown wire bytes retained by this record, without copying or allocating.
-   * Includes empty unknown groups; excludes declared child records' unknown fields. This is a
-   * storage query, not a semantic equality or canonicalization operation.
-   */
+  /** Number of raw unknown wire bytes retained by this record, without copying or allocating. */
   public final int unknownFieldByteCount() {
     int span = SlabFormat.unknown(owner.bytes, record);
     return span == 0 ? 0 : unknownLength(owner.bytes, span);
-  }
-
-  @Override
-  public Accessor accessor(int ordinal) {
-    return layout.accessor(type, ordinal);
-  }
-
-  static final class Slot extends Accessor {
-    private final Layout layout;
-    private final int type;
-    private final int offset;
-    private final ProtoPlan.FieldPlan planField;
-
-    Slot(Layout layout, int type, int ordinal) {
-      super(layout.plan(type).schema(), ordinal);
-      this.layout = layout;
-      this.type = type;
-      offset = layout.slot(type, ordinal);
-      planField = layout.plan(type).field(ordinal);
-    }
-
-    @Override
-    public boolean accepts(Object row) {
-      return row instanceof SlabRow r && r.layout == layout && r.type == type;
-    }
-
-    private SlabRow row(Object value) {
-      if (value instanceof SlabRow r && r.layout == layout && r.type == type) return r;
-      throw mismatch();
-    }
-
-    /**
-     * A row the read node's guard already admitted: only the layout check is skipped, projection
-     * ({@code requireValue}), presence and kind handling stay in the shared readers.
-     */
-    private SlabRow trusted(Object value) {
-      assertAccepted(value);
-      return (SlabRow) value;
-    }
-
-    @Override
-    public Object read(Object value) {
-      return row(value).get(ordinal());
-    }
-
-    private boolean has(SlabRow row) {
-      return SlabFormat.present(row.owner.bytes, row.record, ordinal());
-    }
-
-    @Override
-    public long readLong(Object value) throws UnexpectedResultException {
-      return longOf(row(value));
-    }
-
-    @Override
-    protected long readLongBound(Object value) throws UnexpectedResultException {
-      return longOf(trusted(value));
-    }
-
-    private long longOf(SlabRow r) throws UnexpectedResultException {
-      r.owner.requireValue(type, ordinal(), r.expanded);
-      if (planField.repeated()) throw new UnexpectedResultException(r.get(ordinal()));
-      if (!has(r) && planField.defaultValue() instanceof Long n) return n;
-      int at = r.record + offset;
-      return switch (planField.kind()) {
-        case INT32, SINT32, SFIXED32, ENUM -> getInt(r.owner.bytes, at);
-        case UINT32, FIXED32 -> Integer.toUnsignedLong(getInt(r.owner.bytes, at));
-        case INT64, SINT64, SFIXED64 -> SlabFormat.getLong(r.owner.bytes, at);
-        default -> throw new UnexpectedResultException(r.get(ordinal()));
-      };
-    }
-
-    @Override
-    public double readDouble(Object value) throws UnexpectedResultException {
-      return doubleOf(row(value));
-    }
-
-    @Override
-    protected double readDoubleBound(Object value) throws UnexpectedResultException {
-      return doubleOf(trusted(value));
-    }
-
-    private double doubleOf(SlabRow r) throws UnexpectedResultException {
-      r.owner.requireValue(type, ordinal(), r.expanded);
-      if (planField.repeated()) throw new UnexpectedResultException(r.get(ordinal()));
-      if (!has(r) && planField.defaultValue() instanceof Double n) return n;
-      int at = r.record + offset;
-      return switch (planField.kind()) {
-        case FLOAT -> (double) Float.intBitsToFloat(getInt(r.owner.bytes, at));
-        case DOUBLE -> Double.longBitsToDouble(SlabFormat.getLong(r.owner.bytes, at));
-        default -> throw new UnexpectedResultException(r.get(ordinal()));
-      };
-    }
-
-    @Override
-    public boolean readBoolean(Object value) throws UnexpectedResultException {
-      return booleanOf(row(value));
-    }
-
-    @Override
-    protected boolean readBooleanBound(Object value) throws UnexpectedResultException {
-      return booleanOf(trusted(value));
-    }
-
-    private boolean booleanOf(SlabRow r) throws UnexpectedResultException {
-      r.owner.requireValue(type, ordinal(), r.expanded);
-      if (planField.repeated() || planField.kind() != ProtoPlan.Kind.BOOL)
-        throw new UnexpectedResultException(r.get(ordinal()));
-      return has(r)
-          ? getInt(r.owner.bytes, r.record + offset) != 0
-          : (Boolean) planField.defaultValue();
-    }
-
-    @Override
-    public int length(Object value) {
-      return lengthIn(row(value));
-    }
-
-    @Override
-    protected int lengthBound(Object value) {
-      return lengthIn(trusted(value));
-    }
-
-    private int lengthIn(SlabRow r) {
-      if (!planField.repeated()) r.owner.requireValue(type, ordinal(), r.expanded);
-      if (planField.repeated())
-        return arrayLength(
-            has(r) ? listCount(r.owner.bytes, getInt(r.owner.bytes, r.record + offset)) : 0);
-      if (planField.kind() == ProtoPlan.Kind.BYTES)
-        return arrayLength(
-            has(r)
-                ? SlabFormat.stringLength(r.owner.bytes, getInt(r.owner.bytes, r.record + offset))
-                : ((DataArray) planField.defaultValue()).size());
-      var bounds = field().constraints().length();
-      if (planField.kind() == ProtoPlan.Kind.STRING && bounds == null)
-        return has(r)
-            ? utf16Length(r.owner.bytes, getInt(r.owner.bytes, r.record + offset))
-            : ((String) planField.defaultValue()).length();
-      return lengthOf(r.get(ordinal()));
-    }
-  }
-
-  @ExportMessage
-  final Schema getSchema() {
-    return descriptor;
-  }
-
-  @ExportMessage
-  final Object read(int index) {
-    return get(index);
-  }
-
-  @ExportMessage
-  final long readLong(int index) throws UnexpectedResultException {
-    try {
-      return getLong(index);
-    } catch (ContractViolation invalid) {
-      throw new UnexpectedResultException(get(index));
-    }
-  }
-
-  @ExportMessage
-  final double readDouble(int index) throws UnexpectedResultException {
-    try {
-      return getDouble(index);
-    } catch (ContractViolation invalid) {
-      throw new UnexpectedResultException(get(index));
-    }
-  }
-
-  @ExportMessage
-  final boolean readBoolean(int index) throws UnexpectedResultException {
-    try {
-      return getBoolean(index);
-    } catch (ContractViolation invalid) {
-      throw new UnexpectedResultException(get(index));
-    }
   }
 }

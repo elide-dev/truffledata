@@ -639,7 +639,8 @@ public final class ConsumerComparison {
       Object context = data.read(row, 4);
       sum += context == Missing.INSTANCE ? 7 : ((String) source.read(context, 0)).length();
       if (full) {
-        Object fields = data.read(row, 1), groups = data.read(row, 2);
+        Object fields = dev.elide.truffledata.truffle.TruffleData.guest(data.read(row, 1));
+        Object groups = dev.elide.truffledata.truffle.TruffleData.guest(data.read(row, 2));
         int n = Math.toIntExact(arrays.getArraySize(fields));
         for (int i = 0; i < n; i++) sum += field.execute(arrays.readArrayElement(fields, i));
         int m = Math.toIntExact(arrays.getArraySize(groups));

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.oracle.truffle.api.interop.InteropLibrary;
 import dev.elide.truffledata.toml.TomlDocument.Form;
 import dev.elide.truffledata.toml.TomlDocument.Type;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -89,7 +90,7 @@ final class TomlTest {
     var doc = Toml.parse(bytes);
     Arrays.fill(bytes, (byte) 0);
     assertEquals(7, doc.snapshot().nodeCount());
-    assertTrue(doc.snapshot().assumption().isValid());
+    assertTrue(TruffleTape.assumption(doc.snapshot()).isValid());
     var array = doc.root().member("k");
     assertEquals(Form.ARRAY, doc.form(array));
     assertEquals(Type.DATE, doc.type(array.element(2)));
@@ -103,7 +104,7 @@ final class TomlTest {
         tasks.add(
             executor.submit(() -> {
               var interop = InteropLibrary.getUncached();
-              Object guest = interop.readMember(doc.root(), "k");
+              Object guest = interop.readMember(TruffleTape.guest(doc.root()), "k");
               assertEquals(42, interop.asLong(interop.readArrayElement(guest, 1)));
               assertEquals(1, Toml.parse("x=1").root().member("x").longValue());
               return interop.asString(interop.readArrayElement(guest, 0));

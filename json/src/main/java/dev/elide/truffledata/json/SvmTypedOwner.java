@@ -1,6 +1,5 @@
 package dev.elide.truffledata.json;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.tape.SvmTape;
@@ -43,7 +42,6 @@ final class SvmTypedOwner extends TypedOwner {
   }
 
   // Static over primitives: no view or owner escapes into the boundary.
-  @TruffleBoundary
   private static String copyText(long address) {
     return new String(copyBytes(WordFactory.pointer(address)), java.nio.charset.StandardCharsets.UTF_8);
   }

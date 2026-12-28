@@ -8,7 +8,7 @@ import dev.elide.truffledata.protobuf.*;
 
 /** A lazily decoded child remains scoped until explicitly retained. */
 @ExportLibrary(DataLibrary.class)
-public final class BorrowedMaterializedRow extends AbstractRow implements ProtoAccess {
+public final class BorrowedMaterializedRow extends TruffleRow implements ProtoAccess {
   private final SlabSession owner;
   private final long epoch;
   private final SlabRow row;

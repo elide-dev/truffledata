@@ -1,13 +1,6 @@
 package dev.elide.truffledata.csv;
 
-import com.oracle.truffle.api.CompilerDirectives.CompilationFinal;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.HostCompilerDirectives.BytecodeInterpreterSwitch;
-import com.oracle.truffle.api.interop.InteropLibrary;
-import com.oracle.truffle.api.interop.InvalidArrayIndexException;
-import com.oracle.truffle.api.interop.TruffleObject;
-import com.oracle.truffle.api.library.ExportLibrary;
-import com.oracle.truffle.api.library.ExportMessage;
+import dev.elide.truffledata.RowBatch;
 import dev.elide.truffledata.Schema;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -21,8 +14,7 @@ import org.jspecify.annotations.Nullable;
  * it: once the mapping closes, every read throws {@code IllegalStateException}. {@link #snapshot()}
  * copies a mapped batch into a heap batch.
  */
-@ExportLibrary(InteropLibrary.class)
-public final class CsvBatch implements TruffleObject, AutoCloseable {
+public final class CsvBatch implements RowBatch, AutoCloseable {
   private static final byte[] NO_BYTES = new byte[0];
 
   final Schema schema;
@@ -30,7 +22,6 @@ public final class CsvBatch implements TruffleObject, AutoCloseable {
   /** Heap input; empty for mapped batches. */
   final byte[] input;
 
-  @CompilationFinal(dimensions = 1)
   final Column[] columns;
 
   final int size;
@@ -92,14 +83,17 @@ public final class CsvBatch implements TruffleObject, AutoCloseable {
     if (m != null && !m.open) throw CsvMapping.closed();
   }
 
+  @Override
   public Schema schema() {
     return schema;
   }
 
+  @Override
   public int size() {
     return size;
   }
 
+  @Override
   public CsvRow row(int index) {
     checkLive();
     Objects.checkIndex(index, size);
@@ -179,11 +173,6 @@ public final class CsvBatch implements TruffleObject, AutoCloseable {
     return booleans[row];
   }
 
-  /**
-   * {@link CsvRow#getString}: a host-inlining root, so Native Image inlines the Latin-1 test and
-   * the String construction for plain spans instead of calling through {@link Utf8#string}.
-   */
-  @BytecodeInterpreterSwitch
   String stringAt(int row, int column) {
     long[] v = columns[column].presentSpans;
     if (row >= v.length) return stringSlow(row, column);
@@ -192,12 +181,6 @@ public final class CsvBatch implements TruffleObject, AutoCloseable {
     return Utf8.string(input, CsvScanner.offset(span), CsvScanner.length(span));
   }
 
-  /**
-   * {@link CsvRow#getText}: binds {@code into} to the cell, or throws as {@link #stringAt} does. A
-   * host-inlining root like {@link #stringAt}, so the binding's field writes are inlined here
-   * instead of called per cell.
-   */
-  @BytecodeInterpreterSwitch
   CsvText textAt(int row, int column, CsvText into) {
     long[] v = columns[column].presentSpans;
     if (row < v.length) {
@@ -247,7 +230,6 @@ public final class CsvBatch implements TruffleObject, AutoCloseable {
   }
 
   /** Materializes one STRING span of this batch, decoding escaped or complex fields. */
-  @TruffleBoundary
   static String string(CsvBatch batch, long span) {
     CsvMapping m = batch.mapping;
     if (m == null) return batch.dialect.string(batch.input, span);
@@ -280,7 +262,6 @@ public final class CsvBatch implements TruffleObject, AutoCloseable {
    * and, only when the batch has escaped fields (or is mapped), scratch buffers that grow to the
    * longest such field; nothing per row or per field.
    */
-  @TruffleBoundary
   public void export(CsvSink sink) {
     Objects.requireNonNull(sink);
     checkLive();
@@ -329,28 +310,5 @@ public final class CsvBatch implements TruffleObject, AutoCloseable {
       }
       sink.endRow();
     }
-  }
-
-  @ExportMessage
-  boolean hasArrayElements() {
-    return true;
-  }
-
-  @ExportMessage
-  long getArraySize() {
-    return size;
-  }
-
-  @ExportMessage
-  boolean isArrayElementReadable(long index) {
-    return index >= 0 && index < size;
-  }
-
-  // Inline, without a boundary, so a compiled loop can virtualize the row.
-  @ExportMessage
-  Object readArrayElement(long index) throws InvalidArrayIndexException {
-    checkLive();
-    if (index < 0 || index >= size) throw InvalidArrayIndexException.create(index);
-    return new CsvRow(this, (int) index);
   }
 }

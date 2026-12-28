@@ -12,6 +12,7 @@ import dev.elide.truffledata.DataArray;
 import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.DataNull;
 import dev.elide.truffledata.Limits;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.lang.foreign.Arena;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -52,18 +53,20 @@ final class ArrowTest {
         Arrays.fill(input, (byte) 0);
         var guest = InteropLibrary.getUncached();
         var data = DataLibrary.factory().getUncached();
-        assertTrue(guest.hasArrayElements(batch));
-        assertEquals(3, guest.getArraySize(batch));
-        assertFalse(guest.isArrayElementReadable(batch, Long.MAX_VALUE));
-        assertThrows(InvalidArrayIndexException.class, () -> guest.readArrayElement(batch, -1));
-        ArrowRow first = (ArrowRow) guest.readArrayElement(batch, 0);
+        var guestBatch = TruffleData.guest(batch);
+        assertTrue(guest.hasArrayElements(guestBatch));
+        assertEquals(3, guest.getArraySize(guestBatch));
+        assertFalse(guest.isArrayElementReadable(guestBatch, Long.MAX_VALUE));
+        assertThrows(InvalidArrayIndexException.class, () -> guest.readArrayElement(guestBatch, -1));
+        var guestFirst = guest.readArrayElement(guestBatch, 0);
+        ArrowRow first = (ArrowRow) TruffleData.unwrap(guestFirst);
         var second = batch.row(1);
         var last = batch.row(2);
         assertSame(batch.schema(), data.getSchema(first));
-        assertEquals(5, guest.getArraySize(first));
-        assertTrue(guest.hasMembers(first));
-        assertEquals("é⛵😀", guest.readMember(first, "名前"));
-        assertEquals(-1L, guest.readArrayElement(second, 0));
+        assertEquals(5, guest.getArraySize(guestFirst));
+        assertTrue(guest.hasMembers(guestFirst));
+        assertEquals("é⛵😀", guest.readMember(guestFirst, "名前"));
+        assertEquals(-1L, guest.readArrayElement(TruffleData.guest(second), 0));
         assertEquals(Long.MIN_VALUE, data.readLong(first, 0));
         assertEquals(Long.MAX_VALUE, batch.column(0).getLong(2));
         assertEquals(-0.0, data.readDouble(first, 1));
@@ -91,12 +94,14 @@ final class ArrowTest {
         assertThrows(ContractViolation.class, () -> batch.column(0).length(0));
         assertThrows(IndexOutOfBoundsException.class, () -> batch.column(0).getLong(3));
         assertThrows(IndexOutOfBoundsException.class, () -> batch.row(-1));
-        var binary = (ArrowBinary) guest.readMember(first, "raw");
-        assertEquals(2, guest.getArraySize(binary));
-        assertEquals(255L, guest.readArrayElement(binary, 0));
+        var guestBinary = guest.readMember(guestFirst, "raw");
+        var binary = (ArrowBinary) TruffleData.unwrap(guestBinary);
+        assertEquals(2, guest.getArraySize(guestBinary));
+        assertEquals(255L, guest.readArrayElement(guestBinary, 0));
         assertEquals(0, binary.get(1));
         assertThrows(
-            InvalidArrayIndexException.class, () -> guest.readArrayElement(binary, Long.MAX_VALUE));
+            InvalidArrayIndexException.class,
+            () -> guest.readArrayElement(guestBinary, Long.MAX_VALUE));
         assertThrows(IndexOutOfBoundsException.class, () -> binary.get(-1));
         assertEquals(0, batch.column(4).getBinary(2).size());
         assertThrows(ContractViolation.class, () -> new DataArray(new Object[] {binary}));
@@ -169,17 +174,18 @@ final class ArrowTest {
           var other = codec.borrow(codec.encode(ArrowColumn.longs("id", new long[] {1})))) {
         assertSame(a.schema(), b.schema());
         var row = b.row(0);
-        var id = a.row(2).accessor(0);
-        assertSame(id, row.accessor(0));
+        var id = TruffleData.accessor(a.row(2), 0);
+        assertSame(id, TruffleData.accessor(row, 0));
         assertTrue(id.accepts(row));
         assertEquals(Long.MIN_VALUE, id.readLong(row));
-        assertEquals(-0.0, row.accessor(1).readDouble(row));
-        assertTrue(row.accessor(2).readBoolean(row));
-        assertEquals(4, row.accessor(3).length(row));
-        assertEquals(2, row.accessor(4).length(row));
-        assertTrue(row.accessor(3).present(b.row(2)));
-        assertSame(DataNull.INSTANCE, row.accessor(3).read(b.row(2)));
-        assertThrows(ContractViolation.class, () -> row.accessor(3).length(b.row(2)));
+        assertEquals(-0.0, TruffleData.accessor(row, 1).readDouble(row));
+        assertTrue(TruffleData.accessor(row, 2).readBoolean(row));
+        assertEquals(4, TruffleData.accessor(row, 3).length(row));
+        assertEquals(2, TruffleData.accessor(row, 4).length(row));
+        assertTrue(TruffleData.accessor(row, 3).present(b.row(2)));
+        assertSame(DataNull.INSTANCE, TruffleData.accessor(row, 3).read(b.row(2)));
+        assertThrows(
+            ContractViolation.class, () -> TruffleData.accessor(row, 3).length(b.row(2)));
         assertFalse(id.accepts(other.row(0)));
         assertThrows(ContractViolation.class, () -> id.read(other.row(0)));
         var detached = b.snapshot(Limits.DEFAULT);
@@ -192,7 +198,9 @@ final class ArrowTest {
       try (var batch = codec.borrow(duplicate)) {
         var guest = InteropLibrary.getUncached();
         assertFalse(batch.schema().uniqueNames());
-        assertThrows(UnknownIdentifierException.class, () -> guest.readMember(batch.row(0), "x"));
+        assertThrows(
+            UnknownIdentifierException.class,
+            () -> guest.readMember(TruffleData.guest(batch.row(0)), "x"));
         assertEquals(1L, batch.row(0).read(1));
       }
     }
@@ -214,6 +222,7 @@ final class ArrowTest {
           .get();
     }
     var row = batch.row(0);
+    var id = TruffleData.accessor(row, 0);
     var vector = batch.column(4);
     var bytes = vector.getBinary(0);
     var saved = bytes.snapshot();
@@ -223,7 +232,7 @@ final class ArrowTest {
     batch.close();
     batch.close();
     assertThrows(IllegalStateException.class, () -> row.read(0));
-    assertThrows(IllegalStateException.class, () -> row.accessor(0).readLong(row));
+    assertThrows(IllegalStateException.class, () -> id.readLong(row));
     assertThrows(IllegalStateException.class, () -> vector.get(0));
     assertThrows(IllegalStateException.class, bytes::snapshot);
     assertThrows(IllegalStateException.class, bytes::size);

@@ -7,6 +7,7 @@ import com.oracle.truffle.api.nodes.RootNode;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
 import com.sun.management.ThreadMXBean;
 import dev.elide.truffledata.tape.*;
+import dev.elide.truffledata.truffle.TruffleTape;
 import dev.elide.truffledata.yaml.*;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
@@ -144,7 +145,8 @@ public final class YamlComparison {
       try (var message = session.decode(input.bytes())) {
         var rows = message.root().member("rows");
         long sum = 0;
-        for (long i = 0; i < rows.size(); i++) sum += reader.read(rows.element(i));
+        for (long i = 0; i < rows.size(); i++)
+          sum += reader.read(TruffleTape.guest(rows.element(i)));
         return sum;
       }
     }
@@ -241,10 +243,11 @@ public final class YamlComparison {
         retained = snapshot;
         root = snapshot.root();
       }
-      if (!wrapper) return reader.read(root);
+      if (!wrapper) return reader.read(TruffleTape.guest(root));
       TapeValue rows = root.member("rows");
       long sum = 0;
-      for (long i = 0; i < rows.size(); i++) sum += reader.read(rows.element(i));
+      for (long i = 0; i < rows.size(); i++)
+        sum += reader.read(TruffleTape.guest(rows.element(i)));
       return sum;
     }
 
@@ -295,7 +298,7 @@ public final class YamlComparison {
           counting.sum = 0;
           export.execute((TapeValue) rows[i], counting);
           sum += counting.sum;
-        } else sum += reader.read(rows[i]);
+        } else sum += reader.read(TruffleTape.guest((TapeValue) rows[i]));
       }
       return sum | (CompilerDirectives.inCompiledCode() ? COMPILED : 0);
     }
@@ -391,7 +394,7 @@ public final class YamlComparison {
           } catch (IllegalStateException expectedClosed) {
           }
           check(
-              new JsonFixture.InteropReader().read(messages.get(1).root()),
+              new JsonFixture.InteropReader().read(TruffleTape.guest(messages.get(1).root())),
               JsonFixture.checksum(1));
           var replacement = session.decode(YamlFixture.document(0));
           messages.set(0, replacement);
