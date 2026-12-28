@@ -8,6 +8,8 @@ actions:
     triggers:
       push: {branches: [main]}
     steps:
+      # Only trusted main can refresh extracted repositories. No build actions run here.
+      - run: bazel build --config=workflows --nobuild --remote_upload_local_results @elide_toolchain_linux_amd64//:cc
       - run: bazel run //bazel/gazelle:check --config=workflows
       - run: bazel test //... --config=workflows
   - name: TruffleData pull request
