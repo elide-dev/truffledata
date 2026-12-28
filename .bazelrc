@@ -70,11 +70,16 @@ common:ci --build_metadata=ROLE=CI
 # Keep `build`/`run` downloads unchanged for jobs that package or execute their outputs locally.
 test:ci --remote_download_minimal
 
-# Remote execution (--config=remote, implies buildbuddy): every action on BuildBuddy's Linux executors in Firecracker
-# microVMs from the builder image (//bazel/platforms:rbe_linux_amd64; .devcontainer/Dockerfile), with the build's own
+# Remote execution (--config=remote, implies buildbuddy): every action on self-hosted Linux amd64 executors in OCI
+# containers from the builder image (//bazel/platforms:rbe_linux_amd64; .devcontainer/Dockerfile), with the build's own
 # hermetic toolchains as inputs. Targets build for that platform; host-sensitive gates stay local (no-remote-exec).
 common:remote --config=buildbuddy
-common:remote --remote_executor=grpcs://remote.buildbuddy.io
+# Request the action pool explicitly, independent of the BuildBuddy organization default.
+common:remote --remote_executor=grpcs://rbe.elide.dev
+# Apply after the RBE profile to bypass the gateway while keeping self-hosted execution.
+common:bb-direct --remote_executor=grpcs://remote.buildbuddy.io
+common:remote --remote_exec_header=x-buildbuddy-platform.use-self-hosted-executors=true
+common:remote --remote_exec_header=x-buildbuddy-platform.Pool=bb-native-standard
 common:remote --platforms=//bazel/platforms:rbe_linux_amd64
 common:remote --host_platform=//bazel/platforms:rbe_linux_amd64
 common:remote --jobs=100
@@ -89,6 +94,10 @@ common:remote --verbose_failures
 # The same remote profile on BuildBuddy's arm64 Linux executors: targets and execution are linux-aarch64
 # (//bazel/platforms:rbe_linux_arm64), for the linux-aarch64 release natives and their tests.
 common:remote_arm64 --config=remote
+# Keep hosted Linux arm64 off the self-hosted amd64 pool.
+common:remote_arm64 --remote_executor=grpcs://remote.buildbuddy.io
+common:remote_arm64 --remote_exec_header=x-buildbuddy-platform.use-self-hosted-executors=false
+common:remote_arm64 --remote_exec_header=x-buildbuddy-platform.Pool=
 common:remote_arm64 --platforms=//bazel/platforms:rbe_linux_arm64
 common:remote_arm64 --host_platform=//bazel/platforms:rbe_linux_arm64
 
@@ -97,14 +106,14 @@ common:remote_arm64 --host_platform=//bazel/platforms:rbe_linux_arm64
 # their tests. Its own cache namespace: the macOS C/C++ wrapper selects the executor's SDK outside action keys, so
 # these results never share entries with Linux or with developer machines.
 common:remote_macos --config=remote
+common:remote_macos --remote_executor=grpcs://remote.buildbuddy.io
+common:remote_macos --remote_exec_header=x-buildbuddy-platform.Pool=komodo-release-macos-arm64
 common:remote_macos --platforms=//bazel/platforms:rbe_macos_arm64
 common:remote_macos --host_platform=//bazel/platforms:rbe_macos_arm64
 common:remote_macos --remote_instance_name=elide-dev/truffledata/macos/v1
 common:remote_macos --jobs=16
 
-# Nearby GCP execution; selected by trusted CI only after shared-cache setup succeeds.
-# --config=remote retains hosted BuildBuddy execution; --config=local remains host-local.
-common:shared_cache --remote_executor=grpcs://elide-dev.buildbuddy.io:443
+# Compatibility profile for trusted CI. Keep the same executor as the default remote profile.
 common:shared_cache --platforms=//bazel/platforms:rbe_linux_amd64_shared
 common:shared_cache --host_platform=//bazel/platforms:rbe_linux_amd64_shared
 
@@ -123,6 +132,9 @@ common:local --jobs=auto
 common:local --noremote_upload_local_results
 # BuildBuddy Workflows (buildbuddy.yaml) runs, tagged as CI.
 common:workflows --build_metadata=ROLE=CI
+# Override the parent runner pool for child actions.
+common:workflows --remote_exec_header=x-buildbuddy-platform.use-self-hosted-executors=true
+common:workflows --remote_exec_header=x-buildbuddy-platform.Pool=bb-native-standard
 test:workflows --remote_download_minimal
 # Untrusted builds (pull requests holding a write-capable key): their own cache namespace, isolated from main's.
 common:untrusted --remote_instance_name=elide-dev/truffledata/untrusted/v1

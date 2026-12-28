@@ -2,6 +2,8 @@ actions:
   - name: TruffleData main
     timeout: 2h
     container_image: ubuntu-24.04
+    self_hosted: true
+    pool: bb-workflows
     resource_requests: {cpu: 8, memory: 16GB, disk: 50GB}
     triggers:
       push: {branches: [main]}
@@ -11,6 +13,8 @@ actions:
   - name: TruffleData pull request
     timeout: 2h
     container_image: ubuntu-24.04
+    self_hosted: true
+    pool: bb-workflows
     resource_requests: {cpu: 8, memory: 16GB, disk: 50GB}
     triggers:
       pull_request: {branches: [main], merge_with_base: true}

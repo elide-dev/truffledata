@@ -18,7 +18,7 @@ package(default_visibility = ["//visibility:public"])
     ("linux", "arm64"),
 ]]
 
-# BuildBuddy's remote Linux executors (--config=remote): Firecracker microVMs from RBE_IMAGE, no network (actions are
+# Self-hosted Linux amd64 executors (--config=remote): OCI containers from RBE_IMAGE, no network (actions are
 # hermetic: every input is declared). Actions needing more set exec_properties (bazel/test.bzl, native images).
 platform(
     name = "rbe_linux_amd64",
@@ -30,10 +30,8 @@ platform(
         "OSFamily": "Linux",
         "Arch": "amd64",
         "container-image": RBE_IMAGE,
-        "workload-isolation-type": "firecracker",
+        "workload-isolation-type": "oci",
         "network": "off",
-        # BuildBuddy's cloud executors, whatever the organization's default.
-        "use-self-hosted-executors": "false",
         # Most actions run a JVM (JavaBuilder, kotlinc, generators): room beyond the small default VM.
         "EstimatedCPU": "2",
         "EstimatedMemory": "6GB",
@@ -114,13 +112,8 @@ platform(
     },
 )
 
-# Opt-in GCP workers: same image/toolchains and hermetic network policy as hosted RBE.
+# Preserve the shared_cache platform label for existing clients.
 platform(
     name = "rbe_linux_amd64_shared",
     parents = [":rbe_linux_amd64"],
-    exec_properties = {
-        "workload-isolation-type": "oci",
-        "use-self-hosted-executors": "true",
-        "Pool": "bb-native-128",
-    },
 )
