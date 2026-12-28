@@ -11,7 +11,7 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
-from bench import OUTPUT, ROOT, digest, inputs
+from bench import OUTPUT, ROOT, digest, inputs, walltime_report, walltime_stats
 
 
 def inventory():
@@ -78,10 +78,6 @@ def walltime_results(rows):
             raise ValueError("Row count changed between rounds")
         count = counts.pop()
         elapsed = [int(r["elapsed_ns"]) for r in samples]
-        ns = [t / count for t in elapsed]
-        mean, sd = statistics.mean(ns), statistics.stdev(ns)
-        q1, med, q3 = statistics.quantiles(ns, method="inclusive")
-        iqr = q3 - q1
         engine = "guest-jit" if compiled == "true" else "native-aot"
         name = f"plan-{fmt}-{stage}"
         benchmarks.append(
@@ -89,28 +85,10 @@ def walltime_results(rows):
                 name=name,
                 uri=f"benchmarks/cases.json::{engine}/{name}[per-row]",
                 config={},
-                stats=dict(
-                    min_ns=min(ns),
-                    max_ns=max(ns),
-                    mean_ns=mean,
-                    stdev_ns=sd,
-                    q1_ns=q1,
-                    median_ns=med,
-                    q3_ns=q3,
-                    rounds=len(ns),
-                    total_time=sum(elapsed) / 1e9,
-                    iqr_outlier_rounds=sum(v < q1 - 1.5 * iqr or v > q3 + 1.5 * iqr for v in ns),
-                    stdev_outlier_rounds=sum(abs(v - mean) > 2 * sd for v in ns),
-                    iter_per_round=count,
-                    warmup_iters=16 * 256,
-                ),
+                stats=walltime_stats(elapsed, count, 16 * 256),
             )
         )
-    return dict(
-        creator=dict(name="truffledata-native", version="1.0.0", pid=os.getpid()),
-        instrument=dict(type="walltime"),
-        benchmarks=benchmarks,
-    )
+    return walltime_report(benchmarks)
 
 
 def readme_table(rows):

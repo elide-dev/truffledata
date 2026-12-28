@@ -111,6 +111,11 @@ common:remote_macos --remote_exec_header=x-buildbuddy-platform.Pool=komodo-relea
 common:remote_macos --platforms=//bazel/platforms:rbe_macos_arm64
 common:remote_macos --host_platform=//bazel/platforms:rbe_macos_arm64
 common:remote_macos --remote_instance_name=elide-dev/truffledata/macos/v1
+# Use the executor's Command Line Tools from both Linux and macOS clients.
+# apple_support's Native Image launcher expands both variables before compilation.
+common:remote_macos --xcode_version_config=//bazel/platforms:remote_macos_clt
+common:remote_macos --action_env=DEVELOPER_DIR=/Library/Developer/CommandLineTools
+common:remote_macos --action_env=SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk
 common:remote_macos --jobs=16
 
 # Compatibility profile for trusted CI. Keep the same executor as the default remote profile.
@@ -143,7 +148,7 @@ try-import %workspace%/user.bazelrc
 
 # Instrument correctness tests only: probes change allocation and JIT graph budgets.
 coverage:codecov --combined_report=lcov
-coverage:codecov --instrumentation_filter=^//(core|jdbc|jdbc-sqlite|jdbc-mysql|jdbc-postgresql|protobuf|protobuf-runtime)(/|:),^//protobuf-buffa:protobuf-buffa$,^//json:(json|jvm)$,^//tape:(tape|jvm)$,^//yaml:(yaml|jvm|svm|java|snakeyaml)$,^//csv:csv$,^//cbor:cbor$,^//bebop:bebop$,^//bebop/kernel:jvm$,^//toml:toml$
+coverage:codecov --instrumentation_filter=^//(core|jdbc|jdbc-sqlite|jdbc-mysql|jdbc-postgresql|protobuf|protobuf-runtime)(/|:),^//protobuf-buffa:protobuf-buffa$,^//json:(json|jvm)$,^//tape:(tape|jvm)$,^//yaml:(yaml|jvm|svm|java|snakeyaml)$,^//csv:csv$,^//arrow:arrow$,^//cbor:cbor$,^//bebop:bebop$,^//bebop/kernel:jvm$,^//toml:toml$
 coverage:codecov --test_tag_filters=-allocation,-jit
 coverage:codecov --test_arg=--exclude-tag --test_arg=allocation
 coverage:codecov --test_arg=--exclude-tag --test_arg=jit

@@ -9,8 +9,9 @@ static HOST: std::alloc::System = std::alloc::System;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn check_fingerprints() -> bool {
-    // The C++ exports are NUL terminated. Buffa and TOML return exactly 64 readable bytes.
+    // The C++ exports are NUL terminated. Arrow, Buffa and TOML return exactly 64 readable bytes.
     unsafe {
+        let arrow = std::slice::from_raw_parts(truffledata_arrow::td_arrow_fingerprint(), 64);
         let buffa = std::slice::from_raw_parts(truffledata_buffa::td_buffa_fingerprint(), 64);
         let fingerprint = std::slice::from_raw_parts(toml::td_toml_fingerprint(), 64);
         let input = b"answer = 42";
@@ -27,6 +28,7 @@ pub extern "C" fn check_fingerprints() -> bool {
         println!("{}", csv::SEAM_ABI);
         println!("{}", json::SEAM_ABI);
         table
+            && arrow.iter().all(u8::is_ascii_hexdigit)
             && fingerprint.iter().all(u8::is_ascii_hexdigit)
             && buffa.iter().all(u8::is_ascii_hexdigit)
             && CStr::from_ptr(csv::td_csv_fingerprint().cast()).to_bytes() == csv::SEAM_ABI.as_bytes()

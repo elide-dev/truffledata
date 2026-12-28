@@ -11,6 +11,7 @@ path = "lib.rs"
 crate-type = ["staticlib"]
 
 [dependencies]
+truffledata-arrow = { path = "../../arrow/native" }
 truffledata-buffa = { path = "../../protobuf-buffa/native" }
 truffledata-json-native = { path = "../../json/native/crate", default-features = false, features = ["simdutf-crate"] }
 truffledata-csv-native = { path = "../../csv/native/crate", default-features = false, features = ["simdutf-crate"] }

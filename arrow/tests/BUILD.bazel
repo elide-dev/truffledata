@@ -1,0 +1,150 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:java.bzl", "data_java_library")
+load("//bazel:jit.bzl", "TRUFFLE_JIT_CHECKS")
+
+package(default_testonly = True)
+
+[
+    java_test(
+        name = name,
+        srcs = [source],
+        args = [
+            "--class",
+            "dev.elide.truffledata.arrow." + cls,
+        ],
+        data = ["//arrow/native:shared"] + (["//arrow/native:other_abi_class.so"] if name == "jvm" else []),
+        jvm_flags = [
+            "-ea",
+            "--enable-native-access=ALL-UNNAMED",
+            "-Darrow.library=$(rootpath //arrow/native:shared)",
+            "-Dtruffledata.strict=true",
+        ] + flags,
+        main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+        use_testrunner = False,
+        runtime_deps = [
+            "//bazel/junit:runner",
+            "@maven//:org_graalvm_truffle_truffle_runtime",
+        ] + ([
+            "@maven//:org_graalvm_js_js_language",
+            "@maven//:org_graalvm_python_python_language",
+            "@maven//:org_graalvm_python_python_resources",
+        ] if name == "guests" else []),
+        deps = [
+            "//arrow",
+            "//core",
+            "@maven//:org_graalvm_truffle_truffle_api",
+            "@maven//:org_junit_jupiter_junit_jupiter_api",
+        ] + deps,
+    )
+    for name, cls, source, flags, deps in [
+        (
+            "jvm",
+            "ArrowTest",
+            "//arrow:test_sources",
+            ["-Darrow.other=$(rootpath //arrow/native:other_abi_class.so)"],
+            [],
+        ),
+        (
+            "guests",
+            "ArrowGuests",
+            "ArrowGuests.java",
+            [],
+            ["@maven//:org_graalvm_polyglot_polyglot"],
+        ),
+        (
+            "oracle",
+            "ArrowOracle",
+            "ArrowOracle.java",
+            ["--add-opens=java.base/java.nio=ALL-UNNAMED"],
+            [
+                "@maven//:org_apache_arrow_arrow_memory_unsafe",
+                "@maven//:org_apache_arrow_arrow_memory_core",
+                "@maven//:org_apache_arrow_arrow_vector",
+            ],
+        ),
+    ]
+]
+
+data_java_library(
+    name = "acceptance",
+    srcs = [
+        "Acceptance.java",
+        "TestLanguage.java",
+        "package-info.java",
+    ],
+    deps = [
+        "//arrow",
+        "//core",
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "jit",
+    srcs = ["JvmCompiled.java"],
+    args = [
+        "--class",
+        "dev.elide.truffledata.arrow.tests.JvmCompiled",
+    ],
+    data = ["//arrow/native:shared"],
+    jvm_flags = [
+        "-ea",
+        "--enable-native-access=ALL-UNNAMED",
+        "-Darrow.library=$(rootpath //arrow/native:shared)",
+        "-Dtruffledata.strict=true",
+    ],
+    main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+    tags = ["jit"],
+    use_testrunner = False,
+    runtime_deps = [
+        "//bazel/junit:runner",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+    deps = [
+        ":acceptance",
+        "//arrow",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+native_image(
+    name = "native",
+    cc_deps = ["//arrow/native:truffledata_arrow"],
+    exec_properties = {
+        "EstimatedCPU": "8",
+        "EstimatedMemory": "24GB",
+    },
+    executable_name = "arrow_acceptance",
+    extra_args = [
+        "--gc=serial",
+        "--initialize-at-build-time=dev.elide.truffledata",
+        "-ea",
+        "--parallelism=8",
+        "-march=compatibility",
+        "-H:+UnlockExperimentalVMOptions",
+    ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = "dev.elide.truffledata.arrow.tests.Acceptance",
+    optimization_mode = "2",
+    tags = ["manual"],
+    deps = [
+        ":acceptance",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
+    ],
+)
+
+sh_test(
+    name = "native_test",
+    size = "large",
+    srcs = ["native_test.sh"],
+    args = ["$(rootpath :native)"],
+    data = [":native"],
+    tags = ["manual"],
+)

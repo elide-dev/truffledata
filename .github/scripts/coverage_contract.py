@@ -88,6 +88,11 @@ ACCESS_SOURCES = {f'core/src/main/java/dev/elide/truffledata/{name}.java' for na
         'events/YamlSyntaxException', 'snakeyaml/SnakeYamlEventSource',
     )
 } | {
+    f'arrow/src/main/java/dev/elide/truffledata/arrow/{name}.java' for name in (
+        'Arrow', 'ArrowBackend', 'ArrowBatch', 'ArrowBinary', 'ArrowColumn', 'ArrowRow',
+        'ArrowVector', 'FfmArrow', 'SvmArrow',
+    )
+} | {
     f'toml/src/main/java/dev/elide/truffledata/toml/{name}.java' for name in (
         'Toml', 'TomlDocument', 'TomlException', 'TomlWriter', 'FfmToml', 'SvmToml',
     )
@@ -143,6 +148,11 @@ def _yaml_methods(source, *signatures):
 # //tools/release:json_native_test). On the JVM, JsonSvm.requireRuntime rejects every entry point
 # before native code runs, and the word-typed tapes and owners below exist only behind it.
 SVM_ONLY_METHODS = {
+    # Static bindings exercised by //arrow/tests:native_test and //benchmarks/comparison/arrow:native_smoke.
+    'arrow/src/main/java/dev/elide/truffledata/arrow/SvmArrow.java': {
+        'dev/elide/truffledata/arrow/SvmArrow::decode ([B[B)I',
+        'dev/elide/truffledata/arrow/SvmArrow::encode ([B[B[BZ)I',
+    },
     # Static Myna downcalls are exercised by //tools/release:toml_native_test.
     'toml/src/main/java/dev/elide/truffledata/toml/SvmToml.java': {
         'dev/elide/truffledata/toml/SvmToml::parse ([B)Ldev/elide/truffledata/toml/TomlDocument;',

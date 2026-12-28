@@ -215,6 +215,21 @@ maven.artifact(
     version = "1.14.1",
 )
 
+# Arrow's reference implementation is confined to interoperability tests and comparisons.
+[
+    maven.artifact(
+        name = "maven",
+        testonly = True,
+        artifact = artifact,
+        group = "org.apache.arrow",
+        version = "20.0.0",
+    )
+    for artifact in [
+        "arrow-memory-unsafe",
+        "arrow-vector",
+    ]
+]
+
 # Only //samples/grpc uses grpc-java, including the generated Health service.
 [
     maven.artifact(

@@ -1,0 +1,108 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_library")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:jit.bzl", "TRUFFLE_JIT_CHECKS")
+
+package(default_testonly = True)
+
+java_library(
+    name = "labels",
+    testonly = False,
+    srcs = ["ArrowLabels.java"],
+    visibility = ["//benchmarks:__pkg__"],
+)
+
+# Separate images so RSS includes each implementation's own reachability and runtime costs.
+java_library(
+    name = "td",
+    srcs = [
+        "Bench.java",
+        "Td.java",
+    ],
+    deps = [
+        "//arrow",
+        "//core",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_library(
+    name = "stock",
+    srcs = [
+        "Bench.java",
+        "Stock.java",
+    ],
+    resource_strip_prefix = "benchmarks/comparison/arrow",
+    resources = ["META-INF/native-image/dev.elide/arrow-stock/reflect-config.json"],
+    deps = [
+        ":labels",
+        "@maven//:org_apache_arrow_arrow_memory_core",
+        "@maven//:org_apache_arrow_arrow_memory_unsafe",
+        "@maven//:org_apache_arrow_arrow_vector",
+    ],
+)
+
+[
+    native_image(
+        name = name + "_svm",
+        cc_deps = native_deps,
+        exec_properties = {
+            "EstimatedCPU": "4",
+            "EstimatedMemory": "16GB",
+        },
+        executable_name = "arrow-" + name,
+        extra_args = [
+            "--gc=serial",
+            "--parallelism=4",
+            "-march=compatibility",
+            "--initialize-at-build-time=dev.elide.truffledata",
+        ] + flags,
+        graalvm_sdk = select({
+            "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+            "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+            "//bazel/platforms:linux_amd64": "@graalvm_linux_amd64//:gvm",
+        }),
+        main_class = "dev.elide.truffledata.comparison.arrow." + main,
+        optimization_mode = "2",
+        tags = ["manual"],
+        deps = [":" + name] + runtime,
+    )
+    for name, main, native_deps, flags, runtime in [
+        (
+            "td",
+            "Td",
+            ["//arrow/native:truffledata_arrow"],
+            ["-H:+UnlockExperimentalVMOptions"] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
+            ["@maven//:org_graalvm_truffle_truffle_runtime"],
+        ),
+        (
+            "stock",
+            "Stock",
+            [],
+            ["--add-opens=java.base/java.nio=ALL-UNNAMED"],
+            [],
+        ),
+    ]
+]
+
+sh_test(
+    name = "native_smoke",
+    size = "medium",
+    srcs = ["native_smoke.sh"],
+    args = [
+        "$(rootpath :td_svm)",
+        "$(rootpath :stock_svm)",
+    ],
+    data = [
+        "ArrowLabels.java",
+        "BUILD.bazel",
+        "Bench.java",
+        "META-INF/native-image/dev.elide/arrow-stock/reflect-config.json",
+        "Stock.java",
+        "Td.java",
+        "pair.py",
+        ":stock_svm",
+        ":td_svm",
+    ],
+    tags = ["manual"],
+)

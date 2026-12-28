@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from bench import instructions, ROOT
+from bench import instructions, memory_config, ROOT
 
 
 class MeasurementTest(unittest.TestCase):
@@ -29,10 +29,23 @@ class MeasurementTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     instructions(folder, "target")
 
+    def test_memory_config_keeps_plans_and_adds_all_arrow_cases(self):
+        cases = json.loads((ROOT / "benchmarks/cases.json").read_text())
+        jobs = memory_config("simulate", cases)["benchmarks"]
+        self.assertEqual(len(jobs), 14 + 12)
+        self.assertEqual(
+            {j["name"]: j["exec"] for j in jobs},
+            {"process-" + case["name"]: "simulate --process " + case["name"]
+             for case in cases if case["name"].startswith(("plan-", "arrow-"))})
+
     def test_case_manifest(self):
         cases = json.loads((ROOT / "benchmarks/cases.json").read_text())
-        self.assertEqual(len(cases), 54)
-        self.assertEqual(len({case["name"] for case in cases}), 54)
+        self.assertEqual(len(cases), 66)
+        self.assertEqual(len({case["name"] for case in cases}), 66)
+        self.assertEqual(
+            {case["name"] for case in cases if case["name"].startswith("arrow-")},
+            {f"arrow-{fixture}-{stage}" for fixture in ("ascii", "mixed", "long", "varied")
+             for stage in ("decode", "scan", "encode")})
         for case in cases:
             self.assertGreater(case["checksum"], 0)
             self.assertRegex(case["name"], r"^[a-z0-9-]+$")

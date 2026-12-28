@@ -1,0 +1,2957 @@
+{
+  "schema": "arrow-pair-1",
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "arch": "arm64",
+    "cpu": null,
+    "cpuinfo": "Apple M5 Max"
+  },
+  "heap": "-Xmx256m",
+  "source": "777cce0fcd710ba551356b20a5e07761a901b1bc+arrow-perf",
+  "started_unix": 1798488209.3952441,
+  "load": [
+    2.92529296875,
+    5.04931640625,
+    5.73388671875
+  ],
+  "smoke": false,
+  "binary_sha256": {
+    "td": "cac6de650cb164e78ae0111f1614d50a5a466ec6575798d5fa6bb87b5c0a57f6",
+    "stock": "1e356c2eb234c65258a5e678dfc18d859907ab05d73b00cd217b8d2356fa693b"
+  },
+  "harness_sha256": {
+    "ArrowLabels.java": "30148d730f69b8eb572c8b29c703c668faefca2a0b98b4afbe599fe87862351c",
+    "Bench.java": "41bb94d17346dbb32ddd08f4b3e6ffa8c51895500e5562ce32b43b673325fafc",
+    "Stock.java": "d320e4f4cbd7f1e7d0479b6f6d914feee13e7f18c6cd2468ebef913a51caec46",
+    "Td.java": "3991133174200ecf8ed4442b5022f2f53cb2c1192dfb4053a6679ef3cb49ae30",
+    "pair.py": "75a9393bdfb2ec1fd6e3f7fbed715dd92ee896845e50bd89bc430a1b3a34744d",
+    "BUILD.bazel": "cdece533b119f6674a29b05254574d10ec222b1ade63ad36f60c87bc608bf9a9",
+    "META-INF/native-image/dev.elide/arrow-stock/reflect-config.json": "49eb4a848cb556b2022828ebe73887ea0dfae6861dbbfc95e03ba44d42ee557f"
+  },
+  "stock_validation": "default",
+  "results": [
+    {
+      "fixture": "varied",
+      "rows": 32,
+      "input_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+      "input_bytes": 31952,
+      "checksums": {
+        "decode": -482407003376849,
+        "scan": 3905912209004968964
+      },
+      "output_sha256": {
+        "td": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+        "stock": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f"
+      },
+      "stages": {
+        "decode": {
+          "pairs": [
+            {
+              "fork": 0,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  163708,
+                  171917,
+                  178500,
+                  174708,
+                  174958
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2687.8153846153846,
+                "ns_per_row": 83.99423076923077,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  201292,
+                  192458,
+                  209500,
+                  193417,
+                  194500
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24166400,
+                "ns_per_stream": 2992.3076923076924,
+                "ns_per_row": 93.50961538461539,
+                "heap_bytes_per_row": 226.0
+              }
+            },
+            {
+              "fork": 1,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  194250,
+                  221125,
+                  203000,
+                  201667,
+                  208791
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3123.076923076923,
+                "ns_per_row": 97.59615384615384,
+                "heap_bytes_per_row": 226.0
+              },
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  167584,
+                  171208,
+                  163375,
+                  173458,
+                  181833
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10960896,
+                "ns_per_stream": 2633.9692307692308,
+                "ns_per_row": 82.31153846153846,
+                "heap_bytes_per_row": 15.0
+              }
+            },
+            {
+              "fork": 2,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  164583,
+                  168709,
+                  166875,
+                  167500,
+                  172750
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2576.923076923077,
+                "ns_per_row": 80.52884615384616,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  193875,
+                  190834,
+                  205459,
+                  194292,
+                  218250
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 2989.107692307692,
+                "ns_per_row": 93.40961538461538,
+                "heap_bytes_per_row": 226.0
+              }
+            },
+            {
+              "fork": 3,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  197834,
+                  220250,
+                  193125,
+                  192833,
+                  206375
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24166400,
+                "ns_per_stream": 3043.6,
+                "ns_per_row": 95.1125,
+                "heap_bytes_per_row": 226.0
+              },
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  167917,
+                  164083,
+                  169333,
+                  177458,
+                  175750
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2605.123076923077,
+                "ns_per_row": 81.41009615384615,
+                "heap_bytes_per_row": 15.0
+              }
+            },
+            {
+              "fork": 4,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  172000,
+                  164917,
+                  180041,
+                  181959,
+                  176125
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2709.6153846153848,
+                "ns_per_row": 84.67548076923077,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  200917,
+                  202084,
+                  214583,
+                  195333,
+                  198167
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24166400,
+                "ns_per_stream": 3091.0307692307692,
+                "ns_per_row": 96.59471153846154,
+                "heap_bytes_per_row": 226.0
+              }
+            },
+            {
+              "fork": 5,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  212416,
+                  198542,
+                  196292,
+                  201375,
+                  234208
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3098.076923076923,
+                "ns_per_row": 96.81490384615384,
+                "heap_bytes_per_row": 226.0
+              },
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  178750,
+                  174333,
+                  173459,
+                  174750,
+                  174458
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2683.9692307692308,
+                "ns_per_row": 83.87403846153846,
+                "heap_bytes_per_row": 15.0
+              }
+            },
+            {
+              "fork": 6,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  197584,
+                  183083,
+                  181708,
+                  174000,
+                  181167
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2795.507692307692,
+                "ns_per_row": 87.35961538461538,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  196375,
+                  185125,
+                  212250,
+                  198125,
+                  195292
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3021.153846153846,
+                "ns_per_row": 94.4110576923077,
+                "heap_bytes_per_row": 226.0
+              }
+            },
+            {
+              "fork": 7,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  188209,
+                  211084,
+                  206250,
+                  192625,
+                  198958
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3060.892307692308,
+                "ns_per_row": 95.65288461538462,
+                "heap_bytes_per_row": 226.0
+              },
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  164708,
+                  178583,
+                  176750,
+                  172917,
+                  177500
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2719.230769230769,
+                "ns_per_row": 84.97596153846153,
+                "heap_bytes_per_row": 15.0
+              }
+            },
+            {
+              "fork": 8,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  166834,
+                  164750,
+                  173333,
+                  175333,
+                  164834
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2566.6769230769232,
+                "ns_per_row": 80.20865384615385,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  198167,
+                  193084,
+                  209834,
+                  192958,
+                  194417
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 2991.0307692307692,
+                "ns_per_row": 93.46971153846154,
+                "heap_bytes_per_row": 226.0
+              }
+            },
+            {
+              "fork": 9,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  196375,
+                  190667,
+                  222375,
+                  197000,
+                  195167
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3021.153846153846,
+                "ns_per_row": 94.4110576923077,
+                "heap_bytes_per_row": 226.0
+              },
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  164750,
+                  164583,
+                  167000,
+                  171792,
+                  168291
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2569.230769230769,
+                "ns_per_row": 80.28846153846153,
+                "heap_bytes_per_row": 15.0
+              }
+            },
+            {
+              "fork": 10,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  168042,
+                  165791,
+                  170375,
+                  174583,
+                  172542
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2621.153846153846,
+                "ns_per_row": 81.9110576923077,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  201000,
+                  198583,
+                  214625,
+                  209792,
+                  199917
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3092.3076923076924,
+                "ns_per_row": 96.63461538461539,
+                "heap_bytes_per_row": 226.0
+              }
+            },
+            {
+              "fork": 11,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  251250,
+                  196250,
+                  200250,
+                  198125,
+                  194542
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3048.076923076923,
+                "ns_per_row": 95.25240384615384,
+                "heap_bytes_per_row": 226.0
+              },
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  169292,
+                  182333,
+                  192167,
+                  168709,
+                  169292
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2604.492307692308,
+                "ns_per_row": 81.39038461538462,
+                "heap_bytes_per_row": 15.0
+              }
+            },
+            {
+              "fork": 12,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  192334,
+                  167208,
+                  171375,
+                  194166,
+                  168667
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2636.5384615384614,
+                "ns_per_row": 82.39182692307692,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  229042,
+                  202667,
+                  219500,
+                  208750,
+                  209333
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3220.507692307692,
+                "ns_per_row": 100.64086538461538,
+                "heap_bytes_per_row": 226.0
+              }
+            },
+            {
+              "fork": 13,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  207458,
+                  200292,
+                  199416,
+                  198792,
+                  203041
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24166400,
+                "ns_per_stream": 3081.4153846153845,
+                "ns_per_row": 96.29423076923077,
+                "heap_bytes_per_row": 226.0
+              },
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  176041,
+                  176250,
+                  193083,
+                  177459,
+                  176416
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2714.0923076923077,
+                "ns_per_row": 84.81538461538462,
+                "heap_bytes_per_row": 15.0
+              }
+            },
+            {
+              "fork": 14,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  181541,
+                  190209,
+                  176084,
+                  176333,
+                  176458
+                ],
+                "heap_bytes": [
+                  31200,
+                  31200,
+                  31200,
+                  31200,
+                  31200
+                ],
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 2714.7384615384617,
+                "ns_per_row": 84.83557692307693,
+                "heap_bytes_per_row": 15.0
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "decode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": -482407003376849,
+                "elapsed_ns": [
+                  202667,
+                  226583,
+                  209416,
+                  200292,
+                  210000
+                ],
+                "heap_bytes": [
+                  470080,
+                  470080,
+                  470080,
+                  470080,
+                  470080
+                ],
+                "peak_rss_bytes": 24150016,
+                "ns_per_stream": 3221.7846153846153,
+                "ns_per_row": 100.68076923076923,
+                "heap_bytes_per_row": 226.0
+              }
+            }
+          ],
+          "summary": {
+            "ns_per_stream": {
+              "td": 2636.5384615384614,
+              "stock": 3060.892307692308,
+              "median_td_over_stock": 0.8581245467217373,
+              "ratio_range": [
+                0.8186716857829391,
+                0.9253112667091025
+              ]
+            },
+            "ns_per_row": {
+              "td": 82.39182692307692,
+              "stock": 95.65288461538462,
+              "median_td_over_stock": 0.8581245467217373,
+              "ratio_range": [
+                0.8186716857829391,
+                0.9253112667091025
+              ]
+            },
+            "peak_rss_bytes": {
+              "td": 10977280,
+              "stock": 24150016,
+              "median_td_over_stock": 0.45454545454545453,
+              "ratio_range": [
+                0.45386702849389415,
+                0.45454545454545453
+              ]
+            },
+            "heap_bytes_per_row": {
+              "td": 15.0,
+              "stock": 226.0,
+              "median_td_over_stock": 0.06637168141592921,
+              "ratio_range": [
+                0.06637168141592921,
+                0.06637168141592921
+              ]
+            }
+          }
+        },
+        "scan": {
+          "pairs": [
+            {
+              "fork": 0,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2764208,
+                  3032500,
+                  2090042,
+                  2232000,
+                  2085375
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69713920,
+                "ns_per_stream": 34338.46153846154,
+                "ns_per_row": 1073.076923076923,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2677333,
+                  2406542,
+                  2378291,
+                  2056750,
+                  1944125
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 36589.092307692306,
+                "ns_per_row": 1143.4091346153846,
+                "heap_bytes_per_row": 3922.25
+              }
+            },
+            {
+              "fork": 1,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2461000,
+                  2565250,
+                  2417042,
+                  2048041,
+                  1874750
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60932096,
+                "ns_per_stream": 37185.26153846154,
+                "ns_per_row": 1162.0394230769232,
+                "heap_bytes_per_row": 3922.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2858542,
+                  2992333,
+                  2155792,
+                  2146750,
+                  2227375
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69730304,
+                "ns_per_stream": 34267.307692307695,
+                "ns_per_row": 1070.8533653846155,
+                "heap_bytes_per_row": 5070.5
+              }
+            },
+            {
+              "fork": 2,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2868000,
+                  3097666,
+                  2169542,
+                  2266958,
+                  2122583
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69730304,
+                "ns_per_stream": 34876.276923076926,
+                "ns_per_row": 1089.883653846154,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2522209,
+                  2491042,
+                  2536542,
+                  2120208,
+                  1937667
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 38323.723076923074,
+                "ns_per_row": 1197.616346153846,
+                "heap_bytes_per_row": 3922.25
+              }
+            },
+            {
+              "fork": 3,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2466125,
+                  2809209,
+                  2495375,
+                  2142625,
+                  2025000
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 37940.38461538462,
+                "ns_per_row": 1185.6370192307693,
+                "heap_bytes_per_row": 3922.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2934000,
+                  3073166,
+                  2198583,
+                  2219042,
+                  2048209
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69713920,
+                "ns_per_stream": 34139.10769230769,
+                "ns_per_row": 1066.8471153846153,
+                "heap_bytes_per_row": 5070.5
+              }
+            },
+            {
+              "fork": 4,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2906750,
+                  2965042,
+                  2118958,
+                  2284208,
+                  2008625
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69730304,
+                "ns_per_stream": 35141.661538461536,
+                "ns_per_row": 1098.176923076923,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2641667,
+                  2491292,
+                  2465583,
+                  2105250,
+                  1933083
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 37932.04615384615,
+                "ns_per_row": 1185.3764423076923,
+                "heap_bytes_per_row": 3922.25
+              }
+            },
+            {
+              "fork": 5,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2429916,
+                  2583167,
+                  2396334,
+                  2105584,
+                  2194125
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60899328,
+                "ns_per_stream": 36866.67692307692,
+                "ns_per_row": 1152.0836538461538,
+                "heap_bytes_per_row": 3922.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2856375,
+                  3022291,
+                  2152792,
+                  2261417,
+                  2046834
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69730304,
+                "ns_per_stream": 34791.03076923077,
+                "ns_per_row": 1087.2197115384615,
+                "heap_bytes_per_row": 5070.5
+              }
+            },
+            {
+              "fork": 6,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2869042,
+                  3054167,
+                  2203000,
+                  2183417,
+                  2099500
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69713920,
+                "ns_per_stream": 33892.307692307695,
+                "ns_per_row": 1059.1346153846155,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2519000,
+                  2564375,
+                  2409625,
+                  2125750,
+                  1973125
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 37071.153846153844,
+                "ns_per_row": 1158.4735576923076,
+                "heap_bytes_per_row": 3922.25
+              }
+            },
+            {
+              "fork": 7,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2364583,
+                  2498916,
+                  2325500,
+                  2050500,
+                  1921125
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60932096,
+                "ns_per_stream": 35776.92307692308,
+                "ns_per_row": 1118.0288461538462,
+                "heap_bytes_per_row": 3922.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2833792,
+                  3083708,
+                  2226125,
+                  2793833,
+                  2841875
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69746688,
+                "ns_per_stream": 43596.8,
+                "ns_per_row": 1362.4,
+                "heap_bytes_per_row": 5070.5
+              }
+            },
+            {
+              "fork": 8,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2799542,
+                  3018875,
+                  2079917,
+                  2220000,
+                  2101959
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69746688,
+                "ns_per_stream": 34153.846153846156,
+                "ns_per_row": 1067.3076923076924,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2439083,
+                  2688083,
+                  2731000,
+                  2329875,
+                  1962708
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 37524.35384615385,
+                "ns_per_row": 1172.6360576923078,
+                "heap_bytes_per_row": 3922.25
+              }
+            },
+            {
+              "fork": 9,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2657750,
+                  2482834,
+                  2487250,
+                  2055125,
+                  1892583
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 38197.446153846155,
+                "ns_per_row": 1193.6701923076923,
+                "heap_bytes_per_row": 3922.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2830291,
+                  3012125,
+                  2072083,
+                  2190792,
+                  2028833
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69713920,
+                "ns_per_stream": 33704.49230769231,
+                "ns_per_row": 1053.2653846153846,
+                "heap_bytes_per_row": 5070.5
+              }
+            },
+            {
+              "fork": 10,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2831250,
+                  3068667,
+                  2057750,
+                  2078917,
+                  2094417
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69746688,
+                "ns_per_stream": 32221.8,
+                "ns_per_row": 1006.93125,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2602541,
+                  2564292,
+                  2454292,
+                  2035250,
+                  1846083
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 37758.338461538464,
+                "ns_per_row": 1179.948076923077,
+                "heap_bytes_per_row": 3922.25
+              }
+            },
+            {
+              "fork": 11,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2586542,
+                  2625792,
+                  2634666,
+                  2638583,
+                  2398792
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 40396.8,
+                "ns_per_row": 1262.4,
+                "heap_bytes_per_row": 3922.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2813542,
+                  3196916,
+                  2104708,
+                  2295500,
+                  2203250
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69713920,
+                "ns_per_stream": 35315.38461538462,
+                "ns_per_row": 1103.6057692307693,
+                "heap_bytes_per_row": 5070.5
+              }
+            },
+            {
+              "fork": 12,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2821833,
+                  3174750,
+                  2294875,
+                  2137583,
+                  2136791
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69713920,
+                "ns_per_stream": 35305.769230769234,
+                "ns_per_row": 1103.3052884615386,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2601875,
+                  2506542,
+                  2443375,
+                  2029042,
+                  1803250
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 37590.38461538462,
+                "ns_per_row": 1174.6995192307693,
+                "heap_bytes_per_row": 3922.25
+              }
+            },
+            {
+              "fork": 13,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2522292,
+                  2595958,
+                  2595916,
+                  2080625,
+                  1860334
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 38804.49230769231,
+                "ns_per_row": 1212.6403846153846,
+                "heap_bytes_per_row": 3922.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2911458,
+                  3033125,
+                  1998958,
+                  2151417,
+                  2091792
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69763072,
+                "ns_per_stream": 33098.723076923074,
+                "ns_per_row": 1034.335096153846,
+                "heap_bytes_per_row": 5070.5
+              }
+            },
+            {
+              "fork": 14,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2872459,
+                  3018084,
+                  2031250,
+                  2055875,
+                  2031042
+                ],
+                "heap_bytes": [
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640,
+                  10546640
+                ],
+                "peak_rss_bytes": 69713920,
+                "ns_per_stream": 31628.846153846152,
+                "ns_per_row": 988.4014423076923,
+                "heap_bytes_per_row": 5070.5
+              },
+              "td": {
+                "engine": "td",
+                "stage": "scan",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 0,
+                "iterations": 65,
+                "checksum": 3905912209004968964,
+                "elapsed_ns": [
+                  2645584,
+                  2525375,
+                  2532958,
+                  2095708,
+                  1898500
+                ],
+                "heap_bytes": [
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280,
+                  8158280
+                ],
+                "peak_rss_bytes": 60915712,
+                "ns_per_stream": 38851.92307692308,
+                "ns_per_row": 1214.1225961538462,
+                "heap_bytes_per_row": 3922.25
+              }
+            }
+          ],
+          "summary": {
+            "ns_per_stream": {
+              "td": 37758.338461538464,
+              "stock": 34267.307692307695,
+              "median_td_over_stock": 1.098686036036036,
+              "ratio_range": [
+                0.8206318600659469,
+                1.228369915486107
+              ]
+            },
+            "ns_per_row": {
+              "td": 1179.948076923077,
+              "stock": 1070.8533653846155,
+              "median_td_over_stock": 1.098686036036036,
+              "ratio_range": [
+                0.8206318600659469,
+                1.228369915486107
+              ]
+            },
+            "peak_rss_bytes": {
+              "td": 60915712,
+              "stock": 69730304,
+              "median_td_over_stock": 0.8737955346650998,
+              "ratio_range": [
+                0.873179896665101,
+                0.8738251879699248
+              ]
+            },
+            "heap_bytes_per_row": {
+              "td": 3922.25,
+              "stock": 5070.5,
+              "median_td_over_stock": 0.7735430430923972,
+              "ratio_range": [
+                0.7735430430923972,
+                0.7735430430923972
+              ]
+            }
+          }
+        },
+        "encode": {
+          "pairs": [
+            {
+              "fork": 0,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  57041,
+                  56209,
+                  57166,
+                  56459,
+                  58166
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 877.5538461538462,
+                "ns_per_row": 27.423557692307693,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  229584,
+                  224750,
+                  223625,
+                  224833,
+                  230041
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23691264,
+                "ns_per_stream": 3458.9692307692308,
+                "ns_per_row": 108.09278846153846,
+                "heap_bytes_per_row": 199.75
+              }
+            },
+            {
+              "fork": 1,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  220625,
+                  217000,
+                  232000,
+                  215167,
+                  220875
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23691264,
+                "ns_per_stream": 3394.230769230769,
+                "ns_per_row": 106.06971153846153,
+                "heap_bytes_per_row": 199.75
+              },
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  60958,
+                  59375,
+                  59208,
+                  59125,
+                  60542
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10944512,
+                "ns_per_stream": 913.4615384615385,
+                "ns_per_row": 28.545673076923077,
+                "heap_bytes_per_row": 2.25
+              }
+            },
+            {
+              "fork": 2,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  57416,
+                  59167,
+                  58291,
+                  57583,
+                  58500
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 11010048,
+                "ns_per_stream": 896.7846153846153,
+                "ns_per_row": 28.02451923076923,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  217458,
+                  240209,
+                  220916,
+                  217750,
+                  226709
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23707648,
+                "ns_per_stream": 3398.7076923076925,
+                "ns_per_row": 106.20961538461539,
+                "heap_bytes_per_row": 199.75
+              }
+            },
+            {
+              "fork": 3,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  225709,
+                  220042,
+                  231583,
+                  217292,
+                  220750
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23707648,
+                "ns_per_stream": 3396.153846153846,
+                "ns_per_row": 106.1298076923077,
+                "heap_bytes_per_row": 199.75
+              },
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  59167,
+                  52125,
+                  53083,
+                  68792,
+                  53333
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10960896,
+                "ns_per_stream": 820.5076923076923,
+                "ns_per_row": 25.640865384615385,
+                "heap_bytes_per_row": 2.25
+              }
+            },
+            {
+              "fork": 4,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  54458,
+                  53000,
+                  53458,
+                  72709,
+                  61125
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10993664,
+                "ns_per_stream": 837.8153846153846,
+                "ns_per_row": 26.181730769230768,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  247291,
+                  240000,
+                  242166,
+                  223792,
+                  222625
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23691264,
+                "ns_per_stream": 3692.3076923076924,
+                "ns_per_row": 115.38461538461539,
+                "heap_bytes_per_row": 199.75
+              }
+            },
+            {
+              "fork": 5,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  221875,
+                  227875,
+                  223875,
+                  226208,
+                  229334
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23707648,
+                "ns_per_stream": 3480.123076923077,
+                "ns_per_row": 108.75384615384615,
+                "heap_bytes_per_row": 199.75
+              },
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  56875,
+                  55625,
+                  55417,
+                  55375,
+                  56000
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 855.7692307692307,
+                "ns_per_row": 26.74278846153846,
+                "heap_bytes_per_row": 2.25
+              }
+            },
+            {
+              "fork": 6,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  58375,
+                  57625,
+                  57042,
+                  56666,
+                  57667
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 886.5384615384615,
+                "ns_per_row": 27.704326923076923,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  237958,
+                  227750,
+                  226708,
+                  230416,
+                  231917
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23691264,
+                "ns_per_stream": 3544.8615384615387,
+                "ns_per_row": 110.77692307692308,
+                "heap_bytes_per_row": 199.75
+              }
+            },
+            {
+              "fork": 7,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  230750,
+                  226083,
+                  233417,
+                  225041,
+                  235042
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23740416,
+                "ns_per_stream": 3550.0,
+                "ns_per_row": 110.9375,
+                "heap_bytes_per_row": 199.75
+              },
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  55875,
+                  54375,
+                  65500,
+                  64583,
+                  55792
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10993664,
+                "ns_per_stream": 859.6153846153846,
+                "ns_per_row": 26.86298076923077,
+                "heap_bytes_per_row": 2.25
+              }
+            },
+            {
+              "fork": 8,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  55375,
+                  54916,
+                  54334,
+                  54416,
+                  55334
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10993664,
+                "ns_per_stream": 844.8615384615384,
+                "ns_per_row": 26.401923076923076,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  220250,
+                  216292,
+                  219583,
+                  227167,
+                  218333
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23691264,
+                "ns_per_stream": 3378.2,
+                "ns_per_row": 105.56875,
+                "heap_bytes_per_row": 199.75
+              }
+            },
+            {
+              "fork": 9,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  216542,
+                  216708,
+                  214792,
+                  214542,
+                  216833
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23724032,
+                "ns_per_stream": 3331.4153846153845,
+                "ns_per_row": 104.10673076923077,
+                "heap_bytes_per_row": 199.75
+              },
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  56834,
+                  56125,
+                  54875,
+                  54625,
+                  59833
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10960896,
+                "ns_per_stream": 863.4615384615385,
+                "ns_per_row": 26.983173076923077,
+                "heap_bytes_per_row": 2.25
+              }
+            },
+            {
+              "fork": 10,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  54708,
+                  57625,
+                  59916,
+                  53875,
+                  54083
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10960896,
+                "ns_per_stream": 841.6615384615385,
+                "ns_per_row": 26.301923076923078,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  215125,
+                  226250,
+                  220167,
+                  216209,
+                  217209
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23724032,
+                "ns_per_stream": 3341.6769230769232,
+                "ns_per_row": 104.42740384615385,
+                "heap_bytes_per_row": 199.75
+              }
+            },
+            {
+              "fork": 11,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  234541,
+                  216667,
+                  217625,
+                  220208,
+                  217666
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23691264,
+                "ns_per_stream": 3348.7076923076925,
+                "ns_per_row": 104.64711538461539,
+                "heap_bytes_per_row": 199.75
+              },
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  55833,
+                  54208,
+                  53834,
+                  53750,
+                  55292
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10993664,
+                "ns_per_stream": 833.9692307692308,
+                "ns_per_row": 26.06153846153846,
+                "heap_bytes_per_row": 2.25
+              }
+            },
+            {
+              "fork": 12,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  57042,
+                  55917,
+                  55458,
+                  55208,
+                  57875
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10960896,
+                "ns_per_stream": 860.2615384615384,
+                "ns_per_row": 26.883173076923075,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  220708,
+                  208583,
+                  221834,
+                  222541,
+                  228000
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23724032,
+                "ns_per_stream": 3412.8307692307694,
+                "ns_per_row": 106.65096153846154,
+                "heap_bytes_per_row": 199.75
+              }
+            },
+            {
+              "fork": 13,
+              "order": [
+                "stock",
+                "td"
+              ],
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  217000,
+                  218000,
+                  234583,
+                  214916,
+                  219083
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23724032,
+                "ns_per_stream": 3353.846153846154,
+                "ns_per_row": 104.8076923076923,
+                "heap_bytes_per_row": 199.75
+              },
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  55625,
+                  54958,
+                  54625,
+                  54667,
+                  58208
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10977280,
+                "ns_per_stream": 845.5076923076923,
+                "ns_per_row": 26.422115384615385,
+                "heap_bytes_per_row": 2.25
+              }
+            },
+            {
+              "fork": 14,
+              "order": [
+                "td",
+                "stock"
+              ],
+              "td": {
+                "engine": "td",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31856,
+                "iterations": 65,
+                "checksum": 31752,
+                "elapsed_ns": [
+                  55666,
+                  54292,
+                  54208,
+                  53917,
+                  54709
+                ],
+                "heap_bytes": [
+                  4680,
+                  4680,
+                  4680,
+                  4680,
+                  4680
+                ],
+                "output_sha256": "20b81777b8dc049533e9136ebf74f9d368c0474bf674480e4f6572533f2054e9",
+                "peak_rss_bytes": 10993664,
+                "ns_per_stream": 835.2615384615384,
+                "ns_per_row": 26.101923076923075,
+                "heap_bytes_per_row": 2.25
+              },
+              "stock": {
+                "engine": "stock",
+                "stage": "encode",
+                "rows": 32,
+                "input_bytes": 31952,
+                "output_bytes": 31952,
+                "iterations": 65,
+                "checksum": 31936,
+                "elapsed_ns": [
+                  221167,
+                  219458,
+                  214708,
+                  217333,
+                  225292
+                ],
+                "heap_bytes": [
+                  415480,
+                  415480,
+                  415480,
+                  415480,
+                  415480
+                ],
+                "output_sha256": "0afbc1f6411ae26322b7681243ea0b0fce690926fc56f70707ed99205bdb5f8f",
+                "peak_rss_bytes": 23707648,
+                "ns_per_stream": 3376.276923076923,
+                "ns_per_row": 105.50865384615385,
+                "heap_bytes_per_row": 199.75
+              }
+            }
+          ],
+          "summary": {
+            "ns_per_stream": {
+              "td": 855.7692307692307,
+              "stock": 3396.153846153846,
+              "median_td_over_stock": 0.2500922202538448,
+              "ratio_range": [
+                0.22690833333333332,
+                0.2691218130311615
+              ]
+            },
+            "ns_per_row": {
+              "td": 26.74278846153846,
+              "stock": 106.1298076923077,
+              "median_td_over_stock": 0.2500922202538448,
+              "ratio_range": [
+                0.22690833333333332,
+                0.2691218130311615
+              ]
+            },
+            "peak_rss_bytes": {
+              "td": 10977280,
+              "stock": 23707648,
+              "median_td_over_stock": 0.46307798481711526,
+              "ratio_range": [
+                0.46196403872752423,
+                0.4644091223220456
+              ]
+            },
+            "heap_bytes_per_row": {
+              "td": 2.25,
+              "stock": 199.75,
+              "median_td_over_stock": 0.011264080100125156,
+              "ratio_range": [
+                0.011264080100125156,
+                0.011264080100125156
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "finished_unix": 1798488210.978357,
+  "load_after": [
+    2.92529296875,
+    5.04931640625,
+    5.73388671875
+  ]
+}

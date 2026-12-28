@@ -22,6 +22,7 @@ data_java_library(
 data_java_library(
     name = "benchmarks",
     srcs = [
+        "src/main/java/dev/elide/truffledata/bench/ArrowWorkload.java",
         "src/main/java/dev/elide/truffledata/bench/JdbcFixture.java",
         "src/main/java/dev/elide/truffledata/bench/JitMatrix.java",
         "src/main/java/dev/elide/truffledata/bench/NativeHooks.java",
@@ -31,8 +32,10 @@ data_java_library(
     plugins = ["//bazel:jmh_processor"],
     deps = [
         ":language",
+        "//arrow",
         "//benchmarks/comparison:json_fixture",
         "//benchmarks/comparison:yaml_fixture",
+        "//benchmarks/comparison/arrow:labels",
         "//benchmarks/fixtures:contracts",
         "//benchmarks/plans:workload",
         "//core",
@@ -114,6 +117,29 @@ java_test(
     ],
 )
 
+java_test(
+    name = "arrow_simulation_smoke",
+    srcs = ["src/test/java/dev/elide/truffledata/bench/ArrowSimulationSmoke.java"],
+    args = [
+        "$(rootpath //arrow/native:shared)",
+        "$(rootpath :cases.json)",
+    ],
+    data = [
+        ":cases.json",
+        "//arrow/native:shared",
+    ],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "dev.elide.truffledata.bench.ArrowSimulationSmoke",
+    use_testrunner = False,
+    runtime_deps = ["@maven//:org_graalvm_truffle_truffle_runtime"],
+    deps = [
+        ":benchmarks",
+        ":language",
+        "//arrow",
+        "@maven//:com_google_code_gson_gson",
+    ],
+)
+
 genrule(
     name = "protobuf_reflection",
     outs = ["protobuf-reflect-config.json"],
@@ -124,6 +150,7 @@ genrule(
 native_image(
     name = "native",
     cc_deps = [
+        "//arrow/native:truffledata_arrow",
         "//benchmarks/native:hooks",
         "//json/native:svm",
         "//rkyv/native:truffledata_rkyv",

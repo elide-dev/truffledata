@@ -1,6 +1,6 @@
 # Maven publishing
 
-The current build packages thirty-seven libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
+The current build packages thirty-nine libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
 
 | Coordinate | Contents |
 | --- | --- |
@@ -33,6 +33,8 @@ The current build packages thirty-seven libraries and a dependency-management BO
 | `dev.elide:truffledata-csv-cells:<version>` | Opt-in: the native CSV kernel's calls through Myna Truffle cells (`-Dtruffledata.csv.cells=true`), with the generated cells and `CsvCellsFeature` (registered by the jar); depends on truffledata-cells, truffledata-csv, truffledata-csv-bindings and truffledata-csv-native. Not needed with the flag off |
 | `dev.elide:truffledata-bebop:<version>` | **Experimental.** Bebop encoding and decoding in the 2026 indexed wire layout, with general and strict profiles, a `bebopc` descriptor-set loader and in-place rows, arrays and column views; pure Java for JVM and SVM, no native attachments; depends on core. The optional native validator is not published. See [the Bebop backend](BEBOP.md) |
 | `dev.elide:truffledata-cbor:<version>` | Experimental [CBOR codec and record adapter](CBOR.md), pure Java with core |
+| `dev.elide:truffledata-arrow:<version>` | Experimental [Arrow IPC stream reader and writer](ARROW.md) with native classifiers |
+| `dev.elide:truffledata-arrow-bindings:<version>` | Generated Arrow bindings for JVM FFM and Native Image |
 | `dev.elide:truffledata-kdl:<version>` | KDL 2 node projections with the patched, relocated kdl4j parser and its MIT license |
 | `dev.elide:truffledata-capnp:<version>` | Experimental Java reader for unpacked Cap’n Proto frames |
 | `dev.elide:truffledata-rkyv:<version>` | Experimental rkyv reader with prebuilt JVM and Native Image libraries |
@@ -334,11 +336,21 @@ The `truffledata-toml` jar depends on core, tape and `truffledata-toml-bindings`
 and the shared library. `//tools/release:toml_native_test` links the same consumer against
 the static archive with the Truffle JIT checks enabled.
 
-The publisher includes all thirty-seven Java libraries and the BOM, plus Buffa, JSON, YAML, CSV, rkyv and TOML native attachments.
+## Arrow distribution
+
+The `truffledata-arrow` jar depends on core and `truffledata-arrow-bindings`.
+The Apache Arrow Java reference implementation stays in tests and comparisons.
+The [Maven and Gradle consumers](ARROW.md#install) resolve the host shared
+library. `//tools/release:arrow_consumer` checks the publication jars on the
+JVM. `//tools/release:arrow_native_test` links the same program to the published
+archive. Both exercise all five supported column types and batch lifetime.
+
+The publisher includes thirty-nine Java libraries and the BOM, plus Arrow,
+Buffa, JSON, YAML, CSV, rkyv and TOML native attachments.
 
 ## Prebuilt natives
 
-`truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native`, `truffledata-rkyv` and `truffledata-toml` ship their native
+`truffledata-arrow`, `truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native`, `truffledata-rkyv` and `truffledata-toml` ship their native
 library prebuilt for three platforms, each as a self-contained static archive and a shared
 library (`<platform>` in the tables above):
 
@@ -346,7 +358,7 @@ library (`<platform>` in the tables above):
 |---|---|---|---|---|
 | `linux-x86_64` | `-linux-x86_64.a` (fat objects) | the same archive | `-linux-x86_64.so` | BuildBuddy RBE, `--config=remote` |
 | `linux-aarch64` | `-linux-aarch64.a` (fat objects) | the same archive | `-linux-aarch64.so` | BuildBuddy arm64 RBE, `--config=remote_arm64` |
-| `macos-aarch64` | `-macos-aarch64.a` (machine code) | `-macos-aarch64-bitcode.a` | `-macos-aarch64.dylib` | an Apple silicon Mac, `--config=local` |
+| `macos-aarch64` | `-macos-aarch64.a` (machine code) | `-macos-aarch64-bitcode.a` | `-macos-aarch64.dylib` | BuildBuddy Apple silicon, `--config=remote_macos`, or a local Apple silicon Mac |
 
 **Linux archives hold fat objects.** Every member carries machine code and, in an
 `SHF_EXCLUDE` `.llvm.lto` section, the same code as LLVM 23 ThinLTO bitcode (clang's
@@ -376,9 +388,10 @@ backends do). Each static archive needs libc++ (`-lc++ -lc++abi` on Linux, `-lc+
 macOS) from the consumer's link, plus `-ldl -lpthread -lm` on Linux.
 
 **Release gate.** `tools/release/publish.sh` builds `//tools/release:natives` once per
-platform (`--config=remote`, `--config=remote_arm64`, `--config=local`), copies each
-result out, and stages all of them with the publications (`maven_repo.py --natives`);
-outside an Apple silicon Mac, set `MACOS_NATIVES` to a macOS natives build output. Then
+platform and stages the results with the publications (`maven_repo.py --natives`).
+Automatic staging sets `REMOTE_MACOS=1` to use `--config=remote_macos` from Linux.
+Manual staging can build on an Apple silicon Mac with `--config=local` or use
+`MACOS_NATIVES` to supply a macOS build output from another host. Then
 `tools/release/check_natives.py`, with the toolchain's `llvm-readobj`, `llvm-objdump`,
 `llvm-nm`, `llvm-ar` and `llvm-bcanalyzer`, checks every attachment of the staged
 repository against the member manifests that `release_archive` writes, and fails the
@@ -403,8 +416,8 @@ follows the compiler's `__CHAR_UNSIGNED__`, and fails the build if the classes d
 anything else. A JVM (FFM) backend selects the class once from the host (`TargetAbi.HOST`,
 `os.name`/`os.arch`); a Native Image backend selects it at image build time
 (`Platform.includedIn(LINUX_AARCH64)`), so a static image folds one constant. A library of
-the other class is rejected like any ABI mismatch (`other_abi_class.so` tests per format),
-never loaded as a fallback; `//bazel:myna_contract` checks that each jar's constants are
+the other class is rejected like any ABI mismatch. The Arrow JVM test checks this
+with `other_abi_class.so`. The `//bazel:myna_contract` test checks that each jar's constants are
 exactly the per-class fingerprints and that the classes' descriptors differ only in
 `charUnsigned`.
 
@@ -412,9 +425,11 @@ exactly the per-class fingerprints and that the classes' descriptors differ only
 archive into a C program with LTO off and with ThinLTO (on macOS, the bitcode archive with
 ld64.lld), checks from the disassembly that ThinLTO inlined the archive's ABI fingerprint
 function into `main` and that the plain link calls the archive's machine code, runs both,
-and loads the shared library with `dlopen`. `publish.sh` runs them, with the JVM consumers
-of the shared libraries (`buffa_consumer`, `json_consumer`, `yaml_consumer`, `csv_kernel_consumer`), on
-linux-aarch64 RBE and locally on macOS; linux-x86_64 runs them in `bazel test //...`.
+and loads the shared library with `dlopen`. The JVM consumers are `arrow_consumer`,
+`buffa_consumer`, `csv_kernel_consumer`, `json_consumer`, `reader_consumer`,
+`toml_consumer` and `yaml_consumer`. The Linux x86-64 build runs these checks in
+`bazel test //...`. Automatic staging also runs them on the Linux Arm64 and
+macOS Arm64 BuildBuddy workers.
 
 ## Follow-up distribution (0.10.0)
 

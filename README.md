@@ -14,6 +14,7 @@ and length constraints inform validation and specialized access.
 [Get started](#choose-an-artifact) · [Architecture](#architecture) ·
 [Contracts and samples](docs/CONTRACTS.md) · [Performance](#performance) ·
 [Native Buffa integration](docs/BUFFA.md) · [Bebop (experimental)](docs/BEBOP.md) ·
+[Arrow IPC (experimental)](docs/ARROW.md) ·
 [rkyv, Cap’n Proto and build-time plans](docs/STATIC_PLANS.md)
 
 ```java
@@ -40,12 +41,13 @@ flowchart LR
     Json["JSON text (simdjson)"] --> Adapt
     Toml["TOML 1.1 (toml_edit)"] --> Adapt
     Csv["CSV text (strict RFC 4180)"] --> Adapt
+    Arrow["Arrow IPC (experimental)"] --> Adapt
     Cbor["CBOR records (experimental)"] --> Adapt
     Bebop["Bebop binary (experimental)"] --> Adapt
     Objects["Objects + sequences"] --> Adapt
     Schema["Build-time or runtime schema"] --> Adapt
     Adapt --> Owned["Immutable batches, document snapshots and static rows"]
-    Adapt --> Borrowed["Scoped Buffa and JSON views"]
+    Adapt --> Borrowed["Scoped Arrow, Buffa and JSON views"]
     Adapt --> Dynamic["Live dynamic records"]
     Owned --> Access["Interop / DataLibrary / generated getters"]
     Borrowed --> Access
@@ -77,6 +79,11 @@ See [representation and compilation guarantees](docs/TRUFFLE.md),
 The [TOML 1.1 adapter](docs/TOML.md) parses with Rust’s `toml_edit`
 and exposes immutable Truffle tables and arrays, source locations and typed date/time
 values. It also writes TOML from Java maps.
+
+The experimental [Arrow IPC adapter](docs/ARROW.md) reads and writes one
+uncompressed record batch per stream. A Rust codec validates the stream.
+Truffle guests can read rows by name or ordinal, and Java callers can read
+typed columns directly. [Native Image comparison with Arrow Java](benchmarks/results/arrow-prefix-20261228/README.md)
 
 Maven and Gradle consumers can use the experimental rkyv and Cap’n Proto reader jars. rkyv
 exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
@@ -129,6 +136,8 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-csv-bindings` | Generated native CSV bindings |
 | `truffledata-bebop` | **Experimental.** Bebop encoding and decoding (general and strict profiles), `bebopc` descriptor loading, in-place rows, arrays and column views; pure Java |
 | `truffledata-cbor` | **Experimental.** [CBOR](docs/CBOR.md) encoding, decoding and schema-bound records for JVM and Native Image |
+| `truffledata-arrow` | **Experimental.** [Arrow IPC](docs/ARROW.md) stream reader and writer, borrowed batches, typed columns and prebuilt natives |
+| `truffledata-arrow-bindings` | Generated Myna bindings pulled in by the Arrow adapter |
 | `truffledata-kdl` | **Experimental.** KDL 2 node paths, positional arguments and named properties projected into owned rows |
 | `truffledata-capnp` | **Experimental.** Unpacked Cap’n Proto frames through your generated Java schema readers |
 | `truffledata-rkyv` | **Experimental.** Borrowed rkyv vectors and struct projections, with JVM and static Native Image backends and prebuilt natives |
@@ -137,7 +146,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-toml-bindings` | Generated Myna bindings pulled in by the TOML reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 0.31.0 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 0.32.0 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -148,16 +157,16 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.16")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.31.0"))
+    implementation(platform("dev.elide:truffledata-bom:0.32.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.31.0](https://github.com/elide-dev/truffledata/releases/tag/v0.31.0) includes
+[Release 0.32.0](https://github.com/elide-dev/truffledata/releases/tag/v0.32.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
-Buffa, JSON, YAML, CSV, rkyv and TOML native attachments. See
+Arrow, Buffa, JSON, YAML, CSV, rkyv and TOML native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
 
 Release **0.31.0** adds [CBOR](docs/CBOR.md) encoding and decoding for Java
@@ -527,7 +536,7 @@ Reusable CI workflows use pinned actions and runner hardening. They check:
 - GraalJS/GraalPy interop, real MySQL/PostgreSQL servers, and native SQLite.
 - JVM and SVM guest compilation, blocklist rejection controls, graph/AST budgets and allocation ceilings.
 - Static native linking, Java fallback, publication consumers, Codecov coverage and JUnit reports.
-- [54 CodSpeed simulation workloads](docs/BENCHMARKS.md), separate from the guest-JIT timing suite.
+- [66 CodSpeed simulation workloads](docs/BENCHMARKS.md), separate from the guest-JIT timing suite.
 
 These gates exercise supported paths and enforce regression budgets. They do not certify
 arbitrary downstream guest code or every deployment configuration. See [Truffle checks and scope](docs/TRUFFLE.md).

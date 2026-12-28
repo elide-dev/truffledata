@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
-from maven_repo import built_classifiers, MODULES, stage, validate_version
+from maven_repo import built_classifiers, CLASSIFIERS, MODULES, stage, validate_version
 
 NS = 'http://maven.apache.org/POM/4.0.0'
 ET.register_namespace('', NS)
@@ -61,11 +61,14 @@ def main():
     work = Path(tempfile.mkdtemp(prefix='maven-consumer.', dir=root / 'build'))
     # Keep failures for diagnosis; successful isolated repositories are removed below.
     print('Maven consumer workspace:', work, flush=True)
-    stage(output / 'tools/release', work / 'repository', args.version,
-          classifiers=built_classifiers(output / 'tools/release'))
+    publications = output / 'tools/release'
+    classifier, = built_classifiers(publications)
+    extension, _ = CLASSIFIERS[classifier]
+    stage(publications, work / 'repository', args.version, classifiers=(classifier,))
     source = work / 'consumer/src/main/java'
     source.mkdir(parents=True)
-    shutil.copyfile(root / 'tools/release/Consumer.java', source / 'Consumer.java')
+    for consumer in ('Consumer.java', 'ArrowConsumer.java'):
+        shutil.copyfile(root / 'tools/release' / consumer, source / consumer)
     settings = work / 'settings.xml'
     settings.write_text('<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"/>')
     pom = ET.Element('{' + NS + '}project')
@@ -87,6 +90,10 @@ def main():
     for module in MODULES:
         if module != 'bom':
             dependency(deps, 'truffledata-' + module)
+    native = dependency(deps, 'truffledata-arrow', args.version)
+    element(native, 'type', extension.lstrip('.'))
+    element(native, 'classifier', classifier)
+    element(native, 'scope', 'runtime')
     project = work / 'consumer/pom.xml'
     ET.ElementTree(pom).write(project, encoding='utf-8', xml_declaration=True)
     command = [os.environ.get('MVN', 'mvn'), '-B', '-q', '--settings', str(settings),
@@ -103,9 +110,18 @@ def main():
         if staged != (work / 'm2' / path).read_bytes():
             raise RuntimeError('Maven did not consume the staged artifact: ' + artifact)
         hashes[artifact] = hashlib.sha256(staged).hexdigest()
-    classpath = (work / 'consumer/classpath.txt').read_text().strip()
-    subprocess.run([str(java), '--enable-native-access=ALL-UNNAMED', '-cp',
-                    str(work / 'consumer/target/classes') + os.pathsep + classpath, 'Consumer'], check=True)
+    attachment = f'truffledata-arrow-{args.version}-{classifier}{extension}'
+    path = Path('dev/elide/truffledata-arrow') / args.version / attachment
+    shared = work / 'm2' / path
+    staged = (work / 'repository' / path).read_bytes()
+    if shared.read_bytes() != staged:
+        raise RuntimeError('Maven did not consume the staged Arrow shared library')
+    hashes[attachment] = hashlib.sha256(staged).hexdigest()
+    resolved = (work / 'consumer/classpath.txt').read_text().strip().split(os.pathsep)
+    classpath = [str(work / 'consumer/target/classes')] + [p for p in resolved if Path(p) != shared]
+    run = [str(java), '--enable-native-access=ALL-UNNAMED', '-cp', os.pathsep.join(classpath)]
+    subprocess.run(run + ['Consumer'], check=True)
+    subprocess.run(run + ['ArrowConsumer', str(shared)], check=True)
     # Resolution proof only: this override does not expand the real-server support matrix.
     dependency(managed, 'postgresql', '42.7.13', 'org.postgresql')
     ET.ElementTree(pom).write(project, encoding='utf-8', xml_declaration=True)

@@ -82,8 +82,10 @@ class PublicationTest(unittest.TestCase):
                 if module in ('rkyv', 'rkyv-bindings'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                     expected.add('dev.elide:truffledata-' + ('cells' if module == 'rkyv-bindings' else 'rkyv-bindings'))
-                if module in ('toml', 'toml-bindings'):
+                if module in ('toml', 'toml-bindings', 'arrow', 'arrow-bindings'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
+                if module == 'arrow':
+                    expected.add('dev.elide:truffledata-arrow-bindings')
                 if module == 'toml':
                     expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-toml-bindings'))
                 if module == 'protobuf':
@@ -177,6 +179,17 @@ class PublicationTest(unittest.TestCase):
                 if module != 'bom':
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         jars[module] = {n for n in jar.namelist() if not n.endswith('/')}
+                if module == 'arrow':
+                    self.assertIn('META-INF/LICENSE-arrow-native', jars[module])
+                    for name in ('Arrow', 'ArrowBatch', 'ArrowColumn', 'ArrowVector', 'FfmArrow', 'SvmArrow'):
+                        self.assertIn('dev/elide/truffledata/arrow/' + name + '.class', jars[module])
+                    self.assertFalse(any(n.startswith('dev/elide/truffledata/arrow/generated/') for n in jars[module]))
+                if module == 'arrow-bindings':
+                    for name in ('ArrowNative', 'ArrowNativeFFM', 'ArrowNativeDirectives',
+                                 'ArrowNativeConstants', 'ArrowNativeOwnership'):
+                        self.assertIn('dev/elide/truffledata/arrow/generated/' + name + '.class', jars[module])
+                    self.assertIn('META-INF/native-image/dev.elide.myna/dev.elide.truffledata.arrow.generated.ArrowNative/native-image.properties',
+                                  jars[module])
                 if module == 'toml':
                     self.assertIn('META-INF/LICENSE-toml-native', jars[module])
                     self.assertIn('dev/elide/truffledata/toml/Toml.class', jars[module])
@@ -345,6 +358,16 @@ class PublicationTest(unittest.TestCase):
             for module in MODULES:
                 versions = ET.parse(repo / 'dev/elide' / ('truffledata-' + module) / 'maven-metadata.xml').findall('versioning/versions/version')
                 self.assertEqual([v.text for v in versions], [version, '0.0.1'])
+
+    def test_arrow_classifiers(self):
+        jar = {'.pom', '.jar', '-sources.jar', '-javadoc.jar', '.module'}
+        self.assertIn('arrow', MODULES)
+        self.assertIn('arrow-bindings', MODULES)
+        self.assertEqual(set(artifact_suffixes('arrow-bindings')), jar)
+        self.assertEqual(set(artifact_suffixes('arrow')), jar | {
+            '-linux-x86_64.a', '-linux-x86_64.so', '-linux-aarch64.a', '-linux-aarch64.so',
+            '-macos-aarch64.a', '-macos-aarch64-bitcode.a', '-macos-aarch64.dylib',
+        })
 
     def test_musl_suffixes(self):
         # CSV and YAML ship static-only musl archives (no shared library, no bitcode twin); JSON and Buffa do not.

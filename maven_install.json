@@ -15,6 +15,8 @@
 
     ["com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.1","4859c885aa21d9b2ef973861070d29415de0e3c173a87ddc5405a2f3a63cd117",-1825846353,{"requests":[{}]}],
 
+    ["com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0","f348f4de49644afa0ccbff6b018709a5f0f1468c76852e4217051890a0b8528c",-1282777745],
+
     ["com.github.ben-manes.caffeine:caffeine:3.3.1","1f916d052a3f8c0c10951f343f043f176ff2d3c2f9e380e15f0be673c5e67c48",-1306904032],
 
     ["com.github.kevinstern:software-and-algorithms:1.0","61ab82439cef37343b14f53154c461619375373a56b9338e895709fb54e0864c",-1721775480],
@@ -41,6 +43,8 @@
 
     ["com.google.errorprone:error_prone_core:2.54.0","a705da376a52c871eb6421f62071be09dd0fa661aa23f87ff67a8f70a37df7cc",857812196,{"requests":[{}]}],
 
+    ["com.google.flatbuffers:flatbuffers-java:25.2.10","587bd6c31cda747587493a113bec8602d3a0b0ca579b2b1b838ef71b19e6525d",1497261057],
+
     ["com.google.googlejavaformat:google-java-format:2.0.0","7a03f28f7379dcb32e5fc5a6ded62524c4a31e9616e3b477a2f71d7124c5ccad",-162642846,{"requests":[{}]}],
 
     ["com.google.guava:failureaccess:1.0.3","cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb",-489084743],
@@ -65,7 +69,7 @@
 
     ["com.univocity:univocity-parsers:2.9.1","31685122d5e392e98672ed6009a95a4c1623ca1185567bd44ee94527d454e5c3",1015506839,{"requests":[{}]}],
 
-    ["commons-codec:commons-codec:1.19.0","5c3881e4f556855e9c532927ee0c9dfde94cc66760d5805c031a59887070af5f",-133330284],
+    ["commons-codec:commons-codec:1.23.0","47504a3ce71d73a1b0af07675546b8d8c5af87f82ef12b6381f9eb3c17dd5a5b",1567660842],
 
     ["commons-io:commons-io:2.20.0","df90bba0fe3cb586b7f164e78fe8f8f4da3f2dd5c27fa645f888100ccc25dd72",267519204],
 
@@ -98,6 +102,14 @@
     ["javax.inject:javax.inject:1","91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff",-1067416066],
 
     ["net.sf.jopt-simple:jopt-simple:5.0.4","df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28",-189518918],
+
+    ["org.apache.arrow:arrow-format:20.0.0","da6f644fc74fd8296aeb75731b5cf3570f14a94c2e7d5ceca6fc8296f9b88c35",-782822792],
+
+    ["org.apache.arrow:arrow-memory-core:20.0.0","a12b7d7d37fe23e3079acc9b8afd9a8dfcc13e55b9cc4d88ad4826f99742e19a",-359737082],
+
+    ["org.apache.arrow:arrow-memory-unsafe:20.0.0","aef8cd19e569b3bfcdc29aa36ca9dba073d326cf75f2e27ba831697240b5258c",1742051110,{"requests":[{"testonly":true}]}],
+
+    ["org.apache.arrow:arrow-vector:20.0.0","a040e27bd6fb4b9e70f03dd763e8fb00e73a1bd1fb8979b018467384f32eb549",-1051356817,{"requests":[{"testonly":true}]}],
 
     ["org.apache.commons:commons-csv:1.14.1","32be0e1e76673092f5d12cb790bd2acb6c2ab04c4ea6efc69ea5ee17911c24fe",-1347869708,{"requests":[{"testonly":true}]}],
 
@@ -185,6 +197,8 @@
 
     ["org.simdjson:simdjson-java:0.4.0","d4b5a6999b9a9b74ffa442d7c4f2280ab19a8829bcf4901e98be4bcf1bb7976a",1965296704,{"requests":[{}]}],
 
+    ["org.slf4j:slf4j-api:2.0.20","7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",-1061117467],
+
     ["org.snakeyaml:snakeyaml-engine:3.2","88d816316a19c6e7c48b04dc7374522ad436fa51ab105407e95b991f86d21167",-1510943935,{"requests":[{}]}],
 
     ["org.xerial:sqlite-jdbc:3.55.0.0","e3c658125a6faf6399baa84bb4418c739f4eab8266be9648c0c1a0df97ec2c0f",-909659381,{"requests":[{}]}],
@@ -211,6 +225,11 @@
       "com.fasterxml.jackson.core:jackson-core",
       "com.fasterxml.jackson.core:jackson-databind",
       "org.yaml:snakeyaml"
+    ],
+    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": [
+      "com.fasterxml.jackson.core:jackson-annotations",
+      "com.fasterxml.jackson.core:jackson-core",
+      "com.fasterxml.jackson.core:jackson-databind"
     ],
     "com.github.ben-manes.caffeine:caffeine": [
       "com.google.errorprone:error_prone_annotations",
@@ -346,6 +365,26 @@
       "io.grpc:grpc-core",
       "org.codehaus.mojo:animal-sniffer-annotations"
     ],
+    "org.apache.arrow:arrow-format": [
+      "com.google.flatbuffers:flatbuffers-java"
+    ],
+    "org.apache.arrow:arrow-memory-core": [
+      "org.slf4j:slf4j-api"
+    ],
+    "org.apache.arrow:arrow-memory-unsafe": [
+      "org.apache.arrow:arrow-memory-core"
+    ],
+    "org.apache.arrow:arrow-vector": [
+      "com.fasterxml.jackson.core:jackson-annotations",
+      "com.fasterxml.jackson.core:jackson-core",
+      "com.fasterxml.jackson.core:jackson-databind",
+      "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+      "com.google.flatbuffers:flatbuffers-java",
+      "commons-codec:commons-codec",
+      "org.apache.arrow:arrow-format",
+      "org.apache.arrow:arrow-memory-core",
+      "org.slf4j:slf4j-api"
+    ],
     "org.apache.commons:commons-csv": [
       "commons-codec:commons-codec",
       "commons-io:commons-io"
@@ -475,6 +514,7 @@
       "com.fasterxml.jackson.core:jackson-databind",
       "com.fasterxml.jackson.dataformat:jackson-dataformat-csv",
       "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml",
+      "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
       "com.github.ben-manes.caffeine:caffeine",
       "com.github.kevinstern:software-and-algorithms",
       "com.google.android:annotations",
@@ -488,6 +528,7 @@
       "com.google.errorprone:error_prone_annotations",
       "com.google.errorprone:error_prone_check_api",
       "com.google.errorprone:error_prone_core",
+      "com.google.flatbuffers:flatbuffers-java",
       "com.google.googlejavaformat:google-java-format",
       "com.google.guava:failureaccess",
       "com.google.guava:guava",
@@ -517,6 +558,10 @@
       "io.perfmark:perfmark-api",
       "javax.inject:javax.inject",
       "net.sf.jopt-simple:jopt-simple",
+      "org.apache.arrow:arrow-format",
+      "org.apache.arrow:arrow-memory-core",
+      "org.apache.arrow:arrow-memory-unsafe",
+      "org.apache.arrow:arrow-vector",
       "org.apache.commons:commons-csv",
       "org.apache.commons:commons-math3",
       "org.apiguardian:apiguardian-api",
@@ -560,6 +605,7 @@
       "org.postgresql:postgresql",
       "org.safere:safere",
       "org.simdjson:simdjson-java",
+      "org.slf4j:slf4j-api",
       "org.snakeyaml:snakeyaml-engine",
       "org.xerial:sqlite-jdbc",
       "org.yaml:snakeyaml"
@@ -572,6 +618,7 @@
       "com.fasterxml.jackson.core:jackson-databind",
       "com.fasterxml.jackson.dataformat:jackson-dataformat-csv",
       "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml",
+      "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
       "com.github.ben-manes.caffeine:caffeine",
       "com.github.kevinstern:software-and-algorithms",
       "com.google.android:annotations",
@@ -585,6 +632,7 @@
       "com.google.errorprone:error_prone_annotations",
       "com.google.errorprone:error_prone_check_api",
       "com.google.errorprone:error_prone_core",
+      "com.google.flatbuffers:flatbuffers-java",
       "com.google.googlejavaformat:google-java-format",
       "com.google.guava:failureaccess",
       "com.google.guava:guava",
@@ -614,6 +662,10 @@
       "io.perfmark:perfmark-api",
       "javax.inject:javax.inject",
       "net.sf.jopt-simple:jopt-simple",
+      "org.apache.arrow:arrow-format",
+      "org.apache.arrow:arrow-memory-core",
+      "org.apache.arrow:arrow-memory-unsafe",
+      "org.apache.arrow:arrow-vector",
       "org.apache.commons:commons-csv",
       "org.apache.commons:commons-math3",
       "org.apiguardian:apiguardian-api",
@@ -657,6 +709,7 @@
       "org.postgresql:postgresql",
       "org.safere:safere",
       "org.simdjson:simdjson-java",
+      "org.slf4j:slf4j-api",
       "org.snakeyaml:snakeyaml-engine",
       "org.xerial:sqlite-jdbc",
       "org.yaml:snakeyaml"
@@ -669,6 +722,7 @@
       "com.fasterxml.jackson.core:jackson-databind",
       "com.fasterxml.jackson.dataformat:jackson-dataformat-csv",
       "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml",
+      "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
       "com.github.ben-manes.caffeine:caffeine",
       "com.github.kevinstern:software-and-algorithms",
       "com.google.android:annotations",
@@ -682,6 +736,7 @@
       "com.google.errorprone:error_prone_annotations",
       "com.google.errorprone:error_prone_check_api",
       "com.google.errorprone:error_prone_core",
+      "com.google.flatbuffers:flatbuffers-java",
       "com.google.googlejavaformat:google-java-format",
       "com.google.guava:failureaccess",
       "com.google.guava:guava",
@@ -711,6 +766,10 @@
       "io.perfmark:perfmark-api",
       "javax.inject:javax.inject",
       "net.sf.jopt-simple:jopt-simple",
+      "org.apache.arrow:arrow-format",
+      "org.apache.arrow:arrow-memory-core",
+      "org.apache.arrow:arrow-memory-unsafe",
+      "org.apache.arrow:arrow-vector",
       "org.apache.commons:commons-csv",
       "org.apache.commons:commons-math3",
       "org.apiguardian:apiguardian-api",
@@ -754,6 +813,7 @@
       "org.postgresql:postgresql",
       "org.safere:safere",
       "org.simdjson:simdjson-java",
+      "org.slf4j:slf4j-api",
       "org.snakeyaml:snakeyaml-engine",
       "org.xerial:sqlite-jdbc",
       "org.yaml:snakeyaml"
@@ -792,6 +852,11 @@
       ],
       "com.fasterxml.jackson.core.ObjectCodec": [
         "com.fasterxml.jackson.dataformat.yaml.YAMLMapper"
+      ]
+    },
+    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": {
+      "com.fasterxml.jackson.databind.Module": [
+        "com.fasterxml.jackson.datatype.jsr310.JavaTimeModule"
       ]
     },
     "com.google.errorprone:error_prone_core": {

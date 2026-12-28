@@ -27,6 +27,7 @@ def verify(descriptor, archive):
     assert "targetTriple" not in module
     assert module["bindingAbiVersion"] == 2
     expected = {
+        "truffledata_arrow": {"fingerprint", "decode", "encode"},
         "truffledata_json": {"fingerprint", "decode", "decode_adopted", "release", "plan_create", "plan_release", "typed_decode", "typed_release",
                              "session_create", "session_decode", "session_decode_small", "session_retain", "session_reset", "session_release",
                              "stream_create", "stream_feed", "stream_finish", "stream_next", "stream_skip",
@@ -46,6 +47,7 @@ def verify(descriptor, archive):
     # Leaf calls need an explicit bound (json/native/api.h): the ABI query, the O(1) session
     # reset and the TD_JSON_CRITICAL_LIMIT-bounded small decode.
     leaves = {
+        "truffledata_arrow": {"fingerprint"},
         "truffledata_json": {"fingerprint", "session_reset", "session_decode_small"},
         # yaml/native/api.h: the ABI query and the O(1) session reset.
         "truffledata_yaml": {"fingerprint", "session_reset"},

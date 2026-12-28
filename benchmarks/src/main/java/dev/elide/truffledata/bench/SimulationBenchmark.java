@@ -10,6 +10,8 @@ import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.nodes.RootNode;
 import com.oracle.truffle.api.object.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.arrow.Arrow;
+import dev.elide.truffledata.arrow.SvmArrow;
 import dev.elide.truffledata.bench.plans.PlanWorkload;
 import dev.elide.truffledata.comparison.JsonFixture;
 import dev.elide.truffledata.comparison.YamlFixture;
@@ -64,7 +66,9 @@ public final class SimulationBenchmark {
       JitMatrix.run(true);
       return;
     }
-    boolean process = args.length == 2 && args[0].equals("--process") && args[1].startsWith("plan-");
+    boolean process =
+        args.length == 2 && args[0].equals("--process")
+            && (args[1].startsWith("plan-") || args[1].startsWith("arrow-"));
     if (process) args = new String[] {args[1]};
     boolean smoke = args.length == 1 && args[0].equals("--smoke");
     if (!smoke && args.length != 1)
@@ -77,7 +81,8 @@ public final class SimulationBenchmark {
       context.initialize("td-bench");
       context.enter();
       try {
-        List<Case> cases = args[0].startsWith("plan-") ? List.of() : cases();
+        boolean arrow = args[0].startsWith("arrow-");
+        List<Case> cases = arrow || args[0].startsWith("plan-") ? List.of() : cases();
         int count = 0;
         for (Case test : cases) {
           if (!smoke && !test.name().equals(args[0])) continue;
@@ -85,6 +90,14 @@ public final class SimulationBenchmark {
           count++;
         }
         if (ImageInfo.inImageRuntimeCode()) {
+          if (smoke || arrow) {
+            var codec = new Arrow(new SvmArrow());
+            for (var fixture : ArrowWorkload.FIXTURES) {
+              if (!smoke && !args[0].startsWith("arrow-" + fixture.name() + "-")) continue;
+              var workload = new ArrowWorkload(codec, fixture);
+              count += workload.run(smoke ? null : args[0], test -> measure(test, smoke || process));
+            }
+          }
           for (String format : PlanWorkload.FORMATS) {
             String prefix = "plan-" + format + "-";
             if (!smoke && !args[0].startsWith(prefix)) continue;
@@ -99,7 +112,10 @@ public final class SimulationBenchmark {
             }
           }
         }
-        int all = ImageInfo.inImageRuntimeCode() ? 40 + PlanWorkload.FORMATS.size() * 2 : 30;
+        int all =
+            ImageInfo.inImageRuntimeCode()
+                ? 40 + PlanWorkload.FORMATS.size() * 2 + ArrowWorkload.FIXTURES.size() * 3
+                : 30;
         if (count != (smoke ? all : 1)) throw new AssertionError("Unexpected case count " + count);
       } finally {
         context.leave();
