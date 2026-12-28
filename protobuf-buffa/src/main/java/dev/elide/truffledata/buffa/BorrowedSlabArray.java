@@ -5,11 +5,12 @@ import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.*;
 import dev.elide.truffledata.*;
 import dev.elide.truffledata.protobuf.SlabFormat;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.util.Objects;
 
 /** Lazy repeated values or bytes in a session arena. */
 @ExportLibrary(InteropLibrary.class)
-public final class BorrowedSlabArray implements BorrowedArray {
+public final class BorrowedSlabArray implements BorrowedArray, TruffleObject {
   private final SlabSession owner;
   private final long epoch;
   private final int type, ordinal, offset;
@@ -86,6 +87,6 @@ public final class BorrowedSlabArray implements BorrowedArray {
   @ExportMessage
   Object readArrayElement(long index) throws InvalidArrayIndexException {
     if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return element((int) index);
+    return TruffleData.guest(element((int) index));
   }
 }

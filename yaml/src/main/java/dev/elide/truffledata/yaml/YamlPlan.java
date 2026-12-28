@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TypedLayout;
@@ -41,7 +40,6 @@ public final class YamlPlan implements AutoCloseable {
   }
 
   /** Compiles a closed scalar schema; unsupported contracts fail before allocation. */
-  @TruffleBoundary
   public static YamlPlan compile(Schema schema) {
     return compile(schema, Map.of());
   }
@@ -55,7 +53,6 @@ public final class YamlPlan implements AutoCloseable {
    * contract from {@code Constraints.element()}; elements are scalar or RECORD, never null, missing
    * or nested arrays. Recursive record types and nesting deeper than 32 records are rejected.
    */
-  @TruffleBoundary
   public static YamlPlan compile(Schema root, Map<String, Schema> recordTypes) {
     try (YamlSession session = YamlSession.open()) {
       return session.compile(root, recordTypes);
@@ -76,7 +73,6 @@ public final class YamlPlan implements AutoCloseable {
    * Decodes one document into a scoped root record that outlives this plan. The plan and its
    * results remain valid after the compiling session closes.
    */
-  @TruffleBoundary
   public TypedRecord decode(byte[] utf8) {
     checkThread();
     if (!open) throw new IllegalStateException("YAML plan closed");
@@ -86,7 +82,6 @@ public final class YamlPlan implements AutoCloseable {
   }
 
   @Override
-  @TruffleBoundary
   public void close() {
     checkThread();
     if (open) {

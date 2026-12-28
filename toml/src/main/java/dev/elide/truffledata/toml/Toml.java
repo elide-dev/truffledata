@@ -1,6 +1,5 @@
 package dev.elide.truffledata.toml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.toml.generated.TomlNativeConstants;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -14,7 +13,6 @@ public final class Toml {
   static final int MAX_TOKENS = TomlNativeConstants.MAX_TOKENS;
 
   /** On the JVM set truffledata.toml.library to the shared library before first use. */
-  @TruffleBoundary
   public static TomlDocument parse(String text) {
     checkSize(text.length());
     requireUnicode(text);
@@ -24,7 +22,6 @@ public final class Toml {
   }
 
   /** Parses strict UTF-8. The returned document never aliases the supplied bytes. */
-  @TruffleBoundary
   public static TomlDocument parse(byte[] utf8) {
     checkSize(utf8.length);
     return decode(utf8.clone());
@@ -56,7 +53,6 @@ public final class Toml {
    * integral primitives, floats, doubles, Java time values, lists and nested maps. Null is not a
    * TOML value.
    */
-  @TruffleBoundary
   public static String write(Map<String, ?> values) {
     return TomlWriter.write(values);
   }

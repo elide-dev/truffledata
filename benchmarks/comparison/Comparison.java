@@ -573,7 +573,7 @@ public final class Comparison {
       }
       var data = DataLibrary.factory().getUncached();
       if (workload.equals("proto-bytes")) {
-        Object value = data.read(row, 0);
+        Object value = dev.elide.truffledata.truffle.TruffleData.guest(data.read(row, 0));
         try {
           return com.oracle.truffle.api.interop.InteropLibrary.getUncached().getArraySize(value);
         } catch (com.oracle.truffle.api.interop.UnsupportedMessageException e) {
@@ -664,7 +664,7 @@ public final class Comparison {
     static Object arrayElement(Object value, int index) {
       try {
         return com.oracle.truffle.api.interop.InteropLibrary.getUncached()
-            .readArrayElement(value, index);
+            .readArrayElement(dev.elide.truffledata.truffle.TruffleData.guest(value), index);
       } catch (com.oracle.truffle.api.interop.InteropException failure) {
         throw new AssertionError(failure);
       }
@@ -672,7 +672,8 @@ public final class Comparison {
 
     static long arraySize(Object value) {
       try {
-        return com.oracle.truffle.api.interop.InteropLibrary.getUncached().getArraySize(value);
+        return com.oracle.truffle.api.interop.InteropLibrary.getUncached()
+            .getArraySize(dev.elide.truffledata.truffle.TruffleData.guest(value));
       } catch (com.oracle.truffle.api.interop.UnsupportedMessageException e) {
         throw new AssertionError(e);
       }

@@ -1,17 +1,13 @@
 package dev.elide.truffledata;
 
-import com.oracle.truffle.api.interop.*;
-import com.oracle.truffle.api.library.*;
-
 /** Internal absence marker. Named/ordinal interop reads of absent fields throw. */
-@ExportLibrary(InteropLibrary.class)
-public final class Missing implements TruffleObject {
+public final class Missing {
   public static final Missing INSTANCE = new Missing();
 
   private Missing() {}
 
-  @ExportMessage
-  Object toDisplayString(boolean allowSideEffects) {
+  @Override
+  public String toString() {
     return "<missing>";
   }
 }

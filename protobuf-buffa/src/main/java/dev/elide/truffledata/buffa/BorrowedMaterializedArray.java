@@ -4,10 +4,11 @@ import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.truffle.TruffleData;
 
 /** Scoped array inside a materialized lazy child. */
 @ExportLibrary(InteropLibrary.class)
-final class BorrowedMaterializedArray implements BorrowedArray {
+final class BorrowedMaterializedArray implements BorrowedArray, TruffleObject {
   private final SlabSession owner;
   private final long epoch;
   private final OwnedArray array;
@@ -63,6 +64,6 @@ final class BorrowedMaterializedArray implements BorrowedArray {
   @ExportMessage
   Object readArrayElement(long index) throws InvalidArrayIndexException {
     if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return element((int) index);
+    return TruffleData.guest(element((int) index));
   }
 }

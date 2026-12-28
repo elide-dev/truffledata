@@ -1,12 +1,6 @@
 package dev.elide.truffledata.csv;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.HostCompilerDirectives.BytecodeInterpreterSwitch;
-import com.oracle.truffle.api.interop.InteropLibrary;
-import com.oracle.truffle.api.interop.TruffleObject;
-import com.oracle.truffle.api.library.ExportLibrary;
-import com.oracle.truffle.api.library.ExportMessage;
-import com.oracle.truffle.api.strings.TruffleString;
+import dev.elide.truffledata.Utf8Text;
 import java.util.Arrays;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -41,8 +35,7 @@ import org.jspecify.annotations.Nullable;
  * {@link #contentEquals} or {@code toString()}. Because a rebound text changes content, do not key
  * collections by a text that is reused.
  */
-@ExportLibrary(InteropLibrary.class)
-public final class CsvText implements TruffleObject {
+public final class CsvText implements Utf8Text {
   private static final byte[] EMPTY = new byte[0];
 
   /** The batch whose cell this text views; null for an export view and for an unbound text. */
@@ -114,7 +107,6 @@ public final class CsvText implements TruffleObject {
     if (b != null) b.checkLive();
   }
 
-  @TruffleBoundary
   private static IllegalStateException unbound() {
     return new IllegalStateException("CsvText is not bound to a cell");
   }
@@ -125,7 +117,6 @@ public final class CsvText implements TruffleObject {
     return bytes;
   }
 
-  @TruffleBoundary
   private void fetch() {
     byte[] cell = Objects.requireNonNull(batch).cellBytes(span);
     bytes = cell;
@@ -136,6 +127,7 @@ public final class CsvText implements TruffleObject {
   }
 
   /** UTF-8 bytes after unescaping. */
+  @Override
   public int length() {
     live();
     if (!exact) fetch();
@@ -146,7 +138,6 @@ public final class CsvText implements TruffleObject {
    * The length of {@link #toString()} in UTF-16 units, computed from the bytes without
    * materializing: one unit per code point, two for supplementary planes.
    */
-  @BytecodeInterpreterSwitch
   public int charLength() {
     live();
     byte[] b = resolve();
@@ -171,6 +162,7 @@ public final class CsvText implements TruffleObject {
     return b[offset + index];
   }
 
+  @Override
   public void copyTo(byte[] target, int offset) {
     live();
     byte[] b = resolve();
@@ -183,21 +175,9 @@ public final class CsvText implements TruffleObject {
     return Arrays.equals(b, offset, offset + length, utf8, 0, utf8.length);
   }
 
-  /** UTF-8, one copy, no intermediate String. */
-  @TruffleBoundary
-  public TruffleString toTruffleString() {
-    live();
-    byte[] b = resolve();
-    return TruffleString.fromByteArrayUncached(
-        b, offset, length, TruffleString.Encoding.UTF_8, true);
-  }
-
   /**
-   * The cell as a String, built as {@link CsvRow#getString} builds it; cached per binding. A
-   * host-inlining root like {@link CsvBatch#stringAt}: the lifetime test and the Latin-1 fast path
-   * are inlined here rather than called per cell.
+   * The cell as a String, built as {@link CsvRow#getString} builds it; cached per binding.
    */
-  @BytecodeInterpreterSwitch
   @Override
   public String toString() {
     live();
@@ -229,30 +209,5 @@ public final class CsvText implements TruffleObject {
     int h = 0;
     for (int i = offset, end = offset + length; i < end; i++) h = 31 * h + b[i];
     return h;
-  }
-
-  // ---- interop: a string value
-
-  @ExportMessage
-  boolean isString() {
-    return true;
-  }
-
-  @ExportMessage
-  @TruffleBoundary
-  String asString() {
-    return toString();
-  }
-
-  @ExportMessage
-  @TruffleBoundary
-  TruffleString asTruffleString() {
-    return toTruffleString();
-  }
-
-  @ExportMessage
-  @TruffleBoundary
-  Object toDisplayString(@SuppressWarnings("unused") boolean allowSideEffects) {
-    return toString();
   }
 }

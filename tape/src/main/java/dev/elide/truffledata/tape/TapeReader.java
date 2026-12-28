@@ -1,6 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.myna.values.ValueTape;
 import java.nio.charset.StandardCharsets;
 
@@ -81,7 +80,6 @@ public interface TapeReader extends TapeLexical {
     int length = field(w);
     return length == MAX_COUNT && (kind(w) == 8 || kind(w) == 9) ? countChildren(node) : length;
   }
-  @TruffleBoundary
   private long countChildren(long node) {
     boolean object = kind(word(node)) == 9;
     long n = 0, end = next(node);

@@ -20,8 +20,45 @@ COMMON = [
     "org.jspecify:jspecify:1.0.1",
 ]
 
+TRUFFLE_FREE_MODULES = [
+    "core",
+    "cbor",
+    "tape",
+    "tape-jvm",
+    "json",
+    "json-bindings",
+    "json-jvm",
+    "protobuf-runtime",
+    "protobuf-buffa-bindings",
+    "yaml",
+    "yaml-bindings",
+    "yaml-native",
+    "yaml-jvm",
+    "yaml-java",
+    "yaml-snakeyaml",
+    "csv",
+    "csv-bindings",
+    "csv-native",
+    "csv-jvm",
+    "toml",
+    "toml-bindings",
+    "grpc",
+    "grpc-bindings",
+    "arrow",
+    "arrow-bindings",
+]
+
+TRUFFLE_RUNTIME_MODULES = [
+    "jdbc",
+    "protobuf",
+    "protobuf-buffa",
+    "bebop",
+    "capnp",
+]
+
 MODULES = [
     "core",
+    "truffle",
     "jdbc",
     "jdbc-sqlite",
     "jdbc-mysql",
@@ -127,11 +164,9 @@ java_library(
     javacopts = ["-XepDisableAllChecks"],
     deps = [
         "//bazel:myna_compiler_sdk",
-        "//bazel:truffle_processor",
         "//core",
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
-        "@maven//:org_graalvm_truffle_truffle_api",
         "@maven//:org_jspecify_jspecify",
     ],
 )
@@ -510,10 +545,17 @@ test_suite(
         NATIVES[module][2],
     ) if module in NATIVES else {},
     # truffledata-cells is Myna's runtime alone: it needs neither core nor any format.
-    dependencies = COMMON + ([] if module in [
+    dependencies = ["org.jspecify:jspecify:1.0.1"] + ([] if module in TRUFFLE_FREE_MODULES else [
+        "org.graalvm.truffle:truffle-api:25.7.0-elide.16",
+    ]) + ([] if module in [
         "core",
         "cells",
     ] else ["dev.elide:truffledata-core:{version}"]) + ([
+        "dev.elide:truffledata-tape:{version}",
+        "dev.elide:truffledata-protobuf-runtime:{version}",
+    ] if module == "truffle" else []) + ([
+        "dev.elide:truffledata-truffle:{version}",
+    ] if module in TRUFFLE_RUNTIME_MODULES else []) + ([
         "dev.elide:truffledata-cells:{version}",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
         "dev.elide:truffledata-grpc-bindings:{version}",
@@ -532,9 +574,9 @@ test_suite(
         "com.google.protobuf:protobuf-java:4.37.1",
         "com.google.protobuf:protobuf-java-util:4.37.1",
         "dev.elide:truffledata-protobuf-runtime:{version}",
+        "org.graalvm.polyglot:polyglot:25.7.0-elide.16",
     ] if module == "protobuf" else []) + ([
         "com.google.code.gson:gson:2.15.0",
-        "org.graalvm.polyglot:polyglot:25.7.0-elide.16",
     ] if module == "protobuf-runtime" else []) + ([
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "dev.elide:truffledata-protobuf-buffa-bindings:{version}",
@@ -590,6 +632,7 @@ test_suite(
         "org.graalvm.sdk:nativeimage:25.7.0-elide.16",
         "org.graalvm.sdk:word:25.7.0-elide.16",
     ] if module in [
+        "truffle",
         "cells",
         "grpc",
         "grpc-bindings",
@@ -691,12 +734,18 @@ sh_test(
     name = module + "_import",
     jars = [":" + module + "_binary"],
     deps = [
-        "@maven//:org_graalvm_truffle_truffle_api",
         "@maven//:org_jspecify_jspecify",
-    ] + ([] if module in [
+    ] + ([] if module in TRUFFLE_FREE_MODULES else [
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ]) + ([] if module in [
         "core",
         "cells",
     ] else [":core_import"]) + ([
+        ":tape_import",
+        ":protobuf-runtime_import",
+    ] if module == "truffle" else []) + ([
+        ":truffle_import",
+    ] if module in TRUFFLE_RUNTIME_MODULES else []) + ([
         ":cells_import",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
         ":grpc-bindings_import",
@@ -714,10 +763,10 @@ sh_test(
     ] if module == "capnp" else []) + ([
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:com_google_protobuf_protobuf_java_util",
+        "@maven//:org_graalvm_polyglot_polyglot",
         ":protobuf-runtime_import",
     ] if module == "protobuf" else []) + ([
         "@maven//:com_google_code_gson_gson",
-        "@maven//:org_graalvm_polyglot_polyglot",
     ] if module == "protobuf-runtime" else []) + ([
         ":protobuf-runtime_import",
         ":protobuf-buffa-bindings_import",
@@ -773,6 +822,7 @@ sh_test(
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
     ] if module in [
+        "truffle",
         "cells",
         "grpc",
         "grpc-bindings",
@@ -819,6 +869,7 @@ java_test(
         ":protobuf-buffa_import",
         ":protobuf-runtime_import",
         ":protobuf_import",
+        ":truffle_import",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],
@@ -929,7 +980,6 @@ java_library(
         ":grpc_import",
         ":protobuf-runtime_import",
         "@maven//:org_graalvm_sdk_nativeimage",
-        "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
 
@@ -1156,6 +1206,7 @@ java_library(
         ":protobuf-buffa_import",
         ":protobuf-runtime_import",
         ":protobuf_import",
+        ":truffle_import",
         "@maven//:org_graalvm_sdk_nativeimage",
     ],
 )
@@ -1221,6 +1272,7 @@ java_library(
         ":core_import",
         ":protobuf-buffa_import",
         ":protobuf-runtime_import",
+        ":truffle_import",
         "//tests:wkt_contracts",
     ],
 )
@@ -1415,6 +1467,7 @@ java_library(
     deps = [
         ":core_import",
         ":tape_import",
+        ":truffle_import",
         ":yaml-jvm_compile",
         ":yaml-native_import",
         ":yaml_import",

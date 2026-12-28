@@ -10,6 +10,7 @@ import dev.elide.truffledata.Missing;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.kdl.KdlDocument;
 import dev.elide.truffledata.kdl.KdlPlan;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -70,10 +71,10 @@ public final class Acceptance {
     for (var plan : List.of(runtime, Services.PLAN)) {
       var batch = plan.read(document);
       check(batch.size() == 3 && batch.schema() == ServiceSchema.SCHEMA);
-      check(interop.readMember(batch.row(0), "name").equals("api"));
+      check(interop.readMember(TruffleData.guest(batch.row(0)), "name").equals("api"));
       check(data.readLong(batch.row(0), 1) == 8080);
       check(data.isPresent(batch.row(0), 2) && data.read(batch.row(0), 2) == DataNull.INSTANCE);
-      check(interop.readArrayElement(batch.row(1), 0).equals("worker"));
+      check(interop.readArrayElement(TruffleData.guest(batch.row(1)), 0).equals("worker"));
       check(!data.isPresent(batch.row(1), 2) && data.read(batch.row(1), 2) == Missing.INSTANCE);
       check(data.read(batch.row(2), 2).equals("😀"));
       check(plan.decode(bytes("")).size() == 0);

@@ -5,9 +5,8 @@ import com.oracle.truffle.api.nodes.UnexpectedResultException;
 
 /**
  * Default accessor of a {@link Schema}: reads any row of that schema through the uncached {@link
- * DataLibrary}. It keeps today's behaviour for representations that do not bind their own
- * accessors, for host callers outside guest compilation. Read nodes never cache it: rows that only
- * offer this accessor keep their cached library specializations.
+ * DataLibrary}. Read nodes never cache it: rows that only offer this accessor keep their cached
+ * library specializations.
  */
 public final class LibraryAccessor extends Accessor {
   LibraryAccessor(Schema schema, int ordinal) {

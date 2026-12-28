@@ -50,7 +50,7 @@ public interface TapeSink {
 
   /**
    * Whether a {@link TapeSession} parse into this sink should also write the document's text once,
-   * natively, into a per-document array that {@link TapeText#toTruffleString} shares instead of
+   * natively, into a per-document array that {@code TruffleTape.toTruffleString} shares instead of
    * copying (performance plan Task D2). For sinks that build a {@code TruffleString} per string;
    * default false.
    */

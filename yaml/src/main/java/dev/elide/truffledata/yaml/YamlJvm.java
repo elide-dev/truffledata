@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.TargetAbi;
 import dev.elide.truffledata.yaml.generated.YamlAbi;
 import dev.elide.truffledata.yaml.generated.YamlFFM;
@@ -14,12 +13,10 @@ import java.util.Objects;
 public final class YamlJvm {
   private YamlJvm() {}
 
-  @TruffleBoundary
   public static YamlSession openSession(Path library) {
     return openSession(library, YamlOptions.DEFAULT);
   }
 
-  @TruffleBoundary
   public static YamlSession openSession(Path library, YamlOptions options) {
     Objects.requireNonNull(options);
     Arena arena = Arena.ofConfined();

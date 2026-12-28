@@ -1,7 +1,9 @@
 package dev.elide.truffledata.protobuf;
 
-import com.oracle.truffle.api.memory.ByteArraySupport;
 import dev.elide.truffledata.ContractViolation;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 
 /**
  * Constants and little-endian accessors of the {@code TDSLAB1} slab format ({@code docs/SLAB.md}).
@@ -10,7 +12,12 @@ import dev.elide.truffledata.ContractViolation;
 public final class SlabFormat {
   private SlabFormat() {}
 
-  private static final ByteArraySupport LE = ByteArraySupport.littleEndian();
+  private static final VarHandle SHORT_LE =
+      MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.LITTLE_ENDIAN);
+  private static final VarHandle INT_LE =
+      MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
+  private static final VarHandle LONG_LE =
+      MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
 
   /** {@code 'TDS1'} as a little-endian word. */
   public static final int MAGIC = 0x31534454;
@@ -93,31 +100,31 @@ public final class SlabFormat {
   public static final int UNKNOWN_TABLE_ENTRY_BYTES = 8;
 
   public static int getInt(byte[] slab, int offset) {
-    return LE.getInt(slab, offset);
+    return (int) INT_LE.get(slab, offset);
   }
 
   public static long getLong(byte[] slab, int offset) {
-    return LE.getLong(slab, offset);
+    return (long) LONG_LE.get(slab, offset);
   }
 
   public static int getUnsignedShort(byte[] slab, int offset) {
-    return LE.getShort(slab, offset) & 0xFFFF;
+    return ((short) SHORT_LE.get(slab, offset)) & 0xFFFF;
   }
 
   public static int getUnsignedByte(byte[] slab, int offset) {
-    return LE.getByte(slab, offset) & 0xFF;
+    return slab[offset] & 0xFF;
   }
 
   public static void putInt(byte[] slab, int offset, int value) {
-    LE.putInt(slab, offset, value);
+    INT_LE.set(slab, offset, value);
   }
 
   public static void putLong(byte[] slab, int offset, long value) {
-    LE.putLong(slab, offset, value);
+    LONG_LE.set(slab, offset, value);
   }
 
   public static void putShort(byte[] slab, int offset, int value) {
-    LE.putShort(slab, offset, (short) value);
+    SHORT_LE.set(slab, offset, (short) value);
   }
 
   public static int align4(int offset) {

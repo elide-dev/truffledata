@@ -2,24 +2,22 @@ package dev.elide.truffledata;
 
 import com.oracle.truffle.api.CompilerDirectives;
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
+import com.oracle.truffle.api.dsl.Idempotent;
 import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.interop.UnsupportedMessageException;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
+import dev.elide.truffledata.protobuf.GeneratedMessage;
+import dev.elide.truffledata.protobuf.ProtoRow;
+import dev.elide.truffledata.protobuf.ProtoTruffleExports;
+import dev.elide.truffledata.protobuf.SlabRow;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.util.Objects;
+import java.util.function.IntFunction;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Immutable read path for one field of one row layout. An accessor is bound to the layout's
- * identity (a static shape, a generated class, a protobuf plan, a column representation), never to
- * schema identity alone: two layouts may share one {@link Schema}. Instances are identity-stable
- * per (layout, ordinal), so read nodes cache them as partial-evaluation constants and a compiled
- * read is one {@link #accepts} guard plus the representation's own loads.
- *
- * <p>Every method other than {@link #accepts} requires a row the accessor accepts; given any other
- * row it throws {@link ContractViolation} and never reads from it. Results follow {@link
- * DataLibrary} exactly: {@code read} returns the field value (or {@link Missing}/{@link DataNull}),
- * the primitive reads throw {@link UnexpectedResultException} with that value when it is not of the
- * requested type, and {@link #length} is the contract length {@link ReadLengthNode} reports.
+ * Immutable read path for one field of one row layout. Instances are identity-stable per (layout,
+ * ordinal), so read nodes cache them as partial-evaluation constants.
  */
 public abstract class Accessor {
   static final boolean STRICT = Boolean.getBoolean("truffledata.strict");
@@ -27,12 +25,6 @@ public abstract class Accessor {
   private final Schema schema;
   private final int ordinal;
   private final Field field;
-
-  /**
-   * When set, this accessor's layout is exactly (row class, schema identity): it accepts a row iff
-   * {@code row.getClass() == exactRowClass} and the row's descriptor is {@link #schema}. Read nodes
-   * then guard with that hub compare and one field compare instead of a virtual {@link #accepts}.
-   */
   final @Nullable Class<? extends AbstractRow> exactRowClass;
 
   protected Accessor(Schema schema, int ordinal) {
@@ -42,18 +34,52 @@ public abstract class Accessor {
     this.exactRowClass = null;
   }
 
-  /**
-   * An accessor whose layout is exactly (exact row class, schema identity): {@link #accepts} must
-   * hold for a row iff its class is {@code exactRowClass} and its descriptor is {@code schema}.
-   * Only representations whose schema identity is unique per layout qualify; layouts that share a
-   * schema (several static layouts, several slab root layouts) must use the two-argument
-   * constructor. Binding verifies the claim against {@link #accepts} on every specialization.
-   */
   protected Accessor(Schema schema, int ordinal, Class<? extends AbstractRow> exactRowClass) {
     this.schema = Objects.requireNonNull(schema);
     this.ordinal = Objects.checkIndex(ordinal, schema.size());
     this.field = schema.field(ordinal);
     this.exactRowClass = Objects.requireNonNull(exactRowClass);
+  }
+
+  /** Default library-backed accessor of {@code schema} at {@code ordinal}. */
+  @TruffleBoundary
+  public static Accessor of(Schema schema, int ordinal) {
+    return schema.defaultAttachment(ordinal, i -> new LibraryAccessor(schema, i));
+  }
+
+  /** Identity-stable accessor cached on {@code schema} for {@code representation} and {@code ordinal}. */
+  @TruffleBoundary
+  public static Accessor of(
+      Schema schema, Object representation, int ordinal, IntFunction<Accessor> factory) {
+    return schema.attachment(
+        representation,
+        ordinal,
+        i -> {
+          Accessor created = Objects.requireNonNull(factory.apply(i));
+          if (created.schema != schema || created.ordinal != i)
+            throw new IllegalArgumentException("Accessor schema or ordinal mismatch");
+          return created;
+        });
+  }
+
+  /** Representation-bound accessor of {@code row} for {@code ordinal}. */
+  @TruffleBoundary
+  public static Accessor of(AbstractRow row, int ordinal) {
+    Objects.checkIndex(ordinal, row.schema().size());
+    Object custom = row.boundAccessor(ordinal);
+    if (custom instanceof Accessor bound) return bound;
+    if (row instanceof Batch.Row r)
+      return r.schema()
+          .attachment(Batch.Row.class, ordinal, i -> new CoreDataExports.BatchColumnAccessor(r.schema(), i));
+    if (row instanceof ProtoRow r) return ProtoTruffleExports.protoAccessor(r, ordinal);
+    if (row instanceof SlabRow r) return ProtoTruffleExports.slabAccessor(r, ordinal);
+    if (row instanceof GeneratedMessage r) return ProtoTruffleExports.generatedAccessor(r, ordinal);
+    if (row instanceof RowStorage) {
+      Class<? extends AbstractRow> type = row.getClass();
+      return row.schema()
+          .attachment(type, ordinal, i -> new CoreDataExports.RowStorageAccessor(row.schema(), i, type));
+    }
+    return of(row.schema(), ordinal);
   }
 
   public final Schema schema() {
@@ -95,127 +121,117 @@ public abstract class Accessor {
     throw new UnexpectedResultException(value);
   }
 
-  /**
-   * {@link #readLong} of a row read nodes have already bound to this accessor ({@code bound(this,
-   * row)} held). Called only by the read nodes' layout-bound specializations; overrides may skip
-   * the layout re-check and nothing else (lifetime, projection, presence and type checks stay).
-   * Strict mode asserts the guard.
-   */
   protected long readLongBound(Object row) throws UnexpectedResultException {
     assertAccepted(row);
     return readLong(row);
   }
 
-  /** {@link #readDouble} of a bound row; see {@link #readLongBound}. */
   protected double readDoubleBound(Object row) throws UnexpectedResultException {
     assertAccepted(row);
     return readDouble(row);
   }
 
-  /** {@link #readBoolean} of a bound row; see {@link #readLongBound}. */
   protected boolean readBooleanBound(Object row) throws UnexpectedResultException {
     assertAccepted(row);
     return readBoolean(row);
   }
 
-  /** {@link #length} of a bound row; see {@link #readLongBound}. */
   protected int lengthBound(Object row) {
     assertAccepted(row);
     return length(row);
   }
 
-  /** Strict-mode audit that a bound hook received a row this accessor accepts. */
   protected final void assertAccepted(Object row) {
     if (STRICT && !accepts(row)) {
-      // A failed audit is fatal: nothing to respecialize, so leave without invalidating.
       CompilerDirectives.transferToInterpreter();
       throw new AssertionError("Bound accessor read of a row it does not accept");
     }
   }
 
-  /**
-   * Contract length of a present, non-null string (UTF-16 units unless the field declares code
-   * points) or array (elements). Exact length contracts fold to their bound after the read, so
-   * scoped rows still enforce their lifetime.
-   */
   public int length(Object row) {
     return lengthOf(read(row));
   }
 
-  /**
-   * {@link #length} of a value already read through this accessor. Strings and {@link DataArray}
-   * stay inline; any other array (including a {@link BorrowedArray}, whose size is an interface
-   * call) goes through uncached interop behind a boundary, so representations with their own array
-   * class override {@link #length} to read its size directly.
-   */
   protected final int lengthOf(Object value) {
     if (value instanceof String text) return stringLength(text);
     if (value instanceof DataArray array) return arrayLength(array.size());
     return arrayLength(foreignLength(value));
   }
 
-  /** UTF-16 units (or code points when the contract says so) of a string field value. */
   protected final int stringLength(String text) {
     var bounds = field.constraints().length();
     if (bounds == null) return text.length();
     if (bounds.exact()) return bounds.min();
-    return Values.stringLength(text, bounds.unit());
+    return TruffleValues.stringLength(text, bounds.unit());
   }
 
-  /** Element count of an array field value, folded to an exact contract length. */
   protected final int arrayLength(int size) {
     var bounds = field.constraints().length();
     return bounds != null && bounds.exact() ? bounds.min() : size;
   }
 
-  /** Rejection of a row this accessor does not accept; the caller transfers to the interpreter. */
   protected final ContractViolation mismatch() {
     CompilerDirectives.transferToInterpreter();
     return new ContractViolation("Accessor layout mismatch");
   }
 
-  // Other interop arrays: keep the uncached dispatch out of guest compilation.
   @TruffleBoundary
   private static int foreignLength(Object value) {
-    InteropLibrary arrays = InteropLibrary.getUncached(value);
-    if (!arrays.hasArrayElements(value))
+    if (value instanceof OwnedArray owned) return owned.size();
+    if (value instanceof BorrowedArray borrowed) return borrowed.size();
+    Object guest = TruffleData.guest(value);
+    InteropLibrary arrays = InteropLibrary.getUncached(guest);
+    if (!arrays.hasArrayElements(guest))
       throw new ContractViolation("Expected a present non-null string or array");
     try {
-      return Math.toIntExact(arrays.getArraySize(value));
+      return Math.toIntExact(arrays.getArraySize(guest));
     } catch (UnsupportedMessageException e) {
       throw new ContractViolation("Array length unavailable");
     }
   }
 
-  /**
-   * The representation-bound accessor read nodes cache for {@code row}, or null when the row only
-   * offers the library-backed default (those rows keep their {@link DataLibrary} specializations).
-   */
+  static Object unwrapRow(Object row) {
+    return row instanceof GuestViews.GuestRow g ? g.row : row;
+  }
+
   @TruffleBoundary
   static @Nullable Accessor bind(Object row, int ordinal) {
-    if (!(row instanceof AbstractRow r) || ordinal < 0 || ordinal >= r.schema().size()) return null;
-    Accessor accessor = r.accessor(ordinal);
+    Object target = unwrapRow(row);
+    if (!(target instanceof AbstractRow r) || ordinal < 0 || ordinal >= r.schema().size())
+      return null;
+    Accessor accessor = of(r, ordinal);
     if (accessor instanceof LibraryAccessor) return null;
-    boolean accepted = accessor.accepts(row);
+    boolean accepted = accessor.accepts(target);
     var exact = accessor.exactRowClass;
     if (exact != null && accepted != (r.getClass() == exact && r.descriptor == accessor.schema))
       throw new IllegalStateException("Exact-layout accessor guard disagrees with accepts");
     return accepted ? accessor : null;
   }
 
-  /**
-   * The read nodes' layout guard. Exact-layout accessors compile to a hub compare and one field
-   * compare with no virtual call; others ask {@link #accepts}.
-   */
   static boolean bound(@Nullable Accessor accessor, Object row) {
     if (accessor == null) return false;
+    Object target = unwrapRow(row);
     var exact = accessor.exactRowClass;
     if (exact != null)
-      return row.getClass() == exact && ((AbstractRow) row).descriptor == accessor.schema;
-    return accessor.accepts(row);
+      return target.getClass() == exact && ((AbstractRow) target).descriptor == accessor.schema;
+    return accessor.accepts(target);
   }
 
-  /** Strict-mode contract audit of an accessor result, mirroring DataLibrary's assertions. */
+  @Idempotent
+  static boolean requiredLong(Schema schema, int index) {
+    return schema.requiredLong(index);
+  }
+
+  @Idempotent
+  static boolean requiredDouble(Schema schema, int index) {
+    return schema.requiredDouble(index);
+  }
+
+  @Idempotent
+  static boolean requiredBoolean(Schema schema, int index) {
+    return schema.requiredBoolean(index);
+  }
+
   @TruffleBoundary
   static void audit(Accessor accessor, Object value) {
     try {

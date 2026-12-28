@@ -101,7 +101,12 @@ public final class RpcComparison {
         var method = new RpcPlan.Method("Call", plan, plan, false, false);
         yield () -> {
           var reply =
-              method.dispatch(plan.decode(input), r -> RpcReply.snapshot(plan, handler.execute(r)));
+              method.dispatch(
+                  plan.decode(input),
+                  r ->
+                      RpcReply.snapshot(
+                          plan,
+                          handler.execute(dev.elide.truffledata.truffle.TruffleData.guest(r))));
           int n = plan.encodedSize(reply);
           if (plan.encodeInto(reply, output.clear().limit(n)) != 2 || output.get(0) != 8)
             throw new AssertionError();

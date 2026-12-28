@@ -6,6 +6,7 @@ import dev.elide.truffledata.Limits;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.jdbc.JdbcSource;
 import dev.elide.truffledata.protobuf.ProtobufAdapter;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.util.List;
 
 /** Compiles and runs against publication jars, exercising generated interop exports. */
@@ -14,9 +15,12 @@ public final class Consumer {
     var schema = Schema.of(Field.requiredLong("a"));
     var row = Batch.copyOf(schema, List.<Object[]>of(new Object[] {42L}), Limits.DEFAULT).row(0);
     var interop = InteropLibrary.getUncached();
-    if (!interop.readMember(row, "a").equals(42L)) throw new AssertionError("core interop");
+    if (!interop.readMember(TruffleData.guest(row), "a").equals(42L))
+      throw new AssertionError("core interop");
     var proto = new ProtobufAdapter(StringValue.getDescriptor(), Limits.DEFAULT, 8);
-    if (!interop.readMember(proto.snapshot(StringValue.of("hello")), "value").equals("hello")) {
+    if (!interop
+        .readMember(TruffleData.guest(proto.snapshot(StringValue.of("hello"))), "value")
+        .equals("hello")) {
       throw new AssertionError("protobuf interop");
     }
     var plan =
@@ -25,11 +29,12 @@ public final class Consumer {
     var source =
         dev.elide.truffledata.protobuf.ProtoCompiler.bind(plan, StringValue.getDescriptor());
     var nativeRow = plan.decode(StringValue.of("hello").toByteArray());
-    if (!nativeRow.has(0) || !interop.readMember(nativeRow, "value").equals("hello"))
+    if (!nativeRow.has(0)
+        || !interop.readMember(TruffleData.guest(nativeRow), "value").equals("hello"))
       throw new AssertionError("native protobuf publication");
-    if (!interop.readMember(source.parseJson("\"hello\""), "value").equals("hello"))
+    if (!interop.readMember(TruffleData.guest(source.parseJson("\"hello\"")), "value").equals("hello"))
       throw new AssertionError("ProtoJSON publication dependencies");
-    if (!interop.readMember(source.parseText("value: 'hello'"), "value").equals("hello"))
+    if (!interop.readMember(TruffleData.guest(source.parseText("value: 'hello'")), "value").equals("hello"))
       throw new AssertionError("protobuf text publication");
     try (var decoder =
             dev.elide.truffledata.buffa.BuffaWire.open(
@@ -60,7 +65,7 @@ public final class Consumer {
                 dev.elide.truffledata.jdbc.sqlite.SqliteAdapter.INSTANCE,
                 dev.elide.truffledata.jdbc.JdbcQueryOptions.DEFAULT)) {
       var record = java.util.Objects.requireNonNull(cursor.nextRecord());
-      if (!interop.readMember(record, "a").equals(42L))
+      if (!interop.readMember(TruffleData.guest(record), "a").equals(42L))
         throw new AssertionError("SQLite publication");
     }
     if (JdbcSource.class.getDeclaredMethods().length == 0) throw new AssertionError("JDBC linkage");

@@ -482,7 +482,10 @@ final class OwnedGenerator {
         out.append(" if (").append(zero).append(") presence &= ~").append(1L << i).append("L;\n");
       }
     }
-    out.append(" return new ").append(name).append("(plan,presence,input.unknownFields()");
+    out.append(" return new ")
+        .append(name)
+        .append("(plan,presence,")
+        .append(inlineSupported(schema) ? "inline ? EMPTY : input.unknownFields()" : "input.unknownFields()");
     for (int i = 0; i < fields.size(); i++) out.append(",f").append(i);
     out.append("); }\n }\n");
   }

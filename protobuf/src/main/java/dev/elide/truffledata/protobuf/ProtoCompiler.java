@@ -5,6 +5,7 @@ import com.google.protobuf.Descriptors.*;
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.TruffleLanguage;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.truffle.TruffleProto;
 import java.math.BigInteger;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
@@ -112,7 +113,11 @@ public final class ProtoCompiler {
       int maxDepth,
       int maxWireBytes) {
     return new ProtoPlan.Model(
-            language, definitions(List.of(descriptor), limits), limits, maxDepth, maxWireBytes)
+            TruffleProto.storage(language),
+            definitions(List.of(descriptor), limits),
+            limits,
+            maxDepth,
+            maxWireBytes)
         .type(descriptor.getFullName());
   }
 
@@ -261,13 +266,9 @@ public final class ProtoCompiler {
       for (int i = 0; i < a.size(); i++) if (!a.get(i).equals(b.get(i))) return false;
       return true;
     }
-    if (left instanceof ExactNumber && right instanceof ExactNumber) {
-      try {
-        var io = com.oracle.truffle.api.interop.InteropLibrary.getUncached();
-        return io.asBigInteger(left).equals(io.asBigInteger(right));
-      } catch (com.oracle.truffle.api.interop.UnsupportedMessageException e) {
-        return false;
-      }
+    if (left instanceof ExactNumber a && right instanceof ExactNumber b) {
+      return Objects.equals(a.boundedInteger(), b.boundedInteger())
+          && a.decimal().compareTo(b.decimal()) == 0;
     }
     return left.equals(right);
   }
@@ -529,7 +530,7 @@ public final class ProtoCompiler {
         if (f.isMapField()) {
           Map<Object, Object> entries = new LinkedHashMap<>();
           for (Object entry : values)
-            entries.put(ProtoRow.mapKey(DataLibrary.factory().getUncached().read(entry, 0)), entry);
+            entries.put(ProtoRow.mapKey(((ProtoAccess) entry).get(0)), entry);
           values = entries.values().toArray();
         }
         builder.set(i, new DataArray(values));

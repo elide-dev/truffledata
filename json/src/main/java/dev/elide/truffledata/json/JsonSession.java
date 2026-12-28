@@ -1,7 +1,5 @@
 package dev.elide.truffledata.json;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.json.generated.JsonConstants;
 import dev.elide.truffledata.json.generated.JsonConstants.DecodeFlags;
@@ -75,7 +73,6 @@ public final class JsonSession extends TapeSession<JsonMessage> {
   }
 
   /** Opens a static-image session with {@link JsonLimits#DEFAULT}. */
-  @TruffleBoundary
   public static JsonSession open() {
     return open(JsonLimits.DEFAULT);
   }
@@ -84,7 +81,6 @@ public final class JsonSession extends TapeSession<JsonMessage> {
    * Opens a static-image session confined to the calling thread; {@code limits} apply to each
    * document. On the JVM use {@code JsonJvm.openSession}.
    */
-  @TruffleBoundary
   public static JsonSession open(JsonLimits limits) {
     JsonSvm.requireRuntime();
     Objects.requireNonNull(limits);
@@ -101,7 +97,6 @@ public final class JsonSession extends TapeSession<JsonMessage> {
    * this session. The stream is confined to this thread and closed with the session; each document
    * is decoded into the session, so the session's limits and borrowing rules apply to it.
    */
-  @TruffleBoundary
   public JsonStream stream(JsonStreamOptions options) {
     Objects.requireNonNull(options);
     long handle = createStream(options.maxDocumentBytes(), options.batchBytes());
@@ -181,15 +176,9 @@ public final class JsonSession extends TapeSession<JsonMessage> {
     }
 
     @Override
-    protected long textCapacity(int length, int encoding, @Nullable TruffleString ascii) {
-      // One UTF-16 input unit produces at most one output unit. Quotes pay for alignment.
-      if (encoding == UTF16) return length;
-      // ASCII guest input can widen only through escapes. For Latin-1 the native converter
-      // reserves the decoded UTF-8 byte count before trying the compact representation.
-      if (ascii != null
-          && ascii.byteIndexOfCodePointUncached('\\', 0, length, TruffleString.Encoding.UTF_8) < 0)
-        return length;
-      return super.textCapacity(length, encoding, ascii);
+    protected long textCapacity(int length, int encoding, boolean asciiUnescaped) {
+      if (encoding == UTF16 || asciiUnescaped) return length;
+      return super.textCapacity(length, encoding, false);
     }
 
     @Override

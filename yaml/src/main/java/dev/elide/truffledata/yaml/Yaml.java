@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.tape.TapeValue;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -58,14 +57,12 @@ public final class Yaml {
   }
 
   /** Materializes an explicitly tagged binary scalar; native parsing has validated its base64. */
-  @TruffleBoundary
   public static byte[] binary(TapeValue value) {
     requireTag(value, "binary");
     return Base64.getMimeDecoder().decode(value.stringValue());
   }
 
   /** Date-only values yield LocalDate; timestamps use UTC when no offset was specified. */
-  @TruffleBoundary
   public static Temporal timestamp(TapeValue value) {
     requireTag(value, "timestamp");
     String text = value.stringValue();

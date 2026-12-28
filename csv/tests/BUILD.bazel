@@ -16,6 +16,7 @@ data_java_library(
     deps = [
         "//core",
         "//csv",
+        "//truffle",
         "@maven//:org_graalvm_polyglot_polyglot",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],
@@ -130,6 +131,7 @@ JVM_DEPS = [
     "//benchmarks/comparison:csv_fixtures",
     "//core",
     "//csv",
+    "//truffle",
     "@maven//:org_apache_commons_commons_csv",
     "@maven//:org_graalvm_polyglot_polyglot",
     "@maven//:org_graalvm_truffle_truffle_api",

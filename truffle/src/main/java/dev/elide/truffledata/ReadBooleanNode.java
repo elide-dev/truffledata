@@ -5,37 +5,32 @@ import com.oracle.truffle.api.library.CachedLibrary;
 import com.oracle.truffle.api.nodes.*;
 
 /** Bounded schema/ordinal PIC. The generic path preserves all null/type checks. */
-// This public accessor owns an independent bounded PIC and is adopted as a child by callers.
 @GenerateInline(false)
 @Introspectable
 @GenerateUncached
 @ImportStatic(Accessor.class)
-public abstract class ReadDoubleNode extends Node {
-  public abstract double execute(Object row, int index);
+public abstract class ReadBooleanNode extends Node {
+  public abstract boolean execute(Object row, int index);
 
-  public static ReadDoubleNode create() {
-    return ReadDoubleNodeGen.create();
+  public static ReadBooleanNode create() {
+    return ReadBooleanNodeGen.create();
   }
 
-  /**
-   * A layout-bound accessor: one identity guard and the representation's own loads. Rows that only
-   * offer the library-backed default accessor fall through to the library specializations.
-   */
   @Specialization(
       guards = {"index == cachedIndex", "bound(accessor, row)"},
       limit = "3")
-  static double accessed(
+  static boolean accessed(
       Object row,
       int index,
       @Cached("index") int cachedIndex,
       @Cached("bind(row, cachedIndex)") Accessor accessor) {
     com.oracle.truffle.api.CompilerAsserts.partialEvaluationConstant(accessor);
     try {
-      double value = accessor.readDoubleBound(row);
+      boolean value = accessor.readBooleanBound(Accessor.unwrapRow(row));
       if (Accessor.STRICT) Accessor.audit(accessor, value);
       return value;
     } catch (UnexpectedResultException e) {
-      throw new ContractViolation("Expected a present, non-null FLOAT64");
+      throw new ContractViolation("Expected a present, non-null BOOLEAN");
     }
   }
 
@@ -43,10 +38,10 @@ public abstract class ReadDoubleNode extends Node {
       guards = {
         "data.getSchema(row) == schema",
         "index == cachedIndex",
-        "schema.requiredDouble(cachedIndex)"
+        "requiredBoolean(schema, cachedIndex)"
       },
       limit = "3")
-  static double required(
+  static boolean required(
       Object row,
       int index,
       @CachedLibrary("row") DataLibrary data,
@@ -58,15 +53,15 @@ public abstract class ReadDoubleNode extends Node {
   }
 
   @Specialization(replaces = {"accessed", "required"})
-  static double generic(Object row, int index, @CachedLibrary(limit = "3") DataLibrary data) {
+  static boolean generic(Object row, int index, @CachedLibrary(limit = "3") DataLibrary data) {
     return checked(data, row, index);
   }
 
-  private static double checked(DataLibrary data, Object row, int index) {
+  private static boolean checked(DataLibrary data, Object row, int index) {
     try {
-      return data.readDouble(row, index);
+      return data.readBoolean(row, index);
     } catch (UnexpectedResultException e) {
-      throw new ContractViolation("Expected a present, non-null FLOAT64");
+      throw new ContractViolation("Expected a present, non-null BOOLEAN");
     }
   }
 
@@ -76,39 +71,39 @@ public abstract class ReadDoubleNode extends Node {
   @GenerateUncached
   @ImportStatic(Accessor.class)
   public abstract static class InlineReader extends Node {
-    public abstract double execute(Node node, Object row, int index);
+    public abstract boolean execute(Node node, Object row, int index);
 
     @Specialization(
         guards = {"index == cachedIndex", "bound(accessor, row)"},
         limit = "3")
-    static double accessedInline(
+    static boolean accessedInline(
         Object row,
         int index,
         @Cached("index") int cachedIndex,
         @Cached("bind(row, cachedIndex)") Accessor accessor) {
-      return ReadDoubleNode.accessed(row, index, cachedIndex, accessor);
+      return ReadBooleanNode.accessed(row, index, cachedIndex, accessor);
     }
 
     @Specialization(
         guards = {
           "data.getSchema(row) == schema",
           "index == cachedIndex",
-          "schema.requiredDouble(cachedIndex)"
+          "requiredBoolean(schema, cachedIndex)"
         },
         limit = "3")
-    static double requiredInline(
+    static boolean requiredInline(
         Object row,
         int index,
         @CachedLibrary("row") DataLibrary data,
         @Cached("data.getSchema(row)") Schema schema,
         @Cached("index") int cachedIndex) {
-      return ReadDoubleNode.required(row, index, data, schema, cachedIndex);
+      return ReadBooleanNode.required(row, index, data, schema, cachedIndex);
     }
 
     @Specialization(replaces = {"accessedInline", "requiredInline"})
-    static double genericInline(
+    static boolean genericInline(
         Object row, int index, @CachedLibrary(limit = "3") DataLibrary data) {
-      return ReadDoubleNode.generic(row, index, data);
+      return ReadBooleanNode.generic(row, index, data);
     }
   }
 }

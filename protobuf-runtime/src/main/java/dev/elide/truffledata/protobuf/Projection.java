@@ -1,7 +1,5 @@
 package dev.elide.truffledata.protobuf;
 
-import com.oracle.truffle.api.CompilerDirectives.CompilationFinal;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.ContractViolation;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -17,17 +15,11 @@ public final class Projection {
   public static final int DEFAULT_BORROW_BYTES = 4096;
 
   private final Layout layout;
-
-  @CompilationFinal(dimensions = 2)
   private final int[][] wanted;
-
   private final int flags;
   private final int borrowBytes;
   private final byte[] program;
-
-  @CompilationFinal(dimensions = 1)
   private final boolean[] requiredClosure;
-
   private final boolean complete;
 
   private Projection(Layout layout, int[][] wanted, int flags, int borrowBytes) {
@@ -99,7 +91,6 @@ public final class Projection {
     return (wanted[type][ordinal >>> 5] & (1 << ordinal)) != 0;
   }
 
-  @TruffleBoundary
   private static IndexOutOfBoundsException invalidField() {
     return new IndexOutOfBoundsException("Projection field");
   }

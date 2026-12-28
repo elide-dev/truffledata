@@ -1,6 +1,5 @@
 package dev.elide.truffledata.json;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.TargetAbi;
 import dev.elide.truffledata.json.generated.JsonAbi;
@@ -72,7 +71,6 @@ public final class JsonJvm implements JsonDecoder {
   }
 
   /** Loads the shared JSON library; the decoder is confined to the opening thread. */
-  @TruffleBoundary
   public static JsonDecoder open(Path library) {
     return new JsonJvm(library);
   }
@@ -84,7 +82,6 @@ public final class JsonJvm implements JsonDecoder {
   }
 
   @Override
-  @TruffleBoundary
   public JsonMessage decode(byte[] utf8, JsonLimits limits) {
     check();
     if (utf8.length == 0) throw new IllegalArgumentException("Empty JSON input");
@@ -101,7 +98,6 @@ public final class JsonJvm implements JsonDecoder {
   }
 
   @Override
-  @TruffleBoundary
   public JsonMessage adopt(MemorySegment data, long length, Runnable release) {
     check();
     Objects.requireNonNull(release);
@@ -169,7 +165,6 @@ public final class JsonJvm implements JsonDecoder {
    * calling thread; {@code limits} apply to each document. The library stays loaded until the
    * session and every message it retained are closed.
    */
-  @TruffleBoundary
   public static JsonSession openSession(Path library, JsonLimits limits) {
     return openSession(library, limits, JsonSession.CRITICAL_LIMIT);
   }
@@ -180,7 +175,6 @@ public final class JsonJvm implements JsonDecoder {
    * (performance plan Task E2). Even bounded, a critical call delays safepoints for its duration
    * (at most ≈ 30 µs for 4 KiB at the slowest measured decode rate).
    */
-  @TruffleBoundary
   public static JsonSession openSession(Path library, JsonLimits limits, int criticalLimit) {
     Objects.requireNonNull(limits);
     if (criticalLimit < 0 || criticalLimit > JsonSession.CRITICAL_LIMIT)
@@ -291,14 +285,12 @@ public final class JsonJvm implements JsonDecoder {
    * decodes require this decoder to be open; returned records do not.
    */
   @Override
-  @TruffleBoundary
   public JsonPlan compile(Schema root, Map<String, Schema> recordTypes) {
     check();
     return createPlan(new TypedLayout(root, recordTypes, JsonMessage.FORMAT));
   }
 
   @Override
-  @TruffleBoundary
   public JsonPlan bind(JsonStaticPlan plan) {
     check();
     return createPlan(plan.layout);
@@ -477,7 +469,6 @@ public final class JsonJvm implements JsonDecoder {
    * longer decode; the library unloads once the last of them closes.
    */
   @Override
-  @TruffleBoundary
   public void close() {
     if (Thread.currentThread() != thread)
       throw new IllegalStateException("JSON decoder thread mismatch");

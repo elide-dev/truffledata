@@ -7,6 +7,7 @@ import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.csv.kernel.CsvIndexer;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -192,7 +193,7 @@ final class CsvMappingTest {
             },
             () -> {
               try {
-                InteropLibrary.getUncached().readArrayElement(batch, 0);
+                InteropLibrary.getUncached().readArrayElement(TruffleData.guest(batch), 0);
               } catch (com.oracle.truffle.api.interop.InteropException e) {
                 throw new AssertionError(e);
               }

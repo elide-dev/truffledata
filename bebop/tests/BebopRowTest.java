@@ -170,7 +170,7 @@ final class BebopRowTest {
     Accessor score = row.accessor(1);
     Accessor flag = row.accessor(2);
     assertSame(id, other.accessor(0));
-    assertNotSame(id, row.schema().accessor(0));
+    assertNotSame(id, Accessor.of(row.schema(), 0));
     assertTrue(id.accepts(row) && id.accepts(other));
     assertEquals(9L, id.readLong(row));
     assertEquals(10L, id.read(other));

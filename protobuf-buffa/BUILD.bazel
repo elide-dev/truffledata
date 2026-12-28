@@ -44,10 +44,12 @@ data_java_library(
         "src/main/java/dev/elide/truffledata/buffa/WireMessage.java",
         "src/main/java/dev/elide/truffledata/buffa/package-info.java",
     ],
+    exports = ["//truffle"],
     deps = [
         ":bindings",
         "//core",
         "//protobuf-runtime",
+        "//truffle",
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
         "@maven//:org_graalvm_truffle_truffle_api",

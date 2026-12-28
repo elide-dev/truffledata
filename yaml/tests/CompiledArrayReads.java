@@ -8,6 +8,7 @@ import com.oracle.truffle.api.nodes.LoopNode;
 import com.oracle.truffle.api.nodes.NodeUtil;
 import com.oracle.truffle.api.nodes.RootNode;
 import dev.elide.truffledata.tape.TapeValue;
+import dev.elide.truffledata.truffle.TruffleTape;
 import dev.elide.truffledata.yaml.YamlSession;
 
 /** Compiled array size/element reads on retained and borrowed compact YAML views. */
@@ -58,12 +59,12 @@ final class CompiledArrayReads {
   private static final class Reads extends RootNode {
     @Child private InteropLibrary arrays = InteropLibrary.getFactory().createDispatched(3);
     @Child private InteropLibrary numbers = InteropLibrary.getFactory().createDispatched(3);
-    private final TapeValue value;
+    private final Object value;
     boolean compiled;
 
     Reads(TapeValue value) {
       super(TestLanguage.current());
-      this.value = value;
+      this.value = TruffleTape.guest(value);
     }
 
     @Override public Object execute(VirtualFrame frame) {

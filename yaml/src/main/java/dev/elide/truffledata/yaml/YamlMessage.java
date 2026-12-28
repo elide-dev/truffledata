@@ -1,20 +1,15 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.Assumption;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.Truffle;
-import dev.elide.truffledata.tape.TapeReader;
 import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TapeLexical;
 import dev.elide.truffledata.tape.TapeOwner;
-import org.jspecify.annotations.Nullable;
+import dev.elide.truffledata.tape.TapeReader;
 
 /** Owned YAML document. Every derived view is invalidated when the message closes. */
 public abstract class YamlMessage extends TapeOwner implements AutoCloseable {
   interface Storage extends TapeLexical, Runnable {}
 
   private final YamlMetadata metadata;
-  private @Nullable Assumption alive;
 
   YamlMessage(TapeReader tape, YamlMetadata metadata) {
     super(tape, Thread.currentThread());
@@ -79,32 +74,18 @@ public abstract class YamlMessage extends TapeOwner implements AutoCloseable {
     return metadata.format;
   }
 
-  @TruffleBoundary
   public YamlDirectives directives() {
     check();
     return metadata.directives;
   }
 
-  @TruffleBoundary
   public YamlMetadata metadata() {
     check();
     return metadata;
   }
 
   @Override
-  @TruffleBoundary
-  public Assumption assumption() {
-    check();
-    if (alive == null) alive = Truffle.getRuntime().createAssumption("YAML message alive");
-    return alive;
-  }
-
-  @Override
-  @TruffleBoundary
   public void close() {
-    if (markClosed()) {
-      if (alive != null) alive.invalidate();
-      release();
-    }
+    if (markClosed()) release();
   }
 }

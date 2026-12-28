@@ -32,9 +32,10 @@ class IntegrationTest {
 
   private static void guests(
       Context context, AbstractRow row, String js, String python, long expected) {
-    context.getBindings("js").putMember("row", row);
+    Object guest = dev.elide.truffledata.truffle.TruffleData.guest(row);
+    context.getBindings("js").putMember("row", guest);
     assertEquals(expected, context.eval("js", js).asLong());
-    context.getBindings("python").putMember("row", row);
+    context.getBindings("python").putMember("row", guest);
     assertEquals(expected, context.eval("python", python).asLong());
   }
 

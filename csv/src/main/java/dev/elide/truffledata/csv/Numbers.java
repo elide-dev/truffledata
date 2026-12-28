@@ -1,6 +1,5 @@
 package dev.elide.truffledata.csv;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -327,7 +326,6 @@ final class Numbers {
     return (long) power2 << 52 | mantissa;
   }
 
-  @TruffleBoundary
   private static double fallback(byte[] b, int off, int len) {
     fallbacks++;
     return Double.parseDouble(new String(b, off, len, StandardCharsets.ISO_8859_1));

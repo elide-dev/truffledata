@@ -22,8 +22,8 @@ if [[ $kind == javadoc ]]; then
   # element bounds, and the Truffle DSL includes the receiver in instance links.
   find "$work/src" -path '*/generated/*.java' -exec sed -i.bak \
     '/\/\*\* Element i of /s/0 <= i < /0 \&lt;= i \&lt; /g' {} +
-  find "$work/src" -name AbstractRowGen.java -exec sed -i.bak \
-    's/AbstractRow, long, DataLibrary)}/long, DataLibrary)}/g' {} +
+  find "$work/src" \( -name 'AbstractRowGen.java' -o -name 'TruffleRowGen.java' \) -exec sed -i.bak \
+    's/\(AbstractRow\|TruffleRow\), long, DataLibrary)}/long, DataLibrary)}/g' {} +
   find "$work/src" -name '*.java' -type f | LC_ALL=C sort > "$work/sources"
   "$jdk/bin/javadoc" -quiet --source 25 -classpath "$classpath" \
     -doclet dev.elide.doclet.ElideDoclet -docletpath "$doclet" --js-runtime "$node" \

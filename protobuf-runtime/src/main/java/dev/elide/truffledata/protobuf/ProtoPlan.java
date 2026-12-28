@@ -1,8 +1,5 @@
 package dev.elide.truffledata.protobuf;
 
-import com.oracle.truffle.api.CompilerDirectives.CompilationFinal;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.TruffleLanguage;
 import dev.elide.truffledata.*;
 import java.nio.ByteBuffer;
 import java.util.*;
@@ -206,6 +203,25 @@ public final class ProtoPlan {
     @Nullable SlabRows bind(Layout layout);
   }
 
+  /** Optional custom row storage (such as Truffle {@code StaticLayout} in {@code truffledata-truffle}). */
+  public interface StorageLayout {
+    AbstractRow create(Object[] values);
+
+    Object get(AbstractRow storage, int ordinal);
+
+    long getLong(AbstractRow storage, int ordinal);
+
+    double getDouble(AbstractRow storage, int ordinal);
+
+    boolean getBoolean(AbstractRow storage, int ordinal);
+  }
+
+  /** Factory binding custom row storage per schema in a model. */
+  @FunctionalInterface
+  public interface StorageFactory {
+    StorageLayout create(Schema schema, Limits limits);
+  }
+
   /** All graph references resolve once when the model is built, including recursive messages. */
   public static final class Model {
     private final Map<String, ProtoPlan> types;
@@ -215,31 +231,52 @@ public final class ProtoPlan {
     final @Nullable SlabDecoderFactory slabDecoders;
     final @Nullable SlabRowsFactory slabRows;
 
-    @TruffleBoundary
-    public Model(
-        @Nullable TruffleLanguage<?> language,
-        List<Type> definitions,
-        Limits limits,
-        int maxDepth,
-        int maxWireBytes) {
-      this(language, definitions, limits, maxDepth, maxWireBytes, null, null);
+    public Model(List<Type> definitions, Limits limits, int maxDepth, int maxWireBytes) {
+      this(null, definitions, limits, maxDepth, maxWireBytes, null, null);
     }
 
-    /** Generated contracts supply their producer factory; runtime models use the table decoder. */
     public Model(
-        @Nullable TruffleLanguage<?> language,
         List<Type> definitions,
         Limits limits,
         int maxDepth,
         int maxWireBytes,
         @Nullable SlabDecoderFactory slabDecoders) {
-      this(language, definitions, limits, maxDepth, maxWireBytes, slabDecoders, null);
+      this(null, definitions, limits, maxDepth, maxWireBytes, slabDecoders, null);
+    }
+
+    public Model(
+        List<Type> definitions,
+        Limits limits,
+        int maxDepth,
+        int maxWireBytes,
+        @Nullable SlabDecoderFactory slabDecoders,
+        @Nullable SlabRowsFactory slabRows) {
+      this(null, definitions, limits, maxDepth, maxWireBytes, slabDecoders, slabRows);
+    }
+
+    public Model(
+        @Nullable StorageFactory storageFactory,
+        List<Type> definitions,
+        Limits limits,
+        int maxDepth,
+        int maxWireBytes) {
+      this(storageFactory, definitions, limits, maxDepth, maxWireBytes, null, null);
+    }
+
+    /** Generated contracts supply their producer factory; runtime models use the table decoder. */
+    public Model(
+        @Nullable StorageFactory storageFactory,
+        List<Type> definitions,
+        Limits limits,
+        int maxDepth,
+        int maxWireBytes,
+        @Nullable SlabDecoderFactory slabDecoders) {
+      this(storageFactory, definitions, limits, maxDepth, maxWireBytes, slabDecoders, null);
     }
 
     /** Generated contracts also supply their slab row classes; runtime models use generic rows. */
-    @TruffleBoundary
     public Model(
-        @Nullable TruffleLanguage<?> language,
+        @Nullable StorageFactory storageFactory,
         List<Type> definitions,
         Limits limits,
         int maxDepth,
@@ -259,7 +296,7 @@ public final class ProtoPlan {
       for (Type type : definitions) {
         fields += type.fields().size();
         if (fields > limits.maxCells()) throw new ContractViolation("Too many descriptor fields");
-        if (built.put(type.name(), new ProtoPlan(this, language, type)) != null)
+        if (built.put(type.name(), new ProtoPlan(this, storageFactory, type)) != null)
           throw new ContractViolation("Duplicate protobuf type: " + type.name());
       }
       types = Map.copyOf(built);
@@ -306,7 +343,6 @@ public final class ProtoPlan {
       }
     }
 
-    @TruffleBoundary
     public ProtoPlan type(String name) {
       ProtoPlan plan = types.get(name);
       if (plan == null) throw new ContractViolation("Unknown protobuf type: " + name);
@@ -317,19 +353,12 @@ public final class ProtoPlan {
   final Model model;
   final boolean compactScalars;
   private final Type definition;
-
-  @CompilationFinal(dimensions = 1)
   private final FieldPlan[] fields;
-
-  @CompilationFinal(dimensions = 1)
   private final @Nullable ProtoPlan[] nestedTypes;
-
   private final Schema schema;
   private final ProtoJsonType jsonType;
-  private final @Nullable StaticLayout layout;
+  private final @Nullable StorageLayout layout;
   private final Map<Integer, Integer> numbers;
-
-  @CompilationFinal(dimensions = 1)
   private final int[] denseNumbers;
 
   /** Slab layout of this plan's closure, compiled on first use; published safely once. */
@@ -337,7 +366,7 @@ public final class ProtoPlan {
 
   private volatile @Nullable SlabDecoder slabDecoder;
 
-  private ProtoPlan(Model model, @Nullable TruffleLanguage<?> language, Type definition) {
+  private ProtoPlan(Model model, @Nullable StorageFactory storageFactory, Type definition) {
     this.model = model;
     this.definition = definition;
     fields = definition.fields().toArray(FieldPlan[]::new);
@@ -371,7 +400,7 @@ public final class ProtoPlan {
     }
     numbers = Map.copyOf(indices);
     schema = new Schema(definition.name(), contracts);
-    layout = language == null ? null : new StaticLayout(language, schema, model.limits);
+    layout = storageFactory == null ? null : storageFactory.create(schema, model.limits);
     jsonType = ProtoJsonType.classify(this);
   }
 
@@ -381,7 +410,6 @@ public final class ProtoPlan {
   }
 
   /** The slab layout rooted at this plan (type 0), compiled once; identity-stable per plan. */
-  @TruffleBoundary
   public Layout layout() {
     Layout result = slabLayout;
     if (result == null) {
@@ -397,7 +425,6 @@ public final class ProtoPlan {
    * Decode to an exclusively owned byte array, choosing this model's generated producer when
    * present.
    */
-  @TruffleBoundary
   public byte[] decodeSlabBytes(byte[] input, int offset, int length, SlabLimits limits) {
     SlabDecoderFactory factory = model.slabDecoders;
     if (factory == null) return SlabCodec.decode(layout(), input, offset, length, limits);
@@ -412,7 +439,6 @@ public final class ProtoPlan {
   }
 
   /** Decode a projection through a prepared generated producer when it supports that shape. */
-  @TruffleBoundary
   public byte[] decodeSlabBytes(
       byte[] input, int offset, int length, SlabLimits limits, Projection projection) {
     projection.requireLayout(layout());
@@ -465,7 +491,6 @@ public final class ProtoPlan {
     return definition;
   }
 
-  @TruffleBoundary
   public int ordinal(int number) {
     return number >= 0 && number < denseNumbers.length
         ? denseNumbers[number]
@@ -478,12 +503,10 @@ public final class ProtoPlan {
     return nested;
   }
 
-  @TruffleBoundary
   public ProtoRow.Builder newBuilder() {
     return new ProtoRow.Builder(this);
   }
 
-  @TruffleBoundary
   public ProtoRow decode(byte[] wire) {
     return ProtoCodec.decode(this, wire);
   }
@@ -492,50 +515,42 @@ public final class ProtoPlan {
    * Reads the remaining region without changing position/limit or copying the whole input. The
    * caller must keep the region alive and immutable during this call. Returned rows own data.
    */
-  @TruffleBoundary
   public ProtoRow decode(ByteBuffer wire) {
     return ProtoCodec.decode(this, wire);
   }
 
   /** Descriptor-free protobuf text format. Unknown fields and duplicate singular fields fail. */
-  @TruffleBoundary
   public ProtoRow parseText(String text) {
     return ProtoText.decode(this, text);
   }
 
   /** Descriptor-free ProtoJSON, including schema-specialized well-known types. */
-  @TruffleBoundary
   public ProtoRow parseJson(String json) {
     return ProtoJson.decode(this, json, List.of());
   }
 
   /** Explicit allowlist for Any payloads; no descriptor discovery or network resolution. */
-  @TruffleBoundary
   public ProtoRow parseJson(String json, List<ProtoPlan> anyTypes) {
     return ProtoJson.decode(this, json, anyTypes);
   }
 
   /** Decode directly into a durable owning slab; no native library is needed. */
-  @TruffleBoundary
   public SlabMessage decodeSlab(byte[] wire) {
     return SlabMessage.decode(this, wire);
   }
 
-  @TruffleBoundary
   public byte[] encode(ProtoRow row) {
     if (row.plan() != this) throw new ContractViolation("Protobuf plan identity mismatch");
     return ProtoCodec.encode(row);
   }
 
   /** Encode any durable protobuf representation, including generated records and slab rows. */
-  @TruffleBoundary
   public byte[] encode(ProtoAccess row) {
     requireEncodable(row);
     return ProtoCodec.encode(row);
   }
 
   /** Exact protobuf payload length for reserving transport space, excluding framing. */
-  @TruffleBoundary
   public int encodedSize(ProtoAccess row) {
     requireEncodable(row);
     return ProtoCodec.encodedSize(row);
@@ -549,7 +564,6 @@ public final class ProtoPlan {
    * @throws java.nio.BufferOverflowException if the remaining region is too small
    * @throws java.nio.ReadOnlyBufferException if the region is read-only
    */
-  @TruffleBoundary
   public int encodeInto(ProtoAccess row, ByteBuffer destination) {
     requireEncodable(row);
     return ProtoCodec.encodeInto(row, destination);
@@ -562,7 +576,6 @@ public final class ProtoPlan {
   }
 
   /** Structural contract comparison, including byte defaults by value rather than identity. */
-  @TruffleBoundary
   public boolean matchesDefinition(Type expected) {
     Type actual = definition();
     if (!actual.name().equals(expected.name())
@@ -601,7 +614,7 @@ public final class ProtoPlan {
   public Object get(ProtoAccess row, int ordinal) {
     if (row.plan() != this) throw new ContractViolation("Generated plan mismatch");
     if (row instanceof ProtoRow owned && !compactScalars)
-      return directValue(owned.storage, ordinal);
+      return directValue((AbstractRow) owned.storage, ordinal);
     return row.get(ordinal);
   }
 
@@ -612,15 +625,19 @@ public final class ProtoPlan {
         Objects.checkIndex(ordinal, fields.length);
         return owned.scalarUnchecked(ordinal);
       }
-      return directLong(owned.storage, ordinal);
+      return directLong((AbstractRow) owned.storage, ordinal);
     }
     return row.getLong(ordinal);
   }
 
   public double getDouble(ProtoAccess row, int ordinal) {
     if (row.plan() != this) throw new ContractViolation("Generated plan mismatch");
-    if (row instanceof ProtoRow owned && !compactScalars && layout != null)
-      return layout.getDouble((StaticLayout.Record) owned.storage, ordinal);
+    if (row instanceof ProtoRow owned && !compactScalars) {
+      AbstractRow stored = (AbstractRow) owned.storage;
+      return layout != null
+          ? layout.getDouble(stored, ordinal)
+          : ((RowStorage) stored).getDouble(ordinal);
+    }
     Object value = get(row, ordinal);
     if (value instanceof Double number) return number;
     throw new ContractViolation("Expected FLOAT64");
@@ -628,8 +645,12 @@ public final class ProtoPlan {
 
   public boolean getBoolean(ProtoAccess row, int ordinal) {
     if (row.plan() != this) throw new ContractViolation("Generated plan mismatch");
-    if (row instanceof ProtoRow owned && !compactScalars && layout != null)
-      return layout.getBoolean((StaticLayout.Record) owned.storage, ordinal);
+    if (row instanceof ProtoRow owned && !compactScalars) {
+      AbstractRow stored = (AbstractRow) owned.storage;
+      return layout != null
+          ? layout.getBoolean(stored, ordinal)
+          : ((RowStorage) stored).getBoolean(ordinal);
+    }
     Object value = get(row, ordinal);
     if (value instanceof Boolean flag) return flag;
     throw new ContractViolation("Expected BOOLEAN");
@@ -645,26 +666,19 @@ public final class ProtoPlan {
     return row.getSize(ordinal);
   }
 
-  // The ordinary ProtoRow representation stores concrete DataArray values. Other durable
-  // arrays remain supported without leaving an opaque interface call in the guest graph.
-  @TruffleBoundary
   private static int durableArraySize(Object value) {
     if (value instanceof OwnedArray array) return array.size();
     throw new ContractViolation("Expected array");
   }
 
-  Object directValue(Object storage, int ordinal) {
-    if (layout != null) return layout.get((StaticLayout.Record) storage, ordinal);
-    return ((Batch.Row) storage).get(ordinal);
+  Object directValue(AbstractRow storage, int ordinal) {
+    if (layout != null) return layout.get(storage, ordinal);
+    return ((RowStorage) storage).get(ordinal);
   }
 
-  long directLong(Object storage, int ordinal) {
-    if (layout != null) return layout.getLong((StaticLayout.Record) storage, ordinal);
-    try {
-      return DataLibrary.factory().getUncached().readLong(storage, ordinal);
-    } catch (com.oracle.truffle.api.nodes.UnexpectedResultException error) {
-      throw new ContractViolation("Expected INT64");
-    }
+  long directLong(AbstractRow storage, int ordinal) {
+    if (layout != null) return layout.getLong(storage, ordinal);
+    return ((RowStorage) storage).getLong(ordinal);
   }
 
   AbstractRow storage(Object[] values) {

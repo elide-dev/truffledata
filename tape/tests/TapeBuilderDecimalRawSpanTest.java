@@ -2,10 +2,10 @@ package dev.elide.truffledata.tape;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.oracle.truffle.api.Assumption;
 import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.interop.UnsupportedMessageException;
 import com.oracle.truffle.api.strings.TruffleString;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
@@ -43,7 +43,7 @@ class TapeBuilderDecimalRawSpanTest {
     }
 
     @Override public TapeFormat format() { return format; }
-    @Override public Assumption assumption() { return Assumption.ALWAYS_VALID; }
+    @Override protected boolean alwaysValid() { return true; }
     @Override public long lexical(long node) { return tape.span(node); }
     @Override public byte lexicalByte(long offset) { return tape.inputByte(offset); }
   }
@@ -100,7 +100,7 @@ class TapeBuilderDecimalRawSpanTest {
   }
 
   @Test void decimalZeroSpanFitsAndConvertsAsBigIntegerFromPooledDigits() throws Exception {
-    TapeValue v = zeroSpanDecimal(BIG);
+    Object v = TruffleTape.guest(zeroSpanDecimal(BIG));
     var interop = InteropLibrary.getUncached();
     assertTrue(interop.isNumber(v));
     // fitsIn* must return a boolean, never throw: a 33-digit integral value fits a BigInteger.
@@ -118,12 +118,13 @@ class TapeBuilderDecimalRawSpanTest {
   }
 
   @Test void i64ZeroSpanAnswersNumberTextAndInteropFromTheCompactValue() throws Exception {
-    TapeValue v = zeroSpanI64(42);
+    TapeValue raw = zeroSpanI64(42);
+    Object v = TruffleTape.guest(raw);
     var interop = InteropLibrary.getUncached();
     // A quoted/tagged !!int "42" publishes an I64 with a 0 raw span; numberText() must answer from
     // the compact value, not the (absent) source token. A decimalText-only fallback would throw
     // "Not text" here, so this guards the all-number-kinds branch of numberFallback.
-    assertEquals("42", v.numberText());
+    assertEquals("42", raw.numberText());
     assertTrue(interop.fitsInLong(v));
     assertEquals(42L, interop.asLong(v));
     assertTrue(interop.fitsInInt(v));
@@ -145,10 +146,11 @@ class TapeBuilderDecimalRawSpanTest {
   @Test void retainedDecimalSourceSpanKeepsTheExactLexicalSpelling() throws Exception {
     // Control: a DECIMAL with a retained source token takes the existing lexicalText path and is
     // unchanged by the fix; numberText() returns the source spelling and interop answers as before.
-    TapeValue v = retainedDecimal(BIG);
+    TapeValue raw = retainedDecimal(BIG);
+    Object v = TruffleTape.guest(raw);
     var interop = InteropLibrary.getUncached();
-    assertEquals(BIG, v.numberText());
-    assertEquals(BIG, v.stringValue());
+    assertEquals(BIG, raw.numberText());
+    assertEquals(BIG, raw.stringValue());
     assertTrue(interop.fitsInBigInteger(v));
     assertEquals(BIG_INT, interop.asBigInteger(v));
     assertFalse(interop.fitsInLong(v));
@@ -161,7 +163,8 @@ class TapeBuilderDecimalRawSpanTest {
     // a retained-span huge decimal already enjoys. numberText() still returns the exact spelling:
     // the guard only bounds the parse, not the read.
     String huge = "9".repeat(20_000); // well past the 8192-byte bound
-    TapeValue v = zeroSpanDecimal(huge);
+    TapeValue raw = zeroSpanDecimal(huge);
+    Object v = TruffleTape.guest(raw);
     var interop = InteropLibrary.getUncached();
     assertTrue(interop.isNumber(v));
     long start = System.nanoTime();
@@ -177,14 +180,14 @@ class TapeBuilderDecimalRawSpanTest {
     // numberText read below; the interop calls themselves are sub-millisecond.
     assertTrue(elapsed < 2_000_000_000L, "zero-span token length must bound conversion cost: " + elapsed + "ns");
     // numberText() still returns the full spelling: the guard only bounds the parse, not the read.
-    assertEquals(huge, v.numberText());
+    assertEquals(huge, raw.numberText());
   }
 
   @Test void zeroSpanHugeDecimalRejectsAsBigIntegerWithoutParsing() {
     // Conversions that would expand the BigDecimal (asBigInteger, asLong) must signal "no fit"
     // through UnsupportedMessageException, never throw an unchecked exception or hang.
     String huge = "9".repeat(20_000);
-    TapeValue v = zeroSpanDecimal(huge);
+    Object v = TruffleTape.guest(zeroSpanDecimal(huge));
     var interop = InteropLibrary.getUncached();
     assertFalse(interop.fitsInBigInteger(v));
     assertThrows(UnsupportedMessageException.class, () -> interop.asBigInteger(v));
@@ -197,7 +200,8 @@ class TapeBuilderDecimalRawSpanTest {
     // Control: a retained-span huge DECIMAL already short-circuits via the lexical-span guard;
     // the fix must not regress this path. Both spans and pooled text exceed the bound here.
     String huge = "9".repeat(20_000);
-    TapeValue v = retainedDecimal(huge);
+    TapeValue raw = retainedDecimal(huge);
+    Object v = TruffleTape.guest(raw);
     var interop = InteropLibrary.getUncached();
     long start = System.nanoTime();
     assertFalse(interop.fitsInBigInteger(v));
@@ -205,7 +209,7 @@ class TapeBuilderDecimalRawSpanTest {
     assertFalse(interop.fitsInDouble(v));
     long elapsed = System.nanoTime() - start;
     assertTrue(elapsed < 2_000_000_000L, "retained-span token length must bound conversion cost: " + elapsed + "ns");
-    assertEquals(huge, v.numberText());
+    assertEquals(huge, raw.numberText());
   }
 
   @Test void zeroSpanDecimalAtBoundaryStillParses() {
@@ -213,7 +217,8 @@ class TapeBuilderDecimalRawSpanTest {
     // guard is strictly greater-than, so the boundary is inclusive). A short integral value
     // within the bound fits BigInteger; a huge-exponent value stays cheap.
     String boundary = "9".repeat(TapeValue.MAX_DECIMAL_TOKEN_BYTES);
-    TapeValue v = zeroSpanDecimal(boundary);
+    TapeValue raw = zeroSpanDecimal(boundary);
+    Object v = TruffleTape.guest(raw);
     var interop = InteropLibrary.getUncached();
     assertTrue(interop.isNumber(v));
     long start = System.nanoTime();
@@ -221,17 +226,18 @@ class TapeBuilderDecimalRawSpanTest {
     assertFalse(interop.fitsInBigInteger(v));
     long elapsed = System.nanoTime() - start;
     assertTrue(elapsed < 2_000_000_000L, "boundary-length decimal must stay cheap: " + elapsed + "ns");
-    assertEquals(boundary, v.numberText());
+    assertEquals(boundary, raw.numberText());
   }
 
   @Test void zeroSpanShortDecimalStillParsesAfterFix() throws Exception {
     // Control: a 0-span DECIMAL within the bound must still be parsed and answer interop as
     // before the fix (regression guard against the guard becoming too aggressive).
-    TapeValue v = zeroSpanDecimal(BIG);
+    TapeValue raw = zeroSpanDecimal(BIG);
+    Object v = TruffleTape.guest(raw);
     var interop = InteropLibrary.getUncached();
     assertTrue(interop.fitsInBigInteger(v));
     assertEquals(BIG_INT, interop.asBigInteger(v));
-    assertEquals(BIG, v.numberText());
+    assertEquals(BIG, raw.numberText());
   }
 
   // ---- alias-free owner: the !hasAliases() branch of numberText (TapeFormat.of("JSON")) ----
@@ -248,7 +254,7 @@ class TapeBuilderDecimalRawSpanTest {
   }
 
   @Test void aliasFreeSpan0DecimalFitsAndConvertsAsBigIntegerFromPooledDigits() throws Exception {
-    TapeValue v = zeroSpanDecimalAliasFree(BIG);
+    Object v = TruffleTape.guest(zeroSpanDecimalAliasFree(BIG));
     var interop = InteropLibrary.getUncached();
     assertTrue(interop.isNumber(v));
     // fitsIn* must return a boolean, never throw an IllegalStateException through the boundary.
@@ -263,12 +269,13 @@ class TapeBuilderDecimalRawSpanTest {
   }
 
   @Test void aliasFreeSpan0I64AnswersNumberTextAndInteropFromTheCompactValue() throws Exception {
-    TapeValue v = zeroSpanI64AliasFree(42);
+    TapeValue raw = zeroSpanI64AliasFree(42);
+    Object v = TruffleTape.guest(raw);
     var interop = InteropLibrary.getUncached();
     // numberText() answers from the compact value rather than the (absent) source token; a
     // decimalText-only fallback would throw "Not a number" here, guarding the all-number-kinds
     // branch of numberFallback on the alias-free path.
-    assertEquals("42", v.numberText());
+    assertEquals("42", raw.numberText());
     assertTrue(interop.fitsInLong(v));
     assertEquals(42L, interop.asLong(v));
     assertTrue(interop.fitsInInt(v));
@@ -305,7 +312,7 @@ class TapeBuilderDecimalRawSpanTest {
     @Override public void unsignedValue(long bits) {}
     @Override public void decimalValue(TapeText token) {
       java = token.toJavaString();
-      truffle = token.toTruffleString(TruffleString.Encoding.UTF_8).toJavaStringUncached();
+      truffle = TruffleTape.toTruffleString(token, TruffleString.Encoding.UTF_8).toJavaStringUncached();
     }
     @Override public void stringValue(TapeText text) {}
   }

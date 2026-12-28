@@ -3,8 +3,8 @@ package dev.elide.truffledata.tape;
 import static org.junit.jupiter.api.Assertions.*;
 import static dev.elide.truffledata.tape.TapeReader.*;
 
-import com.oracle.truffle.api.Assumption;
 import dev.elide.myna.values.ValueTape;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -53,7 +53,7 @@ class TapeOwnerTest {
     arena.grow(32);
     assertEquals(32, arena.bytes().length);
     arena.bytes()[0] = 'x';
-    assertEquals("x", arena.string(0, com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16).toJavaStringUncached());
+    assertEquals("x", TapeTextBridge.arenaString(arena, 0, com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16).toJavaStringUncached());
     assertThrows(IllegalStateException.class, () -> arena.grow(64));
     assertThrows(IllegalArgumentException.class, () -> new Arena().grow(-1));
   }
@@ -83,7 +83,7 @@ class TapeOwnerTest {
     assertEquals(1, tags.size());
     TapeValue uri = tags.get(0);
     assertEquals("!custom", uri.stringValue());
-    TapeOwner.CheckOpenNode.create().execute(uri.owner());
+    TruffleTape.createCheckOpenNode().execute(uri.owner());
     assertEquals("YAML tag", uri.owner().format().name());
     assertThrows(IllegalStateException.class, uri::rawText);
     assertEquals("!custom", uri.snapshot().root().stringValue());
@@ -106,8 +106,8 @@ class TapeOwnerTest {
     }
 
     @Override
-    public Assumption assumption() {
-      return Assumption.ALWAYS_VALID;
+    protected boolean alwaysValid() {
+      return true;
     }
 
     @Override
@@ -225,7 +225,7 @@ class TapeOwnerTest {
     Owner owner = new Owner(compact, TapeFormat.of("JSON"));
     // Compiled hook identity must agree with the interpreter's direct final-field path.
     assertSame(compact, owner.reader());
-    assertSame(compact, owner.storage());
+    assertSame(compact, owner.tapeReader());
     assertTrue(owner.confined());
     assertEquals(2, owner.directories());
     assertEquals(1, owner.root().member("b").longValue());

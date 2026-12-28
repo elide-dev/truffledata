@@ -80,7 +80,7 @@ public final class CompiledSlabProbe {
                   null,
                   0L));
         var widePlan =
-            new ProtoPlan.Model(
+            dev.elide.truffledata.truffle.TruffleProto.model(
                     ComparisonLanguage.current(),
                     List.of(new ProtoPlan.Type("Wide", false, fields)),
                     Limits.DEFAULT,

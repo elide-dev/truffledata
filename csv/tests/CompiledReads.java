@@ -2,6 +2,7 @@ package dev.elide.truffledata.csv.tests;
 
 import com.oracle.truffle.api.CallTarget;
 import com.oracle.truffle.api.CompilerDirectives;
+import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.interop.InteropException;
 import com.oracle.truffle.api.interop.InteropLibrary;
@@ -21,6 +22,7 @@ import dev.elide.truffledata.csv.CsvReader;
 import dev.elide.truffledata.csv.CsvRow;
 import dev.elide.truffledata.csv.CsvSink;
 import dev.elide.truffledata.csv.CsvText;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -147,7 +149,7 @@ final class CompiledReads {
 
   /** Guest iteration: interop readArrayElement on alternating batches, then ReadLongNode. */
   private static void rowIteration(CsvBatch first, CsvBatch second) {
-    var batches = new CsvBatch[] {first, second};
+    var batches = new Object[] {TruffleData.guest(first), TruffleData.guest(second)};
     var root = new RowIteration();
     // Every 16 iterations read rows 0..7 of both batches once: ids 1000 * (0..7 + 16..23).
     long expected = 62_500L * 1000 * (28 + 156);
@@ -248,7 +250,7 @@ final class CompiledReads {
 
     @Override
     public Object execute(VirtualFrame frame) {
-      var batches = (CsvBatch[]) frame.getArguments()[0];
+      var batches = (Object[]) frame.getArguments()[0];
       int count = (Integer) frame.getArguments()[1];
       long sum = 0;
       try {
@@ -318,11 +320,16 @@ final class CompiledReads {
       this.batch = batch;
     }
 
+    @TruffleBoundary
+    private static void export(CsvBatch batch, CsvSink sink) {
+      batch.export(sink);
+    }
+
     @Override
     public Object execute(VirtualFrame frame) {
       int count = (Integer) frame.getArguments()[0];
       sink.sum = 0;
-      for (int i = 0; i < count; i++) batch.export(sink);
+      for (int i = 0; i < count; i++) export(batch, sink);
       if (CompilerDirectives.inInterpreter()) LoopNode.reportLoopCount(this, count * EXPORT_ROWS);
       compiled |= CompilerDirectives.inCompiledCode();
       return sink.sum;

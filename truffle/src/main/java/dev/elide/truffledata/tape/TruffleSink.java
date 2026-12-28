@@ -2,6 +2,7 @@ package dev.elide.truffledata.tape;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.strings.TruffleString;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -13,14 +14,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Reference sink for Truffle guests: builds {@code LinkedHashMap<TruffleString,Object>} in source
  * member order, {@code ArrayList<Object>}, UTF-16 {@link TruffleString} keys and strings, and the
- * same number and literal objects as {@link JavaSink}. A guest {@code JSON.parse} or {@code YAML.parse} sink (GraalJS
- * objects instead of maps) follows the same shape. One sink builds one tree.
- *
- * <p>The sink asks for the session's text arena ({@link #sharedText()}): a {@link TapeSession}
- * parse then writes every string once, natively, into a per-document array, and each string value
- * is a {@code TruffleString} over that array with no copy (strings of 64 KiB or more are copied, so
- * a small retained string never pins a large document). Member names come from a {@link KeyCache},
- * copied once and reused across documents.
+ * same number and literal objects as {@link JavaSink}.
  */
 public final class TruffleSink implements TapeSink {
   private final ArrayList<Object> open = new ArrayList<>();
@@ -36,16 +30,11 @@ public final class TruffleSink implements TapeSink {
     this.keys = java.util.Objects.requireNonNull(keys);
   }
 
-  /**
-   * Bounded intern table of UTF-16 member names keyed by the decoder's key hash and the decoded
-   * bytes. Names are copied out of the document, so the cache never retains a text arena. Holds at
-   * most {@value #CAPACITY} names; later distinct names are materialized per use. Not thread-safe.
-   */
+  /** Bounded intern table of UTF-16 member names keyed by the decoder's key hash and bytes. */
   public static final class KeyCache {
     static final int CAPACITY = 1024;
     private final TruffleString[] names = new TruffleString[2 * CAPACITY];
     private final byte[][] utf8 = new byte[2 * CAPACITY][];
-    // Node words of names stored inline (at most 16 bytes), as in JavaSink.KeyCache.
     private final long[] words = new long[3 * 2 * CAPACITY];
     private final long[] probe = new long[3];
     private int size;
@@ -117,7 +106,9 @@ public final class TruffleSink implements TapeSink {
   }
 
   @Override
-  public void anchor(int id) { pendingAnchor = id; }
+  public void anchor(int id) {
+    pendingAnchor = id;
+  }
 
   @Override
   @TruffleBoundary
@@ -197,7 +188,6 @@ public final class TruffleSink implements TapeSink {
     add(new BigInteger(Long.toUnsignedString(bits)));
   }
 
-  /** Throws {@link NumberFormatException} for exponents beyond {@code BigDecimal}'s scale range. */
   @Override
   @TruffleBoundary
   public void decimalValue(TapeText token) {
@@ -207,6 +197,6 @@ public final class TruffleSink implements TapeSink {
   @Override
   @TruffleBoundary
   public void stringValue(TapeText text) {
-    add(text.toTruffleString(TruffleString.Encoding.UTF_16));
+    add(TruffleTape.toTruffleString(text, TruffleString.Encoding.UTF_16));
   }
 }

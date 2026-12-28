@@ -1,7 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TypedOwner;
@@ -12,8 +10,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * JVM typed owner: bounded FFM segments over the immutable slot arena and record table, read with
- * the same exact-class cast as the Buffa FFM index reads so compiled code needs no interface
- * dispatch.
+ * an exact-class guard so compiled code needs no interface dispatch.
  */
 final class JvmTypedOwner extends TypedOwner {
   // The JVM's concrete native segment class, derived without retaining any allocation.
@@ -49,27 +46,13 @@ final class JvmTypedOwner extends TypedOwner {
   }
 
   private static long readLong(MemorySegment segment, long offset) {
-    if (segment.getClass() == NATIVE_SEGMENT_TYPE)
-      return CompilerDirectives.castExact(segment, NATIVE_SEGMENT_TYPE)
-          .get(ValueLayout.JAVA_LONG, offset);
-    return readOtherLong(segment, offset);
-  }
-
-  @TruffleBoundary
-  private static long readOtherLong(MemorySegment segment, long offset) {
-    return segment.get(ValueLayout.JAVA_LONG, offset);
+    if (segment.getClass() != NATIVE_SEGMENT_TYPE) throw new IllegalStateException();
+    return NATIVE_SEGMENT_TYPE.cast(segment).get(ValueLayout.JAVA_LONG, offset);
   }
 
   private static int readInt(MemorySegment segment, long offset) {
-    if (segment.getClass() == NATIVE_SEGMENT_TYPE)
-      return CompilerDirectives.castExact(segment, NATIVE_SEGMENT_TYPE)
-          .get(ValueLayout.JAVA_INT, offset);
-    return readOtherInt(segment, offset);
-  }
-
-  @TruffleBoundary
-  private static int readOtherInt(MemorySegment segment, long offset) {
-    return segment.get(ValueLayout.JAVA_INT, offset);
+    if (segment.getClass() != NATIVE_SEGMENT_TYPE) throw new IllegalStateException();
+    return NATIVE_SEGMENT_TYPE.cast(segment).get(ValueLayout.JAVA_INT, offset);
   }
 
   @Override
@@ -82,7 +65,6 @@ final class JvmTypedOwner extends TypedOwner {
     return copyText(slots, slot);
   }
 
-  @TruffleBoundary
   private static String copyText(MemorySegment slots, long index) {
     MemorySegment slot = YamlFFM.YamlTypedResult_slots_at(slots, index);
     long length = YamlFFM.YamlScalarSlot_text_count(slot);

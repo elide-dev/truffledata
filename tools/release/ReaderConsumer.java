@@ -31,7 +31,7 @@ public final class ReaderConsumer {
   public static void main(String[] args) throws Exception {
     var cbor = new CborPlan(Schema.of(Field.requiredLong("id")));
     var decoded = cbor.decode(cbor.encode(new Object[] {42L}));
-    if (decoded.accessor(0).readLong(decoded) != 42) throw new AssertionError("CBOR record");
+    if (decoded.getLong(0) != 42) throw new AssertionError("CBOR record");
 
     var port =
         KdlPlan.compile(Schema.of(Field.requiredLong("port")), List.of("cluster", "service"), 0);
@@ -39,7 +39,7 @@ public final class ReaderConsumer {
         new ByteArrayInputStream("cluster { service port=8080 }".getBytes(StandardCharsets.UTF_8));
     var services = port.read(KdlDocument.parse(input));
     var service = services.row(0);
-    if (services.size() != 1 || service.accessor(0).readLong(service) != 8080)
+    if (services.size() != 1 || service.getLong(0) != 8080)
       throw new AssertionError("KDL reader returned the wrong port");
 
     var message = new MessageBuilder();

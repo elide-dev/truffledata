@@ -4,6 +4,8 @@ import dev.elide.truffledata.Constraints;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.tape.TypedAccess;
+import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleTape;
 import dev.elide.truffledata.yaml.YamlSession;
 import java.util.List;
 import java.util.Map;
@@ -47,10 +49,10 @@ final class TypedAcceptance {
       check(new TypedAccess(flat, 1).longValue(row) == 31);
       var interop = com.oracle.truffle.api.interop.InteropLibrary.getUncached();
       try {
-        Object cell = interop.readMember(row.guestView(), "s");
+        Object cell = interop.readMember(TruffleTape.guestView(row), "s");
         check(interop.isString(cell));
         check(interop.asTruffleString(cell).toJavaStringUncached().equals("1.0"));
-        check(interop.readMember(row, "s").equals("1.0"));
+        check(interop.readMember(TruffleData.guest(row), "s").equals("1.0"));
       } catch (com.oracle.truffle.api.interop.InteropException failure) {
         throw new AssertionError(failure);
       }

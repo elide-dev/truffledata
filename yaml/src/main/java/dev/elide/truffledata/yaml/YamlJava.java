@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.yaml.events.YamlEventSource;
 import java.util.Objects;
 import java.util.ServiceLoader;
@@ -16,13 +15,11 @@ import java.util.ServiceLoader;
 public final class YamlJava {
   private YamlJava() {}
 
-  @TruffleBoundary
   public static YamlSession openSession() {
     return openSession(YamlOptions.DEFAULT);
   }
 
   /** A session over the event source found on the class path. */
-  @TruffleBoundary
   public static YamlSession openSession(YamlOptions options) {
     return openSession(options, source());
   }

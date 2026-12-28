@@ -15,6 +15,7 @@ import dev.elide.truffledata.tape.TapeSnapshot;
 import dev.elide.truffledata.tape.TapeText;
 import dev.elide.truffledata.tape.TapeValue;
 import dev.elide.truffledata.tape.TruffleSink;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -457,8 +458,14 @@ final class JsonExportTest {
                 public void stringValue(TapeText text) {
                   String value = text.toJavaString();
                   assertEquals(0, text.hash(), "strings carry no key hash");
-                  assertEquals(value, text.toTruffleString(TruffleString.Encoding.UTF_16).toJavaStringUncached());
-                  assertEquals(value, text.toTruffleString(TruffleString.Encoding.UTF_8).toJavaStringUncached());
+                  assertEquals(
+                      value,
+                      TruffleTape.toTruffleString(text, TruffleString.Encoding.UTF_16)
+                          .toJavaStringUncached());
+                  assertEquals(
+                      value,
+                      TruffleTape.toTruffleString(text, TruffleString.Encoding.UTF_8)
+                          .toJavaStringUncached());
                   events.add(value);
                 }
 
@@ -466,7 +473,9 @@ final class JsonExportTest {
                 public void decimalValue(TapeText token) {
                   events.add(token.toJavaString());
                   assertEquals(
-                      "-12.5e999", token.toTruffleString(TruffleString.Encoding.UTF_8).toJavaStringUncached());
+                      "-12.5e999",
+                      TruffleTape.toTruffleString(token, TruffleString.Encoding.UTF_8)
+                          .toJavaStringUncached());
                 }
               });
       assertEquals(List.of("id", "ascii", "été", note, "big", "-12.5e999", "long", ascii), events);

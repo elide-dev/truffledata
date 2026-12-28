@@ -3,12 +3,15 @@ package dev.elide.truffledata.tape;
 import static dev.elide.truffledata.tape.TapeReader.*;
 
 import dev.elide.myna.values.ValueTape;
-import com.oracle.truffle.api.memory.ByteArraySupport;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 
 /** Detached compact words, directories and only the input/pool ranges referenced by the subtree. */
 public final class HeapTape implements TapeReader {
-  private static final ByteArraySupport WORD = ByteArraySupport.littleEndian();
+  private static final VarHandle WORD =
+      MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
   private final long[] words, directory;
   private final byte[] pool, input;
   private final int[] meta;
@@ -22,6 +25,7 @@ public final class HeapTape implements TapeReader {
     this.flags = flags;
   }
   @Override public long readWord(long index) { return words[(int) index]; }
+  byte[] backingBytes(boolean owned) { return owned ? pool : input; }
   @Override public byte textByte(boolean owned, long offset) { return (owned ? pool : input)[(int) offset]; }
   @Override public void copyText(boolean owned, long offset, byte[] output, int at, int length) {
     if (offset < 0 || offset > (owned ? poolSize() : inputSize()) - length)
@@ -35,7 +39,7 @@ public final class HeapTape implements TapeReader {
     // Every input has seven private padding bytes. A valid short key therefore needs one
     // word load even at the logical end; the mask excludes padding from comparison.
     if (!owned || at <= bytes.length - 8) {
-      long value = WORD.getLong(bytes, at);
+      long value = (long) WORD.get(bytes, at);
       return length == 8 ? value : value & (-1L >>> (64 - length * 8));
     }
     // A snapshot keeps exactly its referenced bytes. Its final short word has no padding;

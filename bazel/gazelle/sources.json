@@ -3,8 +3,22 @@
     "directory": "core",
     "root": "src/main/java",
     "name": "core",
+    "deps": [],
+    "testonly": false,
+    "plugins": []
+  },
+  {
+    "directory": "truffle",
+    "root": "src/main/java",
+    "name": "truffle",
     "deps": [
-      "@maven//:org_graalvm_truffle_truffle_api"
+      "//core",
+      "//protobuf-runtime",
+      "//tape",
+      "@maven//:org_graalvm_sdk_nativeimage",
+      "@maven//:org_graalvm_sdk_word",
+      "@maven//:org_graalvm_truffle_truffle_api",
+      "@myna//:values"
     ],
     "testonly": false,
     "plugins": []
@@ -14,7 +28,8 @@
     "root": "src/main/java",
     "name": "jdbc",
     "deps": [
-      "//core:core",
+      "//core",
+      "//truffle",
       "@maven//:org_graalvm_truffle_truffle_api"
     ],
     "testonly": false,
@@ -25,8 +40,8 @@
     "root": "src/main/java",
     "name": "jdbc-postgresql",
     "deps": [
-      "//core:core",
-      "//jdbc:jdbc",
+      "//core",
+      "//jdbc",
       "@maven//:org_graalvm_truffle_truffle_api",
       "@maven//:org_postgresql_postgresql"
     ],
@@ -38,10 +53,10 @@
     "root": "src/main/java",
     "name": "jdbc-mysql",
     "deps": [
-      "//core:core",
-      "//jdbc:jdbc",
-      "@maven//:org_graalvm_truffle_truffle_api",
-      "@maven//:com_mysql_mysql_connector_j"
+      "//core",
+      "//jdbc",
+      "@maven//:com_mysql_mysql_connector_j",
+      "@maven//:org_graalvm_truffle_truffle_api"
     ],
     "testonly": false,
     "plugins": []
@@ -51,8 +66,8 @@
     "root": "src/main/java",
     "name": "jdbc-sqlite",
     "deps": [
-      "//core:core",
-      "//jdbc:jdbc",
+      "//core",
+      "//jdbc",
       "@maven//:org_graalvm_truffle_truffle_api",
       "@maven//:org_xerial_sqlite_jdbc"
     ],
@@ -64,10 +79,8 @@
     "root": "src/main/java",
     "name": "protobuf-runtime",
     "deps": [
-      "//core:core",
-      "@maven//:org_graalvm_truffle_truffle_api",
-      "@maven//:com_google_code_gson_gson",
-      "@maven//:org_graalvm_polyglot_polyglot"
+      "//core",
+      "@maven//:com_google_code_gson_gson"
     ],
     "testonly": false,
     "plugins": []
@@ -77,11 +90,13 @@
     "root": "src/main/java",
     "name": "protobuf",
     "deps": [
-      "//core:core",
-      "//protobuf-runtime:protobuf-runtime",
-      "@maven//:org_graalvm_truffle_truffle_api",
+      "//core",
+      "//protobuf-runtime",
+      "//truffle",
       "@maven//:com_google_protobuf_protobuf_java",
-      "@maven//:com_google_protobuf_protobuf_java_util"
+      "@maven//:com_google_protobuf_protobuf_java_util",
+      "@maven//:org_graalvm_polyglot_polyglot",
+      "@maven//:org_graalvm_truffle_truffle_api"
     ],
     "testonly": false,
     "plugins": []
@@ -91,24 +106,25 @@
     "root": "src/test/java",
     "name": "test_lib",
     "deps": [
-      "//core:core",
-      "//jdbc:jdbc",
-      "//protobuf:protobuf",
+      ":explicit_host_java",
+      "//benchmarks",
+      "//core",
+      "//jdbc",
+      "//jdbc-mysql",
+      "//jdbc-postgresql",
+      "//jdbc-sqlite",
+      "//protobuf",
+      "//tests:native_contracts",
+      "//truffle",
+      "@maven//:com_google_protobuf_protobuf_java",
+      "@maven//:com_google_protobuf_protobuf_java_util",
+      "@maven//:com_mysql_mysql_connector_j",
+      "@maven//:org_graalvm_polyglot_polyglot",
       "@maven//:org_graalvm_truffle_truffle_api",
       "@maven//:org_graalvm_truffle_truffle_runtime",
-      "@maven//:org_graalvm_polyglot_polyglot",
-      "@maven//:com_google_protobuf_protobuf_java",
       "@maven//:org_junit_jupiter_junit_jupiter_api",
-      "//jdbc-sqlite:jdbc-sqlite",
-      "//jdbc-mysql:jdbc-mysql",
-      "@maven//:com_mysql_mysql_connector_j",
-      "//jdbc-postgresql:jdbc-postgresql",
       "@maven//:org_postgresql_postgresql",
-      "@maven//:org_xerial_sqlite_jdbc",
-      "//benchmarks:benchmarks",
-      "//tests:native_contracts",
-      "@maven//:com_google_protobuf_protobuf_java_util",
-      ":explicit_host_java"
+      "@maven//:org_xerial_sqlite_jdbc"
     ],
     "testonly": true,
     "plugins": []
@@ -118,25 +134,26 @@
     "root": "src/main/java",
     "name": "benchmarks",
     "deps": [
-      "//arrow:arrow",
+      ":language",
+      "//arrow",
+      "//benchmarks/comparison:json_fixture",
+      "//benchmarks/comparison:yaml_fixture",
       "//benchmarks/comparison/arrow:labels",
       "//benchmarks/fixtures:contracts",
-      "//core:core",
-      "@maven//:org_graalvm_truffle_truffle_api",
-      "@maven//:org_openjdk_jmh_jmh_core",
-      "//jdbc:jdbc",
-      "//protobuf:protobuf",
+      "//benchmarks/plans:workload",
+      "//core",
+      "//jdbc",
+      "//json",
+      "//protobuf",
+      "//truffle",
+      "//yaml",
+      "//yaml:svm",
+      "@maven//:com_google_code_gson_gson",
       "@maven//:com_google_protobuf_protobuf_java",
       "@maven//:org_graalvm_polyglot_polyglot",
       "@maven//:org_graalvm_sdk_nativeimage",
-      "//benchmarks/comparison:json_fixture",
-      "//json:json",
-      "@maven//:com_google_code_gson_gson",
-      "//benchmarks/comparison:yaml_fixture",
-      "//yaml:yaml",
-      "//yaml:svm",
-      ":language",
-      "//benchmarks/plans:workload"
+      "@maven//:org_graalvm_truffle_truffle_api",
+      "@maven//:org_openjdk_jmh_jmh_core"
     ],
     "testonly": false,
     "plugins": [
@@ -149,13 +166,14 @@
     "name": "jdbc_benchmarks",
     "deps": [
       "//benchmarks:language",
-      "//core:core",
-      "//jdbc:jdbc",
-      "//jdbc-mysql:jdbc-mysql",
-      "//jdbc-postgresql:jdbc-postgresql",
-      "//jdbc-sqlite:jdbc-sqlite",
-      "@maven//:org_graalvm_truffle_truffle_api",
+      "//core",
+      "//jdbc",
+      "//jdbc-mysql",
+      "//jdbc-postgresql",
+      "//jdbc-sqlite",
+      "//truffle",
       "@maven//:org_graalvm_polyglot_polyglot",
+      "@maven//:org_graalvm_truffle_truffle_api",
       "@maven//:org_openjdk_jmh_jmh_core"
     ],
     "testonly": false,
@@ -171,6 +189,7 @@
       ":bindings",
       "//core",
       "//protobuf-runtime",
+      "//truffle",
       "@maven//:org_graalvm_sdk_nativeimage",
       "@maven//:org_graalvm_sdk_word",
       "@maven//:org_graalvm_truffle_truffle_api"

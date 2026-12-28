@@ -1,6 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -56,7 +55,6 @@ public final class JavaSink implements TapeSink {
       return size;
     }
 
-    @TruffleBoundary
     String intern(TapeText key) {
       int mask = names.length - 1;
       long[] w = probe;
@@ -88,7 +86,6 @@ public final class JavaSink implements TapeSink {
   }
 
   @SuppressWarnings("unchecked")
-  @TruffleBoundary
   private void add(@Nullable Object value) {
     if (pendingAnchor >= 0) {
       Map<Integer, @Nullable Object> table = anchors;
@@ -114,7 +111,6 @@ public final class JavaSink implements TapeSink {
   public void anchor(int id) { pendingAnchor = id; }
 
   @Override
-  @TruffleBoundary
   public boolean alias(int id) {
     Map<Integer, @Nullable Object> table = anchors;
     if (table == null || !table.containsKey(id)) return false;
@@ -133,19 +129,16 @@ public final class JavaSink implements TapeSink {
   }
 
   @Override
-  @TruffleBoundary
   public void beginObject(long members) {
     push(new LinkedHashMap<String, @Nullable Object>(capacity(members) * 4 / 3 + 1));
   }
 
   @Override
-  @TruffleBoundary
   public void beginArray(long elements) {
     push(new ArrayList<@Nullable Object>(capacity(elements)));
   }
 
   @Override
-  @TruffleBoundary
   public void key(TapeText name) {
     if (key != null || open.isEmpty() || !(open.get(open.size() - 1) instanceof Map))
       throw new IllegalStateException("Key outside a member position");
@@ -160,7 +153,6 @@ public final class JavaSink implements TapeSink {
   }
 
   @Override
-  @TruffleBoundary
   public void end() {
     if (open.isEmpty() || key != null) throw new IllegalStateException("Unbalanced container end");
     open.remove(open.size() - 1);
@@ -187,20 +179,17 @@ public final class JavaSink implements TapeSink {
   }
 
   @Override
-  @TruffleBoundary
   public void unsignedValue(long bits) {
     add(new BigInteger(Long.toUnsignedString(bits)));
   }
 
   /** Throws {@link NumberFormatException} for exponents beyond {@code BigDecimal}'s scale range. */
   @Override
-  @TruffleBoundary
   public void decimalValue(TapeText token) {
     add(new BigDecimal(token.toJavaString()));
   }
 
   @Override
-  @TruffleBoundary
   public void stringValue(TapeText text) {
     add(text.toJavaString());
   }

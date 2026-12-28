@@ -2,7 +2,6 @@ package dev.elide.truffledata.protobuf;
 
 import static dev.elide.truffledata.protobuf.SlabFormat.*;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.*;
 import java.io.ByteArrayOutputStream;
 import java.lang.invoke.MethodHandles;
@@ -120,7 +119,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
         shared ? new HashMap<>() : null);
   }
 
-  @TruffleBoundary
   public static SlabMessage decode(ProtoPlan plan, byte[] input) {
     Layout layout = plan.layout();
     byte[] slab =
@@ -128,7 +126,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return create(layout, slab, slab.length, INTERNAL);
   }
 
-  @TruffleBoundary
   public static SlabMessage decode(
       ProtoPlan plan, byte[] input, int offset, int length, SlabLimits limits) {
     Layout layout = plan.layout();
@@ -137,7 +134,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   }
 
   /** Decode a selected view. Deferred payloads retain an immutable copy of this input window. */
-  @TruffleBoundary
   public static SlabMessage decode(
       ProtoPlan plan,
       byte[] input,
@@ -161,7 +157,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   }
 
   /** Copy an external projected slab and every input byte it may reference. */
-  @TruffleBoundary
   public static SlabMessage copyProjectedOf(
       ProtoPlan plan,
       java.nio.ByteBuffer slab,
@@ -186,7 +181,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   }
 
   /** Copy a reachable projected record, preserving its read mask and deferred payloads. */
-  @TruffleBoundary
   public static SlabRow copyProjectedRecordOf(
       ProtoPlan plan,
       java.nio.ByteBuffer slab,
@@ -209,7 +203,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   }
 
   /** Copy an externally produced owning slab; the supplied buffer is never retained. */
-  @TruffleBoundary
   public static SlabMessage copyOf(ProtoPlan plan, java.nio.ByteBuffer slab, SlabLimits limits) {
     if (slab.remaining() > limits.maxSlabBytes())
       throw new ContractViolation("Slab byte budget exceeded");
@@ -225,7 +218,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
    * occur in the verified root graph; arbitrary offsets and overwritten orphan records are
    * rejected. The returned row retains the copied slab and preserves its own unknown fields.
    */
-  @TruffleBoundary
   public static SlabRow copyRecordOf(
       ProtoPlan plan, java.nio.ByteBuffer slab, SlabLimits limits, int type, int record) {
     SlabMessage owned = copyOf(plan, slab, limits);
@@ -239,7 +231,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
    * bytes retained, including spare capacity, count against {@code maxSlabBytes}. Untrusted or
    * shared arrays must use {@link #copyOf} instead.
    */
-  @TruffleBoundary
   public static SlabMessage takeOwnership(
       ProtoPlan plan, byte[] slab, int extent, SlabLimits limits) {
     if (slab.length > limits.maxSlabBytes())
@@ -268,7 +259,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
    * copied or projected slabs use {@link #copyOf}, {@link #copyProjectedOf} or {@link
    * #takeOwnership}, which keep the full verifier.
    */
-  @TruffleBoundary
   public static SlabMessage produced(
       ProtoPlan plan,
       byte[] slab,
@@ -326,7 +316,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   /** Logical contract budget already materialized, without allocating child or text views. */
   public record Usage(long cells, long stringBytes) {}
 
-  @TruffleBoundary
   public synchronized Usage logicalUsage() {
     if (projected != null)
       return new Usage(projected.budget.cellCount(), projected.budget.byteCount());
@@ -354,6 +343,10 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return values == null ? null : HANDLE_SLOT.getAcquire(values, handle);
   }
 
+  final @Nullable Object cachedHandle(int handle) {
+    return cached(handle);
+  }
+
   SlabRow row(int type, int record) {
     return row(type, record, false);
   }
@@ -365,7 +358,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return createRow(type, record, expanded, handle);
   }
 
-  @TruffleBoundary
   private synchronized SlabRow createRow(int type, int record, boolean expanded, int handle) {
     if (record < 0) return realize(type, record & ~LAZY_CHILD, handle);
     Object[] values = cache();
@@ -384,7 +376,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return createText(header, handle);
   }
 
-  @TruffleBoundary
   private synchronized String createText(int header, int handle) {
     Object[] values = cache();
     if (values[handle] instanceof String text) return text;
@@ -404,7 +395,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return createBlob(header, handle);
   }
 
-  @TruffleBoundary
   private synchronized SlabBytes createBlob(int header, int handle) {
     Object[] values = cache();
     if (values[handle] instanceof SlabBytes array) return array;
@@ -462,12 +452,19 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return ((long) list << 1) | (expanded ? 1 : 0);
   }
 
+  final @Nullable Object cachedView(long key) {
+    return view(key);
+  }
+
+  static long listViewKey(int list, boolean expanded) {
+    return listKey(list, expanded);
+  }
+
   SlabArray array(int type, int ordinal, int list, boolean expanded) {
     if (view(listKey(list, expanded)) instanceof SlabArray found) return found;
     return createArray(type, ordinal, list, expanded);
   }
 
-  @TruffleBoundary
   private synchronized SlabArray createArray(int type, int ordinal, int list, boolean expanded) {
     long key = listKey(list, expanded);
     if (view(key) instanceof SlabArray found) return found;
@@ -476,7 +473,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return result;
   }
 
-  @TruffleBoundary
   synchronized Object unsigned(int at, long bits) {
     Object result = view(-(long) at);
     if (result == null) {
@@ -536,7 +532,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
         && !state.selection.wants(type, ordinal);
   }
 
-  @TruffleBoundary
   static ContractViolation omitted() {
     return new ContractViolation("Field omitted by projection");
   }
@@ -633,7 +628,6 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   }
 
   /** Re-encode known fields and unknown spans directly; no input retention or reparse. */
-  @TruffleBoundary
   public byte[] encode() {
     if (projected != null && !projected.selection.complete())
       throw new ContractViolation("Cannot encode a partial projection");

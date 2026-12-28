@@ -1,7 +1,5 @@
 package dev.elide.truffledata.arrow;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.nodes.UnexpectedResultException;
 import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.DataNull;
 import dev.elide.truffledata.Field;
@@ -11,6 +9,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Read-only column of a live {@link ArrowBatch}. Primitive getters read directly from the wire.
@@ -42,6 +41,10 @@ public final class ArrowVector {
     return batch.size();
   }
 
+  public Field.Kind kind() {
+    return kind;
+  }
+
   private static boolean bit(byte[] bytes, int start, int i) {
     return (bytes[start + (i >>> 3)] & (1 << (i & 7))) != 0;
   }
@@ -61,7 +64,6 @@ public final class ArrowVector {
     return bytes;
   }
 
-  @TruffleBoundary
   private static ContractViolation mismatch() {
     return new ContractViolation("Arrow value is null or has a different type");
   }
@@ -99,7 +101,6 @@ public final class ArrowVector {
     if (start < 0 || end < start || end > dataLength) throw invalidSpan();
   }
 
-  @TruffleBoundary
   private static IllegalStateException invalidSpan() {
     return new IllegalStateException("Arrow offsets changed during borrow");
   }
@@ -117,7 +118,6 @@ public final class ArrowVector {
     }
   }
 
-  @TruffleBoundary
   private String text(byte[] bytes, int i) {
     int start = offset(bytes, i);
     int end = offset(bytes, i + 1);
@@ -239,23 +239,16 @@ public final class ArrowVector {
     };
   }
 
-  // Rows were bounds checked at creation. Preserve the actual value on guest type misses.
-  long readLong(int i) throws UnexpectedResultException {
+  @Nullable Object readFast(int i) {
     byte[] bytes = batch.bytes();
-    if (kind == Field.Kind.INT64 && valid(bytes, i)) return bits(bytes, i);
-    throw new UnexpectedResultException(get(i));
-  }
-
-  double readDouble(int i) throws UnexpectedResultException {
-    byte[] bytes = batch.bytes();
-    if (kind == Field.Kind.FLOAT64 && valid(bytes, i))
-      return Double.longBitsToDouble(bits(bytes, i));
-    throw new UnexpectedResultException(get(i));
-  }
-
-  boolean readBoolean(int i) throws UnexpectedResultException {
-    byte[] bytes = batch.bytes();
-    if (kind == Field.Kind.BOOLEAN && valid(bytes, i)) return bit(bytes, data, i);
-    throw new UnexpectedResultException(get(i));
+    Objects.checkIndex(i, batch.rows);
+    if (!valid(bytes, i)) return DataNull.INSTANCE;
+    return switch (kind) {
+      case INT64 -> bits(bytes, i);
+      case FLOAT64 -> Double.longBitsToDouble(bits(bytes, i));
+      case BOOLEAN -> bit(bytes, data, i);
+      case ARRAY -> binary(bytes, i);
+      default -> null;
+    };
   }
 }

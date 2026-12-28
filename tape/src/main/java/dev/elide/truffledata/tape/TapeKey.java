@@ -1,6 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.myna.values.ValueTape;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
@@ -33,7 +32,6 @@ public final class TapeKey {
   }
 
   /** Encodes name as UTF-8; an unpaired surrogate cannot occur in a decoded member name. */
-  @TruffleBoundary
   public static TapeKey of(String name) {
     Objects.requireNonNull(name);
     for (int i = 0; i < name.length(); i++) {
@@ -49,7 +47,6 @@ public final class TapeKey {
   }
 
   /** Copies a Myna prepared key for source compatibility; compact reads use this key's bytes. */
-  @TruffleBoundary
   public static TapeKey of(ValueTape.Utf8Key prepared) {
     Objects.requireNonNull(prepared);
     byte[] bytes = new byte[prepared.byteLength()];

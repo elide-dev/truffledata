@@ -66,9 +66,13 @@ TRUFFLECHECK_OPTS = [
 ]
 
 def data_java_library(name, deps = [], plugins = [], **kwargs):
+    truffle = any([
+        d.endswith("truffle_api") or d in ["//truffle", "//truffle:truffle", ":truffle"]
+        for d in deps
+    ])
     java_library(
         name = name,
-        deps = deps + ["@maven//:org_jspecify_jspecify", "//bazel:truffle_processor"],
+        deps = deps + ["@maven//:org_jspecify_jspecify"] + (["//bazel:truffle_processor"] if truffle else []),
         plugins = plugins + ["//bazel:nullaway", "//bazel:trufflecheck"],
         javacopts = NULLAWAY_OPTS + TRUFFLECHECK_OPTS,
         **kwargs

@@ -8,7 +8,7 @@ final class SlabGenerator {
 
   static void append(StringBuilder out, List<ProtoPlan.Type> types) {
     var model =
-        new ProtoPlan.Model(null, types, dev.elide.truffledata.Limits.DEFAULT, 128, 1 << 20);
+        new ProtoPlan.Model(types, dev.elide.truffledata.Limits.DEFAULT, 128, 1 << 20);
     out.append(
             " private static dev.elide.truffledata.protobuf.SlabCodec.FieldLookup"
                 + " slabLookup(ProtoPlan plan) {\n")
@@ -393,13 +393,19 @@ final class SlabGenerator {
         "new ContractViolation(\"Expected array\")");
     dispatch(out, "public int stringLength(int ordinal)", stringLength,
         "new ContractViolation(\"Expected string\")");
+    out.append(
+        " @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary private static Object getSlow(")
+        .append(name)
+        .append(" r,int ordinal) { return r.get(ordinal); }\n");
     // accessor
+    out.append(
+        " @Override protected Object boundAccessor(int ordinal) { return accessor(ordinal); }\n");
     if (count == 0)
       out.append(
-          " @Override public Accessor accessor(int ordinal) { throw new"
+          " public Accessor accessor(int ordinal) { throw new"
               + " IndexOutOfBoundsException(\"Field ordinal \"+ordinal); }\n");
     else {
-      out.append(" @Override public Accessor accessor(int ordinal) { return schema().accessor(")
+      out.append(" public Accessor accessor(int ordinal) { return Accessor.of(schema(),")
           .append(name)
           .append(".class,ordinal,i -> switch(i) {\n");
       for (int f = 0; f < count; f++)
@@ -458,7 +464,8 @@ final class SlabGenerator {
                 + " com.oracle.truffle.api.CompilerDirectives.castExact(value,")
         .append(row)
         .append(".class); }\n")
-        .append(" @Override public Object read(Object value) { return row(value).get(")
+        .append(" @Override @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary public Object"
+                + " read(Object value) { return row(value).get(")
         .append(f)
         .append("); }\n")
         .append(" @Override public long readLong(Object value) throws ")
@@ -480,7 +487,7 @@ final class SlabGenerator {
           .append(" : ")
           .append(scalarDefault(field))
           .append(";");
-    else out.append("throw new ").append(URE).append("(r.get(").append(f).append("));");
+    else out.append("throw new ").append(URE).append("(getSlow(r,").append(f).append("));");
     out.append(" }\n")
         .append(" @Override public double readDouble(Object value) throws ")
         .append(URE)
@@ -501,7 +508,7 @@ final class SlabGenerator {
           .append(" : ")
           .append(scalarDefault(field))
           .append(";");
-    else out.append("throw new ").append(URE).append("(r.get(").append(f).append("));");
+    else out.append("throw new ").append(URE).append("(getSlow(r,").append(f).append("));");
     out.append(" }\n")
         .append(" @Override public boolean readBoolean(Object value) throws ")
         .append(URE)
@@ -522,7 +529,7 @@ final class SlabGenerator {
           .append(") != 0 : ")
           .append(scalarDefault(field))
           .append(";");
-    else out.append("throw new ").append(URE).append("(r.get(").append(f).append("));");
+    else out.append("throw new ").append(URE).append("(getSlow(r,").append(f).append("));");
     out.append(" }\n")
         .append(" @Override public int length(Object value) { return lengthIn(row(value)); }\n")
         .append(
@@ -556,10 +563,10 @@ final class SlabGenerator {
           .append(row)
           .append(".D")
           .append(f)
-          .append(").length(); return lengthOf(r.get(")
+          .append(").length(); return lengthOf(getSlow(r,")
           .append(f)
           .append("));");
-    else out.append("return lengthOf(r.get(").append(f).append("));");
+    else out.append("return lengthOf(getSlow(r,").append(f).append("));");
     out.append(" }\n }\n");
   }
 

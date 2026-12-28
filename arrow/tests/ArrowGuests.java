@@ -2,6 +2,7 @@ package dev.elide.truffledata.arrow;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.elide.truffledata.truffle.TruffleData;
 import java.lang.foreign.Arena;
 import java.nio.file.Path;
 import java.util.List;
@@ -31,7 +32,7 @@ final class ArrowGuests {
       for (String language : List.of("js", "python")) {
         try (var batch = codec.borrow(bytes)) {
           var vars = context.getBindings(language);
-          vars.putMember("rows", batch);
+          vars.putMember("rows", TruffleData.guest(batch));
           context.eval(
               language,
               language.equals("js")

@@ -1,14 +1,12 @@
 package dev.elide.truffledata.protobuf;
 
-import com.oracle.truffle.api.CompilerDirectives.CompilationFinal;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import dev.elide.truffledata.Accessor;
 import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.DataArray;
 import dev.elide.truffledata.Limits;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.*;
+import java.util.function.IntFunction;
 import java.util.zip.CRC32;
 import org.jspecify.annotations.Nullable;
 
@@ -20,13 +18,13 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Layout {
   /** Cache identity follows the root closure; a child schema may occur in multiple layouts. */
-  @TruffleBoundary
-  synchronized Accessor accessor(int type, int ordinal) {
-    var table = accessors[Objects.checkIndex(type, accessors.length)];
+  @SuppressWarnings("unchecked")
+  synchronized <T> T attachment(int type, int ordinal, IntFunction<T> factory) {
+    var table = attachments[Objects.checkIndex(type, attachments.length)];
     Objects.checkIndex(ordinal, table.length);
-    var accessor = table[ordinal];
-    if (accessor == null) table[ordinal] = accessor = new SlabRow.Slot(this, type, ordinal);
-    return accessor;
+    Object value = table[ordinal];
+    if (value == null) table[ordinal] = value = Objects.requireNonNull(factory.apply(ordinal));
+    return (T) value;
   }
 
   /** Slot kind of one field. Codes in the {@code TDL1} program are {@code ordinal() + 1}. */
@@ -118,31 +116,15 @@ public final class Layout {
   /** Largest ordinal a oneof member may have: case entries are {@code u16} holding ordinal + 1. */
   public static final int MAX_ONEOF_ORDINAL = 0xFFFE;
 
-  @CompilationFinal(dimensions = 1)
   private final ProtoPlan[] plans;
-
-  @CompilationFinal(dimensions = 1)
   private final int[] recordBytes;
-
-  @CompilationFinal(dimensions = 1)
   private final int[] presenceWords;
-
-  @CompilationFinal(dimensions = 1)
   private final int[] oneofs;
-
-  @CompilationFinal(dimensions = 2)
   private final int[][] slots;
-
-  @CompilationFinal(dimensions = 2)
   private final SlotKind[][] kinds;
-
-  @CompilationFinal(dimensions = 2)
   private final int[][] oneofIndex;
-
-  @CompilationFinal(dimensions = 2)
   private final int[][] childTypes;
-
-  private final @Nullable Accessor[][] accessors;
+  private final @Nullable Object[][] attachments;
 
   /** Generated row classes bound to this layout, or null for generic rows. Assigned last. */
   private final ProtoPlan.@Nullable SlabRows rows;
@@ -164,7 +146,7 @@ public final class Layout {
     if (types.isEmpty()) throw new ContractViolation("Empty slab layout");
     plans = types.toArray(ProtoPlan[]::new);
     int count = plans.length;
-    accessors = new Accessor[count][];
+    attachments = new Object[count][];
     recordBytes = new int[count];
     presenceWords = new int[count];
     oneofs = new int[count];
@@ -193,7 +175,7 @@ public final class Layout {
       maxCells = Math.max(maxCells, cells);
       maxDefaultBytes = Math.max(maxDefaultBytes, defaultBytes);
       maxRepeated = Math.max(maxRepeated, repeated);
-      accessors[t] = new Accessor[fields];
+      attachments[t] = new Object[fields];
       int words = (fields + 31) >>> 5;
       int cases = 0;
       int[] slot = new int[fields];
@@ -272,7 +254,6 @@ public final class Layout {
   }
 
   /** The root's closure in schema-program order: the root, then nested types breadth-first. */
-  @TruffleBoundary
   public static Layout compile(ProtoPlan root) {
     List<ProtoPlan> types = new ArrayList<>();
     Set<String> seen = new HashSet<>();
@@ -293,7 +274,6 @@ public final class Layout {
    * An explicit type order (a schema program's); every nested type must be listed. Type 0 is the
    * root.
    */
-  @TruffleBoundary
   public static Layout compile(List<ProtoPlan> types) {
     return new Layout(List.copyOf(types));
   }
@@ -440,7 +420,6 @@ public final class Layout {
   }
 
   /** Parses and checks a {@code TDL1} section starting at {@code offset}. */
-  @TruffleBoundary
   public static Program parse(byte[] bytes, int offset) {
     if (offset < 0 || offset > bytes.length)
       throw new ContractViolation("Malformed TDL1 layout section");

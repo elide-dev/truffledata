@@ -87,12 +87,10 @@ public final class StaticLayout {
     for (int i = 0; i < accessors.length; i++) accessors[i] = new Slot(this, i);
   }
 
-  /** This layout's accessor for {@code ordinal}; it rejects records of every other layout. */
   public Accessor accessor(int ordinal) {
     return accessors[ordinal];
   }
 
-  /** Constant property, storage kind and state of one field of this layout. */
   private static final class Slot extends Accessor {
     private final StaticLayout layout;
     private final StaticProperty property;
@@ -117,9 +115,6 @@ public final class StaticLayout {
       throw mismatch();
     }
 
-    /**
-     * Storage of a row the read node's guard already admitted; only the layout check is skipped.
-     */
     private Object trusted(Object row) {
       assertAccepted(row);
       return ((Record) row).storage;
@@ -136,7 +131,6 @@ public final class StaticLayout {
       return state == null || state.getByte(storage) != 2;
     }
 
-    /** Null or missing state as the rejected value, after the read of a present field. */
     private void checkPresent(Object storage) throws UnexpectedResultException {
       if (state != null) {
         byte status = state.getByte(storage);
@@ -267,11 +261,6 @@ public final class StaticLayout {
     return read(index -> values[index], null);
   }
 
-  /**
-   * Construct a single INT64 field without boxing or a varargs array. Keep the layout constant in
-   * compiled guest code to allow temporary storage to be eliminated. Width and range contracts are
-   * enforced before allocation; nullable and optional fields receive a present, non-null value.
-   */
   public Record createLong(long value) {
     if (!CompilerDirectives.isPartialEvaluationConstant(this)) return genericCreateLong(value);
     return directCreateLong(value);
@@ -285,7 +274,7 @@ public final class StaticLayout {
   private Record directCreateLong(long value) {
     if (schema.size() != 1 || !longField(0))
       throw new ContractViolation("Expected a single INT64 field");
-    Values.validateLong(schema.field(0), value);
+    TruffleValues.validateLong(schema.field(0), value);
     Object storage = shape.getFactory().create();
     StaticProperty state = states[0];
     if (state != null) state.setByte(storage, (byte) 0);
@@ -300,25 +289,16 @@ public final class StaticLayout {
     return new Record(this, storage);
   }
 
-  /** Synchronous field source; each ordinal is read once, in order, and is never retained. */
   @FunctionalInterface
   public interface Source<E extends Exception> {
     @Nullable Object read(int column) throws E;
   }
 
-  /**
-   * Fill owned static storage directly, without a temporary row array. Layout and parent budgets
-   * share one payload walk. No record escapes if reading or validation fails; accepted parent
-   * charges are not refunded.
-   */
   @TruffleBoundary
-  // A record fill switching on storage kinds, not a bytecode dispatch loop.
   @SuppressWarnings("TruffleBytecodeSwitch")
   public <E extends Exception> Record read(Source<E> source, @Nullable PayloadBudget parent)
       throws E {
     Object storage = shape.getFactory().create();
-    // The constructor already checked local cell limits. Valid primitive fields carry no
-    // nested cells or string payload; cumulative parent accounting still charges the row.
     PayloadBudget budget = primitivePayload ? null : new PayloadBudget(limits, parent);
     if (budget != null) budget.cells(schema.size());
     else if (parent != null) parent.cells(schema.size());
@@ -373,7 +353,6 @@ public final class StaticLayout {
     };
   }
 
-  /** Direct access for a generated getter bound to this immutable layout. */
   public Object get(Record row, int ordinal) {
     if (!CompilerDirectives.isPartialEvaluationConstant(this)) return genericGet(row, ordinal);
     return directGet(row, ordinal);
@@ -390,7 +369,6 @@ public final class StaticLayout {
     return value(row.storage, properties[ordinal], storageKinds[ordinal], states[ordinal]);
   }
 
-  /** Primitive direct access, retaining type, null, and missing checks. */
   public long getLong(Record row, int ordinal) {
     if (!CompilerDirectives.isPartialEvaluationConstant(this)) return genericLong(row, ordinal);
     return directLong(row, ordinal);
@@ -457,7 +435,16 @@ public final class StaticLayout {
   }
 
   @ExportLibrary(DataLibrary.class)
-  public static final class Record extends AbstractRow implements SnapshotStorage {
+  public static final class Record extends TruffleRow implements SnapshotStorage {
+    @Idempotent
+    static boolean requiredDouble(Schema schema, int index) {
+      return schema.requiredDouble(index);
+    }
+
+    @Idempotent
+    static boolean requiredBoolean(Schema schema, int index) {
+      return schema.requiredBoolean(index);
+    }
     private final StaticLayout layout;
     private final Object storage;
 
@@ -467,12 +454,22 @@ public final class StaticLayout {
       this.storage = storage;
     }
 
-    void acceptPayload(PayloadBudget budget, int depth) {
-      // Primitive properties have already been validated and cannot contain nested payloads.
+    @Override
+    public void acceptPayload(PayloadBudget budget, int depth) {
       for (int i = 0; i < layout.properties.length; i++)
         if (layout.storageKinds[i] == Storage.OBJECT)
           budget.accept(
               value(storage, layout.properties[i], Storage.OBJECT, layout.states[i]), depth);
+    }
+
+    @Override
+    protected SnapshotStorage payloadStorage() {
+      return this;
+    }
+
+    @Override
+    public Object readValue(int index) {
+      return layout.get(this, index);
     }
 
     @Idempotent
@@ -558,7 +555,7 @@ public final class StaticLayout {
           guards = {
             "row.layout() == layout",
             "index == cachedIndex",
-            "layout.schema().requiredDouble(cachedIndex)"
+            "requiredDouble(layout.schema(), cachedIndex)"
           },
           limit = "3")
       static double required(
@@ -588,7 +585,7 @@ public final class StaticLayout {
           guards = {
             "row.layout() == layout",
             "index == cachedIndex",
-            "layout.schema().requiredBoolean(cachedIndex)"
+            "requiredBoolean(layout.schema(), cachedIndex)"
           },
           limit = "3")
       static boolean required(

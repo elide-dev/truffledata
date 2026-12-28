@@ -1,6 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -156,7 +155,6 @@ public final class TapeFormat {
     return target;
   }
 
-  @TruffleBoundary
   private static IllegalStateException outside(TapeFormat format) {
     return new IllegalStateException(format.name + " alias target outside the tape");
   }

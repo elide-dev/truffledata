@@ -1,11 +1,5 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.CompilerDirectives;
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.dsl.*;
-import com.oracle.truffle.api.library.*;
-import com.oracle.truffle.api.nodes.ExplodeLoop;
-import com.oracle.truffle.api.nodes.UnexpectedResultException;
 import dev.elide.truffledata.*;
 import java.math.BigInteger;
 import java.util.List;
@@ -15,17 +9,16 @@ import java.util.List;
  * record and array of a result shares one {@link TypedOwner}; closing any record closes that
  * owner and invalidates all of them. {@link #snapshot()} detaches an owned immutable copy.
  */
-@ExportLibrary(DataLibrary.class)
 public final class TypedRecord extends AbstractRow implements AutoCloseable {
   /** Snapshot budgets: typed results are already bounded by the native input and index caps. */
-  static final Limits SNAPSHOT_LIMITS = new Limits(Integer.MAX_VALUE, 64, Long.MAX_VALUE, Long.MAX_VALUE);
+  static final Limits SNAPSHOT_LIMITS =
+      new Limits(Integer.MAX_VALUE, 64, Long.MAX_VALUE, Long.MAX_VALUE);
 
   final TypedOwner owner;
   final int entry;
-  // Immutable copies of the native entry, read once while the owner was open.
-  private final long base;
-  private final long present;
-  private final long nulls;
+  final long base;
+  final long present;
+  final long nulls;
 
   TypedRecord(TypedOwner owner, int entry) {
     super(owner.schemas[owner.plan(entry)]);
@@ -46,14 +39,8 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     return true;
   }
 
-  @ExportMessage
-  @Idempotent
-  Schema getSchema() {
-    return descriptor;
-  }
-
-  @ExportMessage
-  Object read(int index) {
+  @Override
+  public Object readValue(int index) {
     if (!isPresent(index)) return Missing.INSTANCE;
     if (isNull(index)) return DataNull.INSTANCE;
     return switch (descriptor.field(index).kind()) {
@@ -68,86 +55,9 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     };
   }
 
-  static TypedAccess access(Schema schema, int index) {
-    return new TypedAccess(schema, index);
-  }
-
-  @ExportMessage
-  static class ReadLong {
-    @Specialization(
-        guards = {
-          "row.getSchema() == schema",
-          "index == cachedIndex",
-          "schema.requiredLong(cachedIndex)"
-        },
-        limit = "3")
-    static long cached(
-        TypedRecord row,
-        int index,
-        @Cached("row.getSchema()") Schema schema,
-        @Cached("index") int cachedIndex,
-        @Cached("access(schema, cachedIndex)") TypedAccess binding) {
-      return binding.longValue(row);
-    }
-
-    @Specialization(replaces = "cached")
-    static long generic(TypedRecord row, int index) throws UnexpectedResultException {
-      Object value = row.read(index);
-      if (value instanceof Long result) return result;
-      throw new UnexpectedResultException(value);
-    }
-  }
-
-  @ExportMessage
-  static class ReadDouble {
-    @Specialization(
-        guards = {
-          "row.getSchema() == schema",
-          "index == cachedIndex",
-          "schema.requiredDouble(cachedIndex)"
-        },
-        limit = "3")
-    static double cached(
-        TypedRecord row,
-        int index,
-        @Cached("row.getSchema()") Schema schema,
-        @Cached("index") int cachedIndex,
-        @Cached("access(schema, cachedIndex)") TypedAccess binding) {
-      return binding.doubleValue(row);
-    }
-
-    @Specialization(replaces = "cached")
-    static double generic(TypedRecord row, int index) throws UnexpectedResultException {
-      Object value = row.read(index);
-      if (value instanceof Double result) return result;
-      throw new UnexpectedResultException(value);
-    }
-  }
-
-  @ExportMessage
-  static class ReadBoolean {
-    @Specialization(
-        guards = {
-          "row.getSchema() == schema",
-          "index == cachedIndex",
-          "schema.requiredBoolean(cachedIndex)"
-        },
-        limit = "3")
-    static boolean cached(
-        TypedRecord row,
-        int index,
-        @Cached("row.getSchema()") Schema schema,
-        @Cached("index") int cachedIndex,
-        @Cached("access(schema, cachedIndex)") TypedAccess binding) {
-      return binding.booleanValue(row);
-    }
-
-    @Specialization(replaces = "cached")
-    static boolean generic(TypedRecord row, int index) throws UnexpectedResultException {
-      Object value = row.read(index);
-      if (value instanceof Boolean result) return result;
-      throw new UnexpectedResultException(value);
-    }
+  @Override
+  public boolean hasValue(int index) {
+    return isPresent(index);
   }
 
   private void check(int index) {
@@ -155,7 +65,6 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     if (index < 0 || index >= descriptor.size()) throw new IndexOutOfBoundsException(index);
   }
 
-  @ExportMessage
   public boolean isPresent(int index) {
     check(index);
     return (present & (1L << index)) != 0;
@@ -166,8 +75,7 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     return (nulls & (1L << index)) != 0;
   }
 
-  /** Slot payload of a present, non-null field of the given kind. */
-  private long slotBits(int index, Field.Kind kind) {
+  long slotBits(int index, Field.Kind kind) {
     return owner.bits(slot(index, kind));
   }
 
@@ -179,65 +87,6 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     if ((present & bit) == 0 || (nulls & bit) != 0)
       throw new IllegalStateException("Field missing or null");
     return base + index;
-  }
-
-  long bits(TypedAccess access) {
-    owner.check();
-    if (descriptor != access.schema)
-      throw new IllegalArgumentException("Accessor schema mismatch");
-    if (access.hops.length == 0) return leaf(owner, base, present, nulls, access);
-    return CompilerDirectives.isPartialEvaluationConstant(access)
-        ? walkExploded(access)
-        : walk(access);
-  }
-
-  private static long leaf(
-      TypedOwner owner, long base, long present, long nulls, TypedAccess access) {
-    long bit = 1L << access.index;
-    if ((access.optional && (present & bit) == 0) || (access.nullable && (nulls & bit) != 0))
-      throw new IllegalStateException("Scalar missing or null");
-    return owner.bits(base + access.index);
-  }
-
-  // Constant accessors unroll the hop walk; each hop is one slot load and one entry load.
-  @ExplodeLoop
-  private long walkExploded(TypedAccess access) {
-    long base = this.base, present = this.present, nulls = this.nulls;
-    for (int i = 0; i < access.hops.length; i++) {
-      int ordinal = access.hops[i];
-      long bit = 1L << ordinal;
-      byte checks = access.hopChecks[i];
-      if (((checks & 1) != 0 && (present & bit) == 0) || ((checks & 2) != 0 && (nulls & bit) != 0))
-        throw new IllegalStateException("Record missing or null");
-      long child = owner.bits(base + ordinal);
-      if (owner.schemas[owner.plan(child)] != access.hopSchemas[i]) throw hopMismatch();
-      base = Integer.toUnsignedLong(owner.slotBase(child));
-      present = owner.present(child);
-      nulls = owner.nulls(child);
-    }
-    return leaf(owner, base, present, nulls, access);
-  }
-
-  @TruffleBoundary
-  private static IllegalArgumentException hopMismatch() {
-    return new IllegalArgumentException("Accessor record type mismatch");
-  }
-
-  private long walk(TypedAccess access) {
-    long base = this.base, present = this.present, nulls = this.nulls;
-    for (int i = 0; i < access.hops.length; i++) {
-      int ordinal = access.hops[i];
-      long bit = 1L << ordinal;
-      byte checks = access.hopChecks[i];
-      if (((checks & 1) != 0 && (present & bit) == 0) || ((checks & 2) != 0 && (nulls & bit) != 0))
-        throw new IllegalStateException("Record missing or null");
-      long child = owner.bits(base + ordinal);
-      if (owner.schemas[owner.plan(child)] != access.hopSchemas[i]) throw hopMismatch();
-      base = Integer.toUnsignedLong(owner.slotBase(child));
-      present = owner.present(child);
-      nulls = owner.nulls(child);
-    }
-    return leaf(owner, base, present, nulls, access);
   }
 
   public long longValue(int index) {
@@ -269,17 +118,13 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     return (int) slotBits(index, Field.Kind.ARRAY);
   }
 
-  /**
-   * An interop-only view with lazy strings, including in nested records and arrays. The view and
-   * its string cells share the row's lifetime. Materialize text before closing the owner.
-   */
-  public Object guestView() {
-    owner.check();
-    return new TypedGuest(this);
-  }
-
   public String stringValue(int index) {
     return owner.text(slot(index, Field.Kind.STRING));
+  }
+
+  /** Detached UTF-8 bytes of a present, non-null STRING field without creating a Java String. */
+  public byte[] utf8Value(int index) {
+    return owner.copyUtf8(slot(index, Field.Kind.STRING));
   }
 
   /** Nested record of a present, non-null RECORD field; shares this record's owner. */
@@ -295,22 +140,16 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
     return new TypedArray(owner, element, bits >>> 32, (int) bits);
   }
 
-  /**
-   * Owned immutable copy of this record and everything beneath it, as {@link Batch} rows and
-   * {@link DataArray}s. It survives the owner's close and is safe to share across threads.
-   */
-  @TruffleBoundary
+  /** Owned immutable copy of this record and everything beneath it. */
   public AbstractRow snapshot() {
     return Batch.copyOf(descriptor, List.<Object[]>of(snapshotValues()), SNAPSHOT_LIMITS).row(0);
   }
 
-  /** Field values with nested records and arrays already detached. */
-  @TruffleBoundary
   Object[] snapshotValues() {
     owner.check();
     Object[] values = new Object[descriptor.size()];
     for (int i = 0; i < values.length; i++) {
-      Object value = read(i);
+      Object value = readValue(i);
       if (value instanceof TypedRecord record) value = record.snapshot();
       else if (value instanceof TypedArray array) value = array.snapshot();
       values[i] = value;
@@ -320,7 +159,6 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
 
   /** Closes the shared owner: every record and array of this result becomes unreadable. */
   @Override
-  @TruffleBoundary
   public void close() {
     owner.close();
   }

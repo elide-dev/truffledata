@@ -6,6 +6,7 @@ import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.nodes.*;
 import com.oracle.truffle.api.object.*;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.math.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -140,7 +141,7 @@ class CoreTest {
   }
 
   @com.oracle.truffle.api.library.ExportLibrary(DataLibrary.class)
-  static final class SnapshotFacade extends AbstractRow {
+  static final class SnapshotFacade extends TruffleRow {
     private final SnapshotStorage storage;
     private final Object[] values;
 
@@ -340,7 +341,7 @@ class CoreTest {
   }
 
   @com.oracle.truffle.api.library.ExportLibrary(DataLibrary.class)
-  static final class UncheckedRow extends AbstractRow {
+  static final class UncheckedRow extends TruffleRow {
     final Object value;
     int reads;
 
@@ -403,8 +404,10 @@ class CoreTest {
     input[3] = 0;
     assertTrue(bytes.isBytes());
     assertEquals(255L, bytes.get(3));
-    assertEquals(128L, InteropLibrary.getUncached().readArrayElement(bytes, 2));
-    assertThrows(InvalidArrayIndexException.class, () -> bytes.readArrayElement(4));
+    assertEquals(128L, InteropLibrary.getUncached().readArrayElement(TruffleData.guest(bytes), 2));
+    assertThrows(
+        InvalidArrayIndexException.class,
+        () -> InteropLibrary.getUncached().readArrayElement(TruffleData.guest(bytes), 4));
     var buffer = java.nio.ByteBuffer.wrap(input);
     buffer.position(1);
     buffer.limit(3);
@@ -475,8 +478,8 @@ class CoreTest {
   @Test
   void absenceNullAndDuplicateLabels() throws Exception {
     Schema schema = Schema.of(new Field("a", Field.Kind.INT64, true, true));
-    var nullRow = row(schema, DataNull.INSTANCE);
-    var missingRow = row(schema, Missing.INSTANCE);
+    var nullRow = TruffleData.guest(row(schema, DataNull.INSTANCE));
+    var missingRow = TruffleData.guest(row(schema, Missing.INSTANCE));
     InteropLibrary io = InteropLibrary.getUncached();
     assertTrue(io.isNull(io.readMember(nullRow, "a")));
     assertFalse(io.isMemberReadable(missingRow, "a"));
@@ -484,7 +487,8 @@ class CoreTest {
     assertThrows(InvalidArrayIndexException.class, () -> io.readArrayElement(missingRow, 0));
     assertThrows(
         InvalidArrayIndexException.class, () -> io.readArrayElement(nullRow, Long.MAX_VALUE));
-    var duplicate = row(Schema.of(Field.requiredLong("a"), Field.requiredLong("a")), 1L, 2L);
+    var duplicate =
+        TruffleData.guest(row(Schema.of(Field.requiredLong("a"), Field.requiredLong("a")), 1L, 2L));
     assertFalse(io.isMemberReadable(duplicate, "a"));
     assertEquals(2L, io.readArrayElement(duplicate, 1));
   }
@@ -572,10 +576,10 @@ class CoreTest {
   @Test
   void exactNumbersDoNotSilentlyRound() throws Exception {
     InteropLibrary io = InteropLibrary.getUncached();
-    Object decimal = Values.normalize(new BigDecimal("0.1"));
+    Object decimal = TruffleData.guest(Values.normalize(new BigDecimal("0.1")));
     assertFalse(io.fitsInDouble(decimal));
     assertThrows(UnsupportedMessageException.class, () -> io.asDouble(decimal));
-    Object unsigned = Values.normalize(new BigInteger("18446744073709551615"));
+    Object unsigned = TruffleData.guest(Values.normalize(new BigInteger("18446744073709551615")));
     assertFalse(io.fitsInLong(unsigned));
     assertEquals(new BigInteger("18446744073709551615"), io.asBigInteger(unsigned));
   }

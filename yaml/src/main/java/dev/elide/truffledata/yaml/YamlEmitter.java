@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.tape.TapeSink;
 import dev.elide.truffledata.tape.TapeText;
 import dev.elide.truffledata.tape.TapeValue;
@@ -23,25 +22,21 @@ import org.jspecify.annotations.Nullable;
 public final class YamlEmitter {
   private YamlEmitter() {}
 
-  @TruffleBoundary
   public static String emit(TapeValue value) {
     return emit(value, YamlEmitOptions.DEFAULT);
   }
 
-  @TruffleBoundary
   public static String emit(TapeValue value, YamlEmitOptions options) {
     StringBuilder out = new StringBuilder();
     emit(value, options, out);
     return out.toString();
   }
 
-  @TruffleBoundary
   public static byte[] emitUtf8(TapeValue value, YamlEmitOptions options) {
     return emit(value, options).getBytes(StandardCharsets.UTF_8);
   }
 
   /** One document holding {@code value}, appended to {@code out}. */
-  @TruffleBoundary
   public static void emit(TapeValue value, YamlEmitOptions options, Appendable out) {
     try (YamlWriter writer = new YamlWriter(out, options)) {
       write(value, writer);
@@ -49,7 +44,6 @@ public final class YamlEmitter {
   }
 
   /** A stream of documents, one per value. */
-  @TruffleBoundary
   public static String emitAll(Iterable<TapeValue> documents, YamlEmitOptions options) {
     StringBuilder out = new StringBuilder();
     try (YamlWriter writer = new YamlWriter(out, options)) {
@@ -59,7 +53,6 @@ public final class YamlEmitter {
   }
 
   /** Writes {@code value} as the next node of an open writer, honoring its options. */
-  @TruffleBoundary
   public static void write(TapeValue value, YamlWriter writer) {
     if (writer.options().preserveMetadata()) new Walk(writer).node(value, false);
     else value.export(writer);

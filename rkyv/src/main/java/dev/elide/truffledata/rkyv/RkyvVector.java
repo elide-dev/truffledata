@@ -2,6 +2,7 @@ package dev.elide.truffledata.rkyv;
 
 import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.interop.InvalidArrayIndexException;
+import com.oracle.truffle.api.interop.TruffleObject;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import dev.elide.truffledata.BorrowedArray;
@@ -17,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Borrowed primitive elements. All loads use the original segment's scope and bounds. */
 @ExportLibrary(InteropLibrary.class)
-public final class RkyvVector implements BorrowedArray {
+public final class RkyvVector implements BorrowedArray, TruffleObject {
   private static final ValueLayout.OfInt U32 =
       ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
   private static final ValueLayout.OfLong I64 =

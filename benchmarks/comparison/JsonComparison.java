@@ -24,6 +24,8 @@ import dev.elide.truffledata.tape.TapeValue;
 import dev.elide.truffledata.tape.TruffleSink;
 import dev.elide.truffledata.tape.TypedAccess;
 import dev.elide.truffledata.tape.TypedRecord;
+import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;
 import java.lang.management.ManagementFactory;
@@ -487,15 +489,21 @@ public final class JsonComparison {
           } else if (mode == GenericReads.PLANNED) {
             var record = Objects.requireNonNull(root.typedPlan).decode(inputs[i]);
             messages.add(record);
-            rows[i] = root.guestView ? record.guestView() : record;
+            rows[i] =
+                root.projection != null
+                    ? record
+                    : root.guestView ? TruffleTape.guestView(record) : TruffleData.guest(record);
           } else if (mode == GenericReads.SNAPSHOT) {
             try (JsonMessage message = JsonSvm.decode(inputs[i])) {
-              rows[i] = message.snapshot().root();
+              rows[i] = TruffleTape.guest(message.snapshot().root());
             }
           } else {
             JsonMessage message = JsonSvm.decode(inputs[i]);
             messages.add(message);
-            rows[i] = message.root();
+            rows[i] =
+                (mode == GenericReads.JAVA || mode == GenericReads.WALK)
+                    ? message.root()
+                    : TruffleTape.guest(message.root());
           }
         }
         var target = (OptimizedCallTarget) root.getCallTarget();
@@ -610,7 +618,8 @@ public final class JsonComparison {
       try {
         if (mode == DECODE) return 1;
         retained = message;
-        return all ? reader.readAll(message.root()) : reader.read(message.root());
+        Object guest = TruffleTape.guest(message.root());
+        return all ? reader.readAll(guest) : reader.read(guest);
       } finally {
         message.close();
       }
@@ -896,7 +905,7 @@ public final class JsonComparison {
           }
         } else {
           TapeValue root;
-          while ((root = open.next()) != null) sum += reader.read(root);
+          while ((root = open.next()) != null) sum += reader.read(TruffleTape.guest(root));
         }
       }
       return sum;
@@ -965,7 +974,10 @@ public final class JsonComparison {
       if (mode == PLANNED) {
         try (var record = Objects.requireNonNull(typedPlan).decode(input)) {
           retained = record;
-          return value(guestView ? record.guestView() : record);
+          return value(
+              projection != null
+                  ? record
+                  : guestView ? TruffleTape.guestView(record) : TruffleData.guest(record));
         }
       }
       JsonSession session = Objects.requireNonNull(this.session);
@@ -975,7 +987,7 @@ public final class JsonComparison {
       }
       if (mode == BORROWED) {
         if (prepared != null) return session.with(input, prepared::read);
-        return session.with(input, reader::read);
+        return session.with(input, r -> reader.read(TruffleTape.guest(r)));
       }
       if (mode == SESSION_TRUFFLE) {
         TruffleSink sink = new TruffleSink(truffleKeys);
@@ -1004,7 +1016,7 @@ public final class JsonComparison {
           message.close();
         }
         retained = snapshot;
-        return reader.read(snapshot.root());
+        return reader.read(TruffleTape.guest(snapshot.root()));
       }
       try {
         switch (mode) {
@@ -1025,7 +1037,7 @@ public final class JsonComparison {
             return counting.sum;
           default:
             retained = message;
-            return reader.read(message.root());
+            return reader.read(TruffleTape.guest(message.root()));
         }
       } finally {
         message.close();

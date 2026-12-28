@@ -40,6 +40,14 @@ MYNA_TRUFFLE = 'dev/elide/myna/truffle/'
 MYNA_TRUFFLE_METADATA = 'META-INF/native-image/dev.elide.myna/myna-truffle/'
 # Every default artifact (all but the cells runtime, the routes and the BOM) must carry neither cells nor the cells runtime.
 CELLS_FREE = tuple(m for m in MODULES if m not in CELLS_ROUTES and m not in ('cells', 'bom'))
+TRUFFLE_FREE = frozenset((
+    'core', 'cbor', 'tape', 'tape-jvm', 'json', 'json-bindings', 'json-jvm',
+    'protobuf-runtime', 'protobuf-buffa-bindings',
+    'yaml', 'yaml-bindings', 'yaml-native', 'yaml-jvm', 'yaml-java', 'yaml-snakeyaml',
+    'csv', 'csv-bindings', 'csv-native', 'csv-jvm',
+    'toml', 'toml-bindings', 'grpc', 'grpc-bindings', 'arrow', 'arrow-bindings',
+))
+TRUFFLE_RUNTIME = frozenset(('jdbc', 'protobuf', 'protobuf-buffa', 'bebop', 'capnp'))
 
 
 class PublicationTest(unittest.TestCase):
@@ -69,9 +77,16 @@ class PublicationTest(unittest.TestCase):
                 directory = repo / 'dev/elide' / artifact
                 prefix = directory / version / (artifact + '-' + version)
                 root = ET.parse(str(prefix) + '.pom').getroot()
-                expected = {'org.graalvm.truffle:truffle-api', 'org.jspecify:jspecify'}
+                expected = {'org.jspecify:jspecify'}
+                if module not in TRUFFLE_FREE:
+                    expected.add('org.graalvm.truffle:truffle-api')
                 if module not in ('core', 'cells'):
                     expected.add('dev.elide:truffledata-core')
+                if module == 'truffle':
+                    expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-protobuf-runtime',
+                                     'org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
+                if module in TRUFFLE_RUNTIME:
+                    expected.add('dev.elide:truffledata-truffle')
                 if module == 'cells':
                     # Myna's runtime alone: no TruffleData dependency.
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
@@ -89,11 +104,12 @@ class PublicationTest(unittest.TestCase):
                 if module == 'toml':
                     expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-toml-bindings'))
                 if module == 'protobuf':
-                    expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util', 'dev.elide:truffledata-protobuf-runtime'))
+                    expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util',
+                                     'dev.elide:truffledata-protobuf-runtime', 'org.graalvm.polyglot:polyglot'))
                 if module == 'grpc':
                     expected.update(('io.grpc:grpc-api', 'dev.elide:truffledata-protobuf-runtime', 'dev.elide:truffledata-grpc-bindings'))
                 if module == 'protobuf-runtime':
-                    expected.update(('com.google.code.gson:gson', 'org.graalvm.polyglot:polyglot'))
+                    expected.add('com.google.code.gson:gson')
                 if module in ('protobuf-buffa', 'protobuf-buffa-bindings', 'protobuf-buffa-cells'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                 if module == 'protobuf-buffa':
@@ -174,8 +190,14 @@ class PublicationTest(unittest.TestCase):
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         names = jar.namelist()
                         self.assertTrue(any(n.endswith('.class') for n in names))
-                        if module == 'core':
+                        if module == 'truffle':
                             self.assertTrue(any(n.endswith('ReadLongNodeGen.class') for n in names))
+                            self.assertTrue(any(n.endswith('GuestTapeValueGen.class') for n in names))
+                            self.assertIn('dev/elide/truffledata/truffle/TruffleData.class', names)
+                        self.assertEqual(
+                            root.find('m:repositories', NAMESPACE) is not None,
+                            any(d.startswith('org.graalvm.') for d in expected),
+                            module)
                 for suffix in artifact_suffixes(module, classifiers):
                     self.assertTrue(Path(str(prefix) + suffix).is_file())
                 if module != 'bom':
@@ -266,7 +288,7 @@ class PublicationTest(unittest.TestCase):
                         # The compact reader ships with Myna interchange support; static images
                         # take it, while the FFM reader stays in the JVM artifact.
                         self.assertIn('dev/elide/truffledata/tape/TapeValue.class', names)
-                        self.assertIn('dev/elide/truffledata/tape/TapeValueGen.class', names)
+                        self.assertIn('dev/elide/truffledata/tape/TapeExport.class', names)
                         self.assertIn('dev/elide/truffledata/tape/SvmTape.class', names)
                         self.assertIn('dev/elide/myna/values/ValueTape.class', names)
                         self.assertNotIn(segment, names)
@@ -306,7 +328,8 @@ class PublicationTest(unittest.TestCase):
                     if module == 'csv':
                         # Pure Java: one jar for the JVM and SVM, no native code, bindings or attachments.
                         self.assertIn('dev/elide/truffledata/csv/CsvBatch.class', classes)
-                        self.assertIn('dev/elide/truffledata/csv/CsvRowGen.class', classes)
+                        self.assertIn('dev/elide/truffledata/csv/CsvRow.class', classes)
+                        self.assertFalse(any(n.endswith('Gen.class') for n in classes))
                         self.assertIn('dev/elide/truffledata/csv/CsvIndexing$NativeBackend.class', classes)
                         self.assertFalse(generated or svm in classes or ffm in classes or service in names)
                         self.assertEqual(artifact_suffixes(module), ('.pom', '.jar', '-sources.jar', '-javadoc.jar', '.module'))

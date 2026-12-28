@@ -2,7 +2,6 @@ package dev.elide.truffledata.protobuf;
 
 import static dev.elide.truffledata.protobuf.SlabFormat.*;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -71,7 +70,6 @@ public final class GeneratedSlabWriter {
     output = new byte[(int) Math.min(maximum, capacity)];
   }
 
-  @TruffleBoundary
   private static IndexOutOfBoundsException invalidWindow() {
     return new IndexOutOfBoundsException("Wire input window");
   }

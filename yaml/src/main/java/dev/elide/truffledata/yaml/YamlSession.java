@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.tape.TapeSession;
 import dev.elide.truffledata.tape.TypedLayout;
@@ -24,7 +23,6 @@ public final class YamlSession extends TapeSession<YamlMessage> {
     this.options = options;
   }
 
-  @TruffleBoundary
   public static YamlSession open() {
     return open(YamlOptions.DEFAULT);
   }
@@ -35,7 +33,6 @@ public final class YamlSession extends TapeSession<YamlMessage> {
    * truffledata-yaml-java}). Throws {@link UnsupportedOperationException} when no backend is
    * available.
    */
-  @TruffleBoundary
   public static YamlSession open(YamlOptions options) {
     Objects.requireNonNull(options);
     YamlSessionProvider best = null;
@@ -72,13 +69,11 @@ public final class YamlSession extends TapeSession<YamlMessage> {
   }
 
   /** Compiles an independent plan using this session's policies and resource limits. */
-  @TruffleBoundary
   public YamlPlan compile(Schema root, Map<String, Schema> recordTypes) {
     Backend open = (Backend) check();
     return open.compile(new TypedLayout(root, recordTypes, YamlPlan.FORMAT), options);
   }
 
-  @TruffleBoundary
   YamlPlan bind(TypedLayout layout) {
     return ((Backend) check()).compile(layout, options);
   }
@@ -97,7 +92,6 @@ public final class YamlSession extends TapeSession<YamlMessage> {
     YamlStatus.checkStatus(status);
   }
 
-  @TruffleBoundary
   public YamlStream stream(YamlStreamOptions options) {
     Objects.requireNonNull(options);
     return register(
@@ -106,7 +100,6 @@ public final class YamlSession extends TapeSession<YamlMessage> {
   }
 
   /** A complete bounded input buffer containing zero or more YAML documents. */
-  @TruffleBoundary
   public YamlStream documents(byte[] input) {
     Objects.requireNonNull(input);
     if (input.length > options.limits().maxInputBytes() || input.length > Integer.MAX_VALUE / 2)

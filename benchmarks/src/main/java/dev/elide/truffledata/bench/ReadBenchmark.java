@@ -23,6 +23,7 @@ public class ReadBenchmark {
   private final List<Object[]> inputs = inputs();
   private final Batch batch = Batch.copyOf(schema, inputs, Limits.DEFAULT);
   private final Object[] rows = rows(batch);
+  private final Object[] guestRows = guestRows(batch);
   private final CallTarget target = new ReadRoot().getCallTarget();
 
   private static List<Object[]> inputs() {
@@ -37,6 +38,13 @@ public class ReadBenchmark {
     return rows;
   }
 
+  private static Object[] guestRows(Batch batch) {
+    Object[] rows = new Object[batch.size()];
+    for (int i = 0; i < rows.length; i++)
+      rows[i] = dev.elide.truffledata.truffle.TruffleData.guest(batch.row(i));
+    return rows;
+  }
+
   @Benchmark
   @OperationsPerInvocation(1024)
   public Object typedTruffleLoop() {
@@ -46,7 +54,7 @@ public class ReadBenchmark {
   @Benchmark
   @OperationsPerInvocation(1024)
   public void uncachedInteropHostLoop(Blackhole sink) throws Exception {
-    for (Object row : rows) sink.consume(InteropLibrary.getUncached().readMember(row, "a"));
+    for (Object row : guestRows) sink.consume(InteropLibrary.getUncached().readMember(row, "a"));
   }
 
   @Benchmark

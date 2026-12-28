@@ -1,6 +1,5 @@
 package dev.elide.truffledata.json;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.json.generated.JsonAbi;
 import dev.elide.truffledata.json.generated.JsonConstants;
@@ -56,7 +55,6 @@ public final class JsonSvm {
   }
 
   /** Static backend handle. Decoding never depends on it, so closing it is a no-op. */
-  @TruffleBoundary
   public static JsonDecoder open() {
     requireRuntime();
     return new JsonDecoder() {
@@ -87,12 +85,10 @@ public final class JsonSvm {
   }
 
   /** Copies UTF-8 input into retained padded storage. Input must not mutate during this call. */
-  @TruffleBoundary
   public static JsonMessage decode(byte[] utf8) {
     return decode(utf8, JsonLimits.DEFAULT);
   }
 
-  @TruffleBoundary
   public static JsonMessage decode(byte[] utf8, JsonLimits limits) {
     requireRuntime();
     if (utf8.length == 0) throw new IllegalArgumentException("Empty JSON input");
@@ -129,7 +125,6 @@ public final class JsonSvm {
    * The pointer API is explicitly unsafe: validity, exclusive ownership and keeping the region
    * alive until {@code release} runs (on close, exactly once) are caller obligations.
    */
-  @TruffleBoundary
   public static JsonMessage adopt(long address, long length, long capacity, Runnable release) {
     requireRuntime();
     java.util.Objects.requireNonNull(release);

@@ -3,9 +3,17 @@ package dev.elide.truffledata;
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.library.*;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
+import dev.elide.truffledata.protobuf.ProtoTruffleExports;
+import dev.elide.truffledata.tape.TapeTruffleExports;
 
 /** Internal opt-in protocol; ordinary guests consume InteropLibrary instead. */
 @GenerateLibrary(assertions = DataLibrary.Assertions.class)
+@GenerateLibrary.DefaultExport(TapeTruffleExports.TypedRecordDataExports.class)
+@GenerateLibrary.DefaultExport(ProtoTruffleExports.ProtoRowDataExports.class)
+@GenerateLibrary.DefaultExport(ProtoTruffleExports.SlabRowDataExports.class)
+@GenerateLibrary.DefaultExport(ProtoTruffleExports.GeneratedMessageDataExports.class)
+@GenerateLibrary.DefaultExport(CoreDataExports.BatchRowDataExports.class)
+@GenerateLibrary.DefaultExport(CoreDataExports.AbstractRowDataExports.class)
 public abstract class DataLibrary extends Library {
   public static LibraryFactory<DataLibrary> factory() {
     return LibraryFactory.resolve(DataLibrary.class);
@@ -121,8 +129,6 @@ public abstract class DataLibrary extends Library {
       return present;
     }
 
-    // Diagnostics deliberately stay outside guest compilation. Never reread the source value:
-    // accessors may observe live mutable state, so checking must not change access semantics.
     @TruffleBoundary
     private void check(Object receiver, int index, Object value) {
       try {

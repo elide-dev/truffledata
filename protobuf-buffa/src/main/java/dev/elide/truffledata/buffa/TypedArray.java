@@ -4,10 +4,11 @@ import com.oracle.truffle.api.CompilerDirectives.*;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.truffle.TruffleData;
 
 /** Immutable array of scoped typed values. Reads never call native code. */
 @ExportLibrary(InteropLibrary.class)
-public final class TypedArray implements BorrowedArray {
+public final class TypedArray implements BorrowedArray, TruffleObject {
   private final ViewOwner owner;
 
   @CompilationFinal(dimensions = 1)
@@ -54,6 +55,6 @@ public final class TypedArray implements BorrowedArray {
   @ExportMessage
   Object readArrayElement(long index) throws InvalidArrayIndexException {
     if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return element((int) index);
+    return TruffleData.guest(element((int) index));
   }
 }

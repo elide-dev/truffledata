@@ -1,19 +1,14 @@
 package dev.elide.truffledata.arrow;
 
-import com.oracle.truffle.api.library.ExportLibrary;
-import com.oracle.truffle.api.library.ExportMessage;
-import com.oracle.truffle.api.nodes.UnexpectedResultException;
 import dev.elide.truffledata.AbstractRow;
-import dev.elide.truffledata.Accessor;
-import dev.elide.truffledata.DataLibrary;
-import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.RowStorage;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Borrowed view of a batch row. Null fields are present. Duplicate labels require ordinal reads.
  */
-@ExportLibrary(DataLibrary.class)
-public final class ArrowRow extends AbstractRow {
+public final class ArrowRow extends AbstractRow implements RowStorage {
   private final ArrowBatch batch;
   private final int index;
 
@@ -23,92 +18,74 @@ public final class ArrowRow extends AbstractRow {
     this.index = index;
   }
 
+  public ArrowBatch batch() {
+    return batch;
+  }
+
+  public int index() {
+    return index;
+  }
+
   @Override
   protected boolean scoped() {
     return true;
   }
 
+  public boolean isNull(int field) {
+    return batch.columns[field].isNull(index);
+  }
+
   @Override
-  public Accessor accessor(int ordinal) {
-    return descriptor.accessor(ArrowRow.class, ordinal, i -> new ColumnAccessor(descriptor, i));
-  }
-
-  @ExportMessage
-  Schema getSchema() {
-    return descriptor;
-  }
-
-  @ExportMessage
-  public Object read(int field) {
+  public Object get(int field) {
     return batch.columns[field].get(index);
   }
 
-  @ExportMessage
-  boolean isPresent(int field) {
+  public Object read(int field) {
+    return get(field);
+  }
+
+  @Override
+  public Object readValue(int field) {
+    return get(field);
+  }
+
+  @Override
+  public boolean hasValue(int field) {
     batch.bytes();
     Objects.checkIndex(field, batch.columns.length);
     return true;
   }
 
-  @ExportMessage
-  long readLong(int field) throws UnexpectedResultException {
-    return batch.columns[field].readLong(index);
+  @Override
+  public long getLong(int field) {
+    return batch.columns[field].getLong(index);
   }
 
-  @ExportMessage
-  double readDouble(int field) throws UnexpectedResultException {
-    return batch.columns[field].readDouble(index);
+  @Override
+  public double getDouble(int field) {
+    return batch.columns[field].getDouble(index);
   }
 
-  @ExportMessage
-  boolean readBoolean(int field) throws UnexpectedResultException {
-    return batch.columns[field].readBoolean(index);
+  @Override
+  public boolean getBoolean(int field) {
+    return batch.columns[field].getBoolean(index);
   }
 
-  private static final class ColumnAccessor extends Accessor {
-    ColumnAccessor(Schema schema, int ordinal) {
-      super(schema, ordinal, ArrowRow.class);
-    }
+  public String getString(int field) {
+    return batch.columns[field].getString(index);
+  }
 
-    @Override
-    public boolean accepts(Object row) {
-      return row instanceof ArrowRow r && r.schema() == schema();
-    }
+  public ArrowBinary getBinary(int field) {
+    return batch.columns[field].getBinary(index);
+  }
 
-    private ArrowRow checked(Object row) {
-      if (!accepts(row)) throw mismatch();
-      return (ArrowRow) row;
-    }
+  @Override
+  public @Nullable Object readFast(int field) {
+    return batch.columns[field].readFast(index);
+  }
 
-    @Override
-    public Object read(Object row) {
-      return checked(row).read(ordinal());
-    }
-
-    @Override
-    public boolean present(Object row) {
-      return checked(row).isPresent(ordinal());
-    }
-
-    @Override
-    public long readLong(Object row) throws UnexpectedResultException {
-      return checked(row).readLong(ordinal());
-    }
-
-    @Override
-    public double readDouble(Object row) throws UnexpectedResultException {
-      return checked(row).readDouble(ordinal());
-    }
-
-    @Override
-    public boolean readBoolean(Object row) throws UnexpectedResultException {
-      return checked(row).readBoolean(ordinal());
-    }
-
-    @Override
-    public int length(Object row) {
-      ArrowRow r = checked(row);
-      return r.batch.columns[ordinal()].length(r.index);
-    }
+  @Override
+  public int valueLength(int field) {
+    return batch.columns[field].length(index);
   }
 }

@@ -1,7 +1,5 @@
 package dev.elide.truffledata.protobuf;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
-import com.oracle.truffle.api.TruffleLanguage;
 import dev.elide.truffledata.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -16,9 +14,13 @@ import org.jspecify.annotations.Nullable;
 public final class ProtoDescriptors {
   private ProtoDescriptors() {}
 
-  @TruffleBoundary
   public static ProtoPlan compile(
-      @Nullable TruffleLanguage<?> language,
+      byte[] descriptors, String messageName, Limits limits, int maxDepth, int maxWireBytes) {
+    return compile(null, descriptors, messageName, limits, maxDepth, maxWireBytes);
+  }
+
+  public static ProtoPlan compile(
+      ProtoPlan.@Nullable StorageFactory storage,
       byte[] descriptors,
       String messageName,
       Limits limits,
@@ -28,16 +30,21 @@ public final class ProtoDescriptors {
       throw bad("Descriptor byte/depth budget");
     try {
       return new Compiler(descriptors, limits, maxDepth, maxWireBytes)
-          .compile(language, messageName);
+          .compile(storage, messageName);
     } catch (ArithmeticException invalid) {
       throw bad("Descriptor integer overflow");
     }
   }
 
   /** Bind every method to one shared model from a FileDescriptorSet with imports included. */
-  @TruffleBoundary
   public static RpcPlan compileService(
-      @Nullable TruffleLanguage<?> language,
+      byte[] descriptors, String service, Limits limits, int maxDepth, int maxWireBytes) {
+    return compileService(null, descriptors, service, limits, maxDepth, maxWireBytes);
+  }
+
+  /** Bind every method to one shared model from a FileDescriptorSet with imports included. */
+  public static RpcPlan compileService(
+      ProtoPlan.@Nullable StorageFactory storage,
       byte[] descriptors,
       String service,
       Limits limits,
@@ -48,7 +55,7 @@ public final class ProtoDescriptors {
     try {
       var compiler = new Compiler(descriptors, limits, maxDepth, maxWireBytes);
       compiler.registerFiles();
-      return compiler.service(language, service);
+      return compiler.service(storage, service);
     } catch (ArithmeticException invalid) {
       throw bad("Descriptor integer overflow");
     }
@@ -102,9 +109,9 @@ public final class ProtoDescriptors {
       return scope + "." + name;
     }
 
-    ProtoPlan compile(@Nullable TruffleLanguage<?> language, String name) {
+    ProtoPlan compile(ProtoPlan.@Nullable StorageFactory storage, String name) {
       registerFiles();
-      return model(language, List.of(name)).type(name);
+      return model(storage, List.of(name)).type(name);
     }
 
     void registerFiles() {
@@ -147,7 +154,7 @@ public final class ProtoDescriptors {
 
     private record Rpc(String name, String input, String output, boolean client, boolean server) {}
 
-    RpcPlan service(@Nullable TruffleLanguage<?> language, String name) {
+    RpcPlan service(ProtoPlan.@Nullable StorageFactory storage, String name) {
       List<Rpc> methods = new ArrayList<>();
       Set<String> roots = new LinkedHashSet<>();
       boolean found = false;
@@ -178,7 +185,7 @@ public final class ProtoDescriptors {
       }
       if (!found) throw bad("Unknown protobuf service");
       if (methods.isEmpty()) return new RpcPlan(name, List.of());
-      ProtoPlan.Model model = model(language, roots);
+      ProtoPlan.Model model = model(storage, roots);
       return new RpcPlan(
           name,
           methods.stream()
@@ -199,7 +206,8 @@ public final class ProtoDescriptors {
       return resolved;
     }
 
-    ProtoPlan.Model model(@Nullable TruffleLanguage<?> language, Collection<String> roots) {
+    ProtoPlan.Model model(
+        ProtoPlan.@Nullable StorageFactory storage, Collection<String> roots) {
       for (String name : roots)
         if (!messages.containsKey(name)) throw bad("Unknown protobuf message: " + name);
       List<ProtoPlan.Type> definitions = new ArrayList<>();
@@ -313,7 +321,7 @@ public final class ProtoDescriptors {
         }
         definitions.add(new ProtoPlan.Type(info.name(), entry, fields));
       }
-      return new ProtoPlan.Model(language, definitions, limits, depth, wireLimit);
+      return new ProtoPlan.Model(storage, definitions, limits, depth, wireLimit);
     }
 
     boolean visible(FileInfo source, String target) {

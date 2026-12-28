@@ -1,7 +1,5 @@
 package dev.elide.truffledata.csv;
 
-import com.oracle.truffle.api.HostCompilerDirectives.BytecodeInterpreterSwitch;
-import com.oracle.truffle.api.HostCompilerDirectives.InliningCutoff;
 import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Values;
@@ -195,7 +193,6 @@ final class BatchBuilder implements CsvScanner.Records {
    * are the per-record path's. Called when a chunk fills, before {@link #record} writes a row, and
    * when the index scan returns, so no later framing error can overtake a staged one.
    */
-  @InliningCutoff
   void convert() {
     int n = pending;
     if (n == 0) return;
@@ -234,7 +231,6 @@ final class BatchBuilder implements CsvScanner.Records {
   // Host-inlining roots, so Native Image inlines the number parsers
   // and their SWAR helpers into each monomorphic pass.
 
-  @BytecodeInterpreterSwitch
   private static boolean convertLongs(
       byte[] input, long[] spans, int n, long[] out, int base, boolean commons, @Nullable Field constrained) {
     try {
@@ -251,7 +247,6 @@ final class BatchBuilder implements CsvScanner.Records {
     }
   }
 
-  @BytecodeInterpreterSwitch
   private static boolean convertDoubles(
       byte[] input, long[] spans, int n, double[] out, int base, boolean commons, boolean binary32) {
     try {
@@ -268,7 +263,6 @@ final class BatchBuilder implements CsvScanner.Records {
     }
   }
 
-  @BytecodeInterpreterSwitch
   private static boolean convertBooleans(
       byte[] input, long[] spans, int n, boolean[] out, int base, boolean commons) {
     for (int i = 0; i < n; i++) {
@@ -361,7 +355,6 @@ final class BatchBuilder implements CsvScanner.Records {
    * valid (prevalidated, or checked here) is staged; everything else takes {@link #recordSlow}.
    */
   @Override
-  @InliningCutoff
   public boolean record(long[] spans, int count, int start, int end) {
     // Staged plans framed by the index scan: a complete, valid record only copies its spans.
     if (count == stagedWidth

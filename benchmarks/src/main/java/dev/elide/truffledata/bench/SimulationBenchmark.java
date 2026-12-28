@@ -25,6 +25,8 @@ import dev.elide.truffledata.protobuf.ProtobufAdapter;
 import dev.elide.truffledata.tape.JavaSink;
 import dev.elide.truffledata.tape.TapeSnapshot;
 import dev.elide.truffledata.tape.TruffleSink;
+import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleTape;
 import dev.elide.truffledata.yaml.YamlSession;
 import java.sql.*;
 import java.util.*;
@@ -599,7 +601,7 @@ public final class SimulationBenchmark {
           message.close();
         }
         retained = snapshot;
-        return reader.read(snapshot.root());
+        return reader.read(TruffleTape.guest(snapshot.root()));
       }
       try {
         if (mode == 1) {
@@ -610,7 +612,7 @@ public final class SimulationBenchmark {
           return JsonFixture.javaRead(tree);
         }
         retained = message;
-        return reader.read(message.root());
+        return reader.read(TruffleTape.guest(message.root()));
       } finally {
         message.close();
       }
@@ -666,8 +668,8 @@ public final class SimulationBenchmark {
               if (mode == 3) {
                 var snapshot = message.snapshot();
                 retained = snapshot;
-                sum += reader.read(snapshot.root());
-              } else sum += reader.read(message.root());
+                sum += reader.read(TruffleTape.guest(snapshot.root()));
+              } else sum += reader.read(TruffleTape.guest(message.root()));
             } catch (Throwable failure) {
               closeAfterFailure(message, failure);
               throw failure;
@@ -736,8 +738,8 @@ public final class SimulationBenchmark {
                     integer.execute(row, 0)
                         + length.execute(row, 2)
                         + (bool.execute(row, 3) ? 1 : 0);
-                case 3 -> (Long) interop.readMember(row, "a");
-                case 4 -> (Long) interop.readArrayElement(row, 0);
+                case 3 -> (Long) interop.readMember(TruffleData.guest(row), "a");
+                case 4 -> (Long) interop.readArrayElement(TruffleData.guest(row), 0);
                 case 5 -> length.execute(row, 2);
                 default -> throw new AssertionError(mode);
               };

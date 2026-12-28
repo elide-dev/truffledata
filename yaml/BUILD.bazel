@@ -52,7 +52,9 @@ data_java_library(
         "src/main/java/dev/elide/truffledata/yaml/package-info.java",
     ],
     visibility = ["//visibility:public"],
-    exports = ["//tape"],
+    exports = [
+        "//tape",
+    ],
     deps = [
         ":constants",
         "//tape",
@@ -60,7 +62,6 @@ data_java_library(
         "@myna//:values",
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
-        "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
 
@@ -92,7 +93,6 @@ data_java_library(
         "//tape",
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
-        "@maven//:org_graalvm_truffle_truffle_api",
         "@myna//:values",
     ],
 )
@@ -115,7 +115,6 @@ data_java_library(
         "@myna//:values",
         "@maven//:org_graalvm_sdk_nativeimage",
         "@maven//:org_graalvm_sdk_word",
-        "@maven//:org_graalvm_truffle_truffle_api",
         ":yaml",
         "//tape:jvm",
     ],
@@ -156,7 +155,6 @@ data_java_library(
         ":yaml",
         "//core",
         "//tape",
-        "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
 

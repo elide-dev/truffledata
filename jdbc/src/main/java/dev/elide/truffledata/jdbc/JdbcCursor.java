@@ -4,6 +4,7 @@ import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.sql.*;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
@@ -263,7 +264,7 @@ public final class JdbcCursor implements AutoCloseable, TruffleObject {
     try {
       AbstractRow row = nextRecord();
       if (row == null) throw StopIterationException.create();
-      return row;
+      return TruffleData.guest(row);
     } catch (SQLException e) {
       throw new IllegalStateException("JDBC read failed", e);
     }
@@ -276,7 +277,7 @@ public final class JdbcCursor implements AutoCloseable, TruffleObject {
 
   @ExportMessage
   Object getMembers(boolean includeInternal) {
-    return MEMBERS;
+    return TruffleData.guest(MEMBERS);
   }
 
   private static final DataArray MEMBERS = new DataArray(new Object[] {"close"});
@@ -297,6 +298,6 @@ public final class JdbcCursor implements AutoCloseable, TruffleObject {
     } catch (SQLException e) {
       throw new IllegalStateException("JDBC close failed", e);
     }
-    return DataNull.INSTANCE;
+    return TruffleData.guest(DataNull.INSTANCE);
   }
 }

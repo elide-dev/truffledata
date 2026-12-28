@@ -101,7 +101,8 @@ public final class Acceptance {
       equal(ProtoWire.decode(SAMPLE, LIMITS, 16, 100), message.snapshot());
       check(message.fields().size() == 4, "wire order and groups");
       check(message.nativeIndexBytes() <= 4096, "bounded native index");
-      Object payload = DATA.read(message.fields().get(1), 2);
+      Object payload =
+          dev.elide.truffledata.truffle.TruffleData.guest(DATA.read(message.fields().get(1), 2));
       var interop = com.oracle.truffle.api.interop.InteropLibrary.getUncached();
       check(interop.hasArrayElements(payload), "binary interop");
       try {

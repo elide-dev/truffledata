@@ -12,6 +12,7 @@ import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.tape.TapeValue;
 import dev.elide.truffledata.tape.TypedAccess;
 import dev.elide.truffledata.tape.TypedRecord;
+import dev.elide.truffledata.truffle.TruffleTape;
 import dev.elide.truffledata.yaml.YamlSession;
 import java.util.Map;
 import org.graalvm.polyglot.Context;
@@ -194,12 +195,12 @@ final class CompiledReads {
     @Child private InteropLibrary children = InteropLibrary.getFactory().createDispatched(3);
     @Child private InteropLibrary numbers = InteropLibrary.getFactory().createDispatched(3);
     private final boolean aliases;
-    private final TapeValue value;
+    private final Object value;
     boolean compiled;
 
     Reads(TapeValue value, boolean aliases) {
       super(TestLanguage.current());
-      this.value = value;
+      this.value = TruffleTape.guest(value);
       this.aliases = aliases;
     }
 

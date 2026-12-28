@@ -261,7 +261,8 @@ public final class CellsParity {
     out.append(" | string ");
     try {
       var sink = new dev.elide.truffledata.tape.JavaSink();
-      session.parse(
+      dev.elide.truffledata.truffle.TruffleTape.parse(
+          session,
           com.oracle.truffle.api.strings.TruffleString.fromJavaStringUncached(
               new String(input, StandardCharsets.UTF_8),
               com.oracle.truffle.api.strings.TruffleString.Encoding.UTF_16),

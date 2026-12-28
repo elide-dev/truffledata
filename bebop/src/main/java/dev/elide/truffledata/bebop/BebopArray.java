@@ -5,6 +5,7 @@ import static dev.elide.truffledata.bebop.Layouts.LE;
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.interop.InteropLibrary;
 import com.oracle.truffle.api.interop.InvalidArrayIndexException;
+import com.oracle.truffle.api.interop.TruffleObject;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import dev.elide.truffledata.ContractViolation;
@@ -13,6 +14,7 @@ import dev.elide.truffledata.bebop.BebopCodec.Dec;
 import dev.elide.truffledata.bebop.BebopCodec.Node;
 import dev.elide.truffledata.bebop.Layouts.ArrayLayout;
 import dev.elide.truffledata.bebop.Layouts.Slot;
+import dev.elide.truffledata.truffle.TruffleData;
 import java.util.Objects;
 
 /**
@@ -22,7 +24,7 @@ import java.util.Objects;
  * and {@code value}.
  */
 @ExportLibrary(InteropLibrary.class)
-public final class BebopArray implements OwnedArray {
+public final class BebopArray implements OwnedArray, TruffleObject {
   private final BebopDocument document;
   private final ArrayLayout layout;
   private final int data;
@@ -123,6 +125,6 @@ public final class BebopArray implements OwnedArray {
   @ExportMessage
   Object readArrayElement(long index) throws InvalidArrayIndexException {
     if (index < 0 || index >= count) throw InvalidArrayIndexException.create(index);
-    return BebopRow.value(document, layout.element, offset((int) index));
+    return TruffleData.guest(BebopRow.value(document, layout.element, offset((int) index)));
   }
 }

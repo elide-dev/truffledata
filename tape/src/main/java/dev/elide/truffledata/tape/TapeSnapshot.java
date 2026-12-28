@@ -1,10 +1,7 @@
 package dev.elide.truffledata.tape;
 
-import com.oracle.truffle.api.Assumption;
-
 /** Immutable, thread-safe, heap-owned tape index. Never closes; reads never touch native memory. */
 public class TapeSnapshot extends TapeOwner {
-  // The heap tape is the owner's `tape`; holding the format instead keeps snapshots at their size.
   private final TapeFormat format;
   private final byte @org.jspecify.annotations.Nullable [] lexicalInput;
 
@@ -12,32 +9,34 @@ public class TapeSnapshot extends TapeOwner {
     this(tape, format, null);
   }
 
-  private TapeSnapshot(TapeReader tape, TapeFormat format, byte @org.jspecify.annotations.Nullable [] lexicalInput) {
+  private TapeSnapshot(
+      TapeReader tape, TapeFormat format, byte @org.jspecify.annotations.Nullable [] lexicalInput) {
     super(tape, null);
     this.lexicalInput = lexicalInput;
     this.format = checkFormat(tape, format);
   }
 
-  // Metadata-bearing snapshots use this class; plain snapshots make the absence of alias
-  // behavior a class property so fresh child views stay scalar-replaceable in compiled reads.
-  @Override protected boolean aliases() { return true; }
-
-  private static final class Plain extends TapeSnapshot {
-    Plain(TapeReader tape, TapeFormat format) { super(tape, format); }
-    @Override protected boolean aliases() { return false; }
+  @Override
+  protected boolean aliases() {
+    return true;
   }
 
-  private static TapeSnapshot create(TapeReader tape, TapeFormat format,
-      byte @org.jspecify.annotations.Nullable [] source) {
+  private static final class Plain extends TapeSnapshot {
+    Plain(TapeReader tape, TapeFormat format) {
+      super(tape, format);
+    }
+
+    @Override
+    protected boolean aliases() {
+      return false;
+    }
+  }
+
+  private static TapeSnapshot create(
+      TapeReader tape, TapeFormat format, byte @org.jspecify.annotations.Nullable [] source) {
     return format.hasAliases() ? new TapeSnapshot(tape, format, source) : new Plain(tape, format);
   }
 
-  /**
-   * Detaches the subtree at {@code root}; lexical spans keep their offsets into the copied input
-   * and the heap tape copies the key-hash side table alongside the nodes. Alias tables (YAML) are
-   * copied as references, never expanded: per-node words are sliced to the subtree and targets
-   * re-based to it, so an alias whose target lies outside the subtree throws when read.
-   */
   static TapeSnapshot copy(TapeOwner owner, long root) {
     owner.check();
     HeapTape heap = HeapTape.copy(owner.tape, root);
@@ -80,8 +79,8 @@ public class TapeSnapshot extends TapeOwner {
   }
 
   @Override
-  public Assumption assumption() {
-    return Assumption.ALWAYS_VALID;
+  protected boolean alwaysValid() {
+    return true;
   }
 
   @Override

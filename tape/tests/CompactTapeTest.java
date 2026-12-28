@@ -2,8 +2,8 @@ package dev.elide.truffledata.tape;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.oracle.truffle.api.Assumption;
 import dev.elide.myna.values.ValueTape;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -17,7 +17,7 @@ class CompactTapeTest {
   private static final class Owner extends TapeOwner {
     Owner(TapeReader tape) { super(tape, Thread.currentThread()); }
     @Override public TapeFormat format() { return TapeFormat.of("JSON"); }
-    @Override public Assumption assumption() { return Assumption.ALWAYS_VALID; }
+    @Override protected boolean alwaysValid() { return true; }
     @Override public long lexical(long node) { return tape.span(node); }
     @Override public byte lexicalByte(long offset) { return tape.inputByte(offset); }
   }
@@ -103,7 +103,7 @@ class CompactTapeTest {
   }
 
   @Test void exportStackGrowsOnceAndStillEnforcesItsDepthLimit() {
-    for (int depth : new int[]{8, 9, TapeExportNode.MAX_DEPTH}) {
+    for (int depth : new int[]{8, 9, TapeExport.MAX_DEPTH}) {
       Owner owner = nestedArrays(depth);
       TapeText cursor = new TapeText(owner);
       owner.adoptCursor(cursor);
@@ -112,7 +112,7 @@ class CompactTapeTest {
       for (int repeat = 0; repeat < 2; repeat++) {
         long[] before = cursor.ends;
         JavaSink sink = new JavaSink();
-        assertEquals(depth, TapeExportNode.walk(owner, 0, sink));
+        assertEquals(depth, TapeExport.walk(owner, 0, sink));
         if (depth == 8 || repeat > 0) assertSame(before, cursor.ends);
         else assertNotSame(initial, cursor.ends);
         Object value = sink.result();
@@ -120,8 +120,8 @@ class CompactTapeTest {
         assertEquals(Boolean.TRUE, value);
       }
     }
-    Owner deep = nestedArrays(TapeExportNode.MAX_DEPTH + 1);
-    assertThrows(IllegalStateException.class, () -> TapeExportNode.walk(deep, 0, new JavaSink()));
+    Owner deep = nestedArrays(TapeExport.MAX_DEPTH + 1);
+    assertThrows(IllegalStateException.class, () -> TapeExport.walk(deep, 0, new JavaSink()));
   }
 
   @Test void growthPreservesObjectKeysAndDifferentParentEnds() {
@@ -135,7 +135,7 @@ class CompactTapeTest {
     words[21] = w(1, 0, 0, 0);
     Owner owner = new Owner(new HeapTape(words, new byte[0], new byte[]{'a', 'b'}, new long[0], new int[0], 4));
     JavaSink sink = new JavaSink();
-    assertEquals(9, TapeExportNode.walk(owner, 0, sink));
+    assertEquals(9, TapeExport.walk(owner, 0, sink));
     var result = (java.util.Map<?, ?>) sink.result();
     assertEquals(Boolean.FALSE, result.get("b"));
     Object value = result.get("a");
@@ -148,18 +148,21 @@ class CompactTapeTest {
         w(2, 0, 0, 0), w(5, TapeReader.WIDE, 0, 0), Double.doubleToRawLongBits(2.5)},
         new byte[0], new byte[0], new long[0], new int[0], 0));
     TapeValue array = owner.root(), bool = array.element(0), number = array.element(1);
+    Object guestArray = TruffleTape.guest(array);
+    Object guestBool = TruffleTape.guest(bool);
+    Object guestNumber = TruffleTape.guest(number);
     var root = new com.oracle.truffle.api.nodes.RootNode(null) {
       @Child com.oracle.truffle.api.interop.InteropLibrary interop =
           com.oracle.truffle.api.interop.InteropLibrary.getFactory().createDispatched(3);
       @Override public Object execute(com.oracle.truffle.api.frame.VirtualFrame frame) {
         try {
-          assertEquals(2, interop.getArraySize(array));
-          assertTrue(interop.asBoolean(bool));
-          assertEquals(2.5, interop.asDouble(number));
+          assertEquals(2, interop.getArraySize(guestArray));
+          assertTrue(interop.asBoolean(guestBool));
+          assertEquals(2.5, interop.asDouble(guestNumber));
           assertThrows(com.oracle.truffle.api.interop.UnsupportedMessageException.class,
-              () -> interop.asBoolean(number));
+              () -> interop.asBoolean(guestNumber));
           assertThrows(com.oracle.truffle.api.interop.UnsupportedMessageException.class,
-              () -> interop.asDouble(bool));
+              () -> interop.asDouble(guestBool));
           return true;
         } catch (com.oracle.truffle.api.interop.InteropException failure) {
           throw new AssertionError(failure);
@@ -168,9 +171,9 @@ class CompactTapeTest {
     };
     assertEquals(true, root.getCallTarget().call());
     var uncached = com.oracle.truffle.api.interop.InteropLibrary.getUncached();
-    assertEquals(2, uncached.getArraySize(array));
+    assertEquals(2, uncached.getArraySize(guestArray));
     assertThrows(com.oracle.truffle.api.interop.UnsupportedMessageException.class,
-        () -> uncached.getArraySize(bool));
+        () -> uncached.getArraySize(guestBool));
   }
 
   @Test void preparedKeysUseStrictUtf8AndTheInterchangeHash() {

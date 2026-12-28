@@ -1,6 +1,5 @@
 package dev.elide.truffledata.yaml;
 
-import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.tape.TypedLayout;
 import dev.elide.truffledata.yaml.generated.Yaml;
@@ -34,7 +33,6 @@ public final class YamlSvm {
   }
 
   /** A session over the static archive; throws {@link UnsupportedOperationException} off SVM. */
-  @TruffleBoundary
   public static YamlSession open() {
     return openSession(YamlOptions.DEFAULT);
   }
@@ -56,12 +54,10 @@ public final class YamlSvm {
     return SvmPlanBackend.create(layout, YamlOptions.DEFAULT);
   }
 
-  @TruffleBoundary
   public static YamlMessage decode(byte[] input) {
     return decode(input, YamlOptions.DEFAULT);
   }
 
-  @TruffleBoundary
   public static YamlMessage decode(byte[] input, YamlOptions options) {
     try (YamlSession session = openSession(options)) {
       return session.decode(input);

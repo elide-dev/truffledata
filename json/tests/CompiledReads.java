@@ -14,6 +14,7 @@ import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.JsonPlan;
 import dev.elide.truffledata.tape.TypedAccess;
 import dev.elide.truffledata.tape.TypedRecord;
+import dev.elide.truffledata.truffle.TruffleTape;
 import java.nio.charset.StandardCharsets;
 import org.graalvm.polyglot.Context;
 
@@ -285,7 +286,7 @@ final class CompiledReads {
 
   /** Guest-style reads through a cached InteropLibrary compile with the same budgets. */
   private static void interop(dev.elide.truffledata.json.JsonMessage message) {
-    interop(message.root(), "Interop");
+    interop(TruffleTape.guest(message.root()), "Interop");
   }
 
   /**
@@ -299,7 +300,7 @@ final class CompiledReads {
       session.with(
           input,
           root -> {
-            compiled[0] = interop(root, "Borrowed interop");
+            compiled[0] = interop(TruffleTape.guest(root), "Borrowed interop");
             return Boolean.TRUE;
           });
       try {
@@ -464,8 +465,8 @@ final class CompiledReads {
     @CompilerDirectives.CompilationFinal(dimensions = 1)
     private final dev.elide.truffledata.tape.TapeValue[] n, d, b;
 
-    @Child private dev.elide.truffledata.tape.TapeOwner.CheckOpenNode check =
-        dev.elide.truffledata.tape.TapeOwner.CheckOpenNode.create();
+    @Child private dev.elide.truffledata.tape.TapeTruffleExports.CheckOpenNode check =
+        TruffleTape.createCheckOpenNode();
 
     boolean compiled;
 
