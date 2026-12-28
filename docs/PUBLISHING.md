@@ -63,8 +63,12 @@ Central deployment and exact ZIP hash for a later authorized retry. Do not rerun
 A release-please merge on protected main starts publication when CI produces a new
 signed stable tag. CI dispatches `release.yml` on protected main and tracks
 the returned run ID through completion. The shared signing identity requires
-this top-level workflow. The tag must point to the exact tested commit. The workflow
-never creates, moves or deletes a tag. It checks an already published release's
+this top-level workflow. CI passes the tested commit as `revision`. The workflow
+checks that the commit is on protected main and that the signed tag points to it.
+It builds a detached worktree at that commit even if main advanced before dispatch.
+For an automatic recovery dispatch, supply the full tested commit if it differs
+from the current main tip. The workflow never creates, moves or deletes a tag.
+It checks an already published release's
 asset inventory and leaves it untouched.
 
 1. CI runs the staging gates with Linux and macOS BuildBuddy workers. The shared
