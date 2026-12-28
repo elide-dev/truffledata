@@ -31,7 +31,7 @@ the Maven artifact together and remove the source archive, BUILD overlay and pat
 
 ## Execution and caches
 
-`bazel build` and `bazel test` default to `--config=remote`: Linux amd64 targets and execution platform, BuildBuddy RBE, Firecracker isolation, a digest-pinned executor image, and no network inside build actions. All compilation/test toolchains are declared Bazel inputs. Remote execution failure does not silently fall back to a local compiler.
+`bazel build` and `bazel test` default to `--config=remote`: Linux amd64 targets and execution platform, self-hosted BuildBuddy RBE in `bb-native-standard`, OCI isolation, a digest-pinned executor image, and no network inside build actions. All compilation/test toolchains are declared Bazel inputs. Remote execution failure does not silently fall back to a local compiler.
 
 BES links, BLAKE3 digests, cache compression/chunking, the remote downloader with direct-download fallback, path mapping, top-level output downloads, and test-report retrieval follow Komodo. Local results are not uploaded to the shared cache. `--config=untrusted` isolates PR action-cache entries from main; it is not an authorization boundary or a replacement for scoped credentials.
 
