@@ -115,6 +115,12 @@ def github(*args):
     return subprocess.check_output(['gh', *args], text=True).strip()
 
 
+def check_revision(revision, main):
+    if not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise ValueError('Expected a full release commit')
+    subprocess.run(['git', 'merge-base', '--is-ancestor', revision, main], check=True)
+
+
 def guard(tag, revision):
     if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
         raise ValueError('Expected stable release tag')
@@ -147,8 +153,9 @@ if __name__ == '__main__':
     parser.add_argument('operation', choices=['guard', 'prepare', 'assemble', 'payloads', 'metadata'])
     args = parser.parse_args()
     tag = os.environ['TAG']
-    sha = os.environ['GITHUB_SHA']
+    sha = os.environ['RELEASE_SHA']
     if args.operation == 'guard':
+        check_revision(sha, os.environ['GITHUB_SHA'])
         draft = guard(tag, sha)
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
             print(f'draft={str(draft).lower()}', file=output)

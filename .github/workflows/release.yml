@@ -6,6 +6,10 @@ on:
         description: Signed version tag of the staged draft
         type: string
         required: true
+      revision:
+        description: Full tested main commit for automatic publication (defaults to the dispatch commit)
+        type: string
+        required: false
       checksum:
         description: Required for recovery only (SHA-256 of SHA256SUMS or Maven signing ZIP)
         type: string
@@ -16,6 +20,8 @@ on:
         options: [downloads, maven, automatic]
         default: downloads
 permissions: {}
+env:
+  RELEASE_SHA: ${{ inputs.revision || github.sha }}
 concurrency:
   group: truffledata-publication
   cancel-in-progress: false
@@ -107,6 +113,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - id: guard
         env:
@@ -118,14 +125,18 @@ jobs:
         run: |
           test -n "$BUILDBUDDY_API_KEY"
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet
-          .github/scripts/configure-buildbuddy.sh
-          .github/scripts/install-bazelisk.sh
+          # Keep the publisher on protected main and build only the verified release revision.
+          git worktree add --detach "$RUNNER_TEMP/release-src" "$RELEASE_SHA"
+          cd "$RUNNER_TEMP/release-src"
+          "$GITHUB_WORKSPACE/.github/scripts/configure-buildbuddy.sh"
+          "$GITHUB_WORKSPACE/.github/scripts/install-bazelisk.sh"
       - id: build
         if: steps.guard.outputs.draft == 'true'
         env:
           REMOTE_MACOS: '1'
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/release-src"
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           test -z "$(git status --porcelain)"
           tools/release/publish.sh "${TAG#v}" --stage
           test -z "$(git status --porcelain)"
@@ -271,7 +282,8 @@ jobs:
           inventory > remote.tsv
           if [[ "$TARGET" == automatic ]]; then
             object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha')
-            gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg sha "$GITHUB_SHA" '.verification.verified and .object.sha == $sha'
+            gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg sha "$RELEASE_SHA" --arg tag "$TAG" \
+              '.tag == $tag and .verification.verified and .tagger.email == "elidebot@elide.dev" and .object.type == "commit" and .object.sha == $sha'
             # Upload only missing originals. Never replace a changed original.
             batch=()
             while IFS=$'\t' read -r name checksum; do

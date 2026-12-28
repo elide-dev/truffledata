@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,19 @@ class PublicationTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.meta = Path(self.temp.name)
+
+    @patch('automatic.subprocess.run')
+    def test_release_must_be_a_full_commit_on_main(self, run):
+        tested, newer = '1' * 40, '2' * 40
+        for bad in ('main', 'v0.32.0', '--help', tested[:12], tested + '\n'):
+            with self.assertRaises(ValueError):
+                automatic.check_revision(bad, newer)
+        run.assert_not_called()
+        automatic.check_revision(tested, newer)
+        run.assert_called_once_with(['git', 'merge-base', '--is-ancestor', tested, newer], check=True)
+        run.side_effect = subprocess.CalledProcessError(1, 'git')
+        with self.assertRaises(subprocess.CalledProcessError):
+            automatic.check_revision(newer, tested)
 
     @patch('automatic.subprocess.check_output')
     def test_existing_version_stops_before_upload(self, output):
