@@ -40,6 +40,20 @@ class ConsumerValidationTest(unittest.TestCase):
                 record.update(change)
                 validate(record, cell, 'time', checksums)
 
+    def test_schema_getters_report_their_actual_access_path(self):
+        for engine in ('generated-getters', 'generated-host'):
+            self.assertFalse(supported(engine, 'decode', 'full'))
+            self.assertTrue(supported(engine, 'peak', 'full'))
+            cell = (engine, 'full', 'peak')
+            host = engine == 'generated-host'
+            record = dict(self.VALID, engine=engine, shared_access=False,
+                          native_index_retained=False, generated_host_boundary=host)
+            validate(record, cell, 'time', {})
+            for change in ({'shared_access': True}, {'stock_boundary': True},
+                           {'generated_host_boundary': not host}, {'guest_compiled': False}):
+                with self.assertRaises(ValueError):
+                    validate(dict(record, **change), cell, 'time', {})
+
     def test_decode_cells_run_no_guest_and_eager_retains_no_index(self):
         record = copy.deepcopy(self.VALID)
         record.update(engine='native-eager', stage='decode', guest_compiled=False,
