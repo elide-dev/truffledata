@@ -1,0 +1,102 @@
+{
+  "revision": "fd133ce82c6932546f2463ef283aa5d56986448f+c8fde0c8d287af9a322771c4f2036d651c8a905a1b2f39f145a7cc19ac38e93f",
+  "sha256": {
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/images/json-comparison-macos": "eefbbac0282ccfa9d9e59fdb3ea9b1c9eec8cc41a4be0a0af94e4f921271dd93",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/tools/bench/darwin_work.py": "7820172d76993a19d4e485ad549f95d0bea07ec1a6d620708a39092b0d71698b",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/tools/bench/fixed_work.py": "263d3de37a87f94b5c35816a1997aa45f88d48829e7320086acfc0ed277449c8"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 8,
+  "smoke": false,
+  "skipped": [
+    "simdjson-java"
+  ],
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan",
+        "simdjson-generic-interop-split1",
+        "simdjson-generic-static-split3",
+        "simdjson-generic-runtime-plan-split3",
+        "simdjson-generic-interop-split3",
+        "simdjson-generic-projected",
+        "simdjson-generic-projected-runtime",
+        "simdjson-generic-prepared"
+      ],
+      "rivals": [
+        "simdjson-generic-static-shared",
+        "simdjson-generic-runtime-plan-shared",
+        "simdjson-generic-interop",
+        "gson-tree",
+        "jackson-tree",
+        "fastjson2-tree",
+        "dsljson-map",
+        "jsoniter-any",
+        "jackson-stream"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan",
+        "simdjson-generic-interop-split1",
+        "simdjson-generic-static-split3",
+        "simdjson-generic-runtime-plan-split3",
+        "simdjson-generic-interop-split3",
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-static-shared",
+        "simdjson-generic-runtime-plan-shared",
+        "simdjson-generic-interop",
+        "gson-tree",
+        "jackson-tree",
+        "fastjson2-tree",
+        "dsljson-map",
+        "jsoniter-any"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-runtime-plan"
+      ]
+    }
+  ],
+  "started": 1798569979.687548,
+  "load": [
+    1.283203125,
+    1.21044921875,
+    1.1220703125
+  ]
+}
