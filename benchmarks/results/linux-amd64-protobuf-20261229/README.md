@@ -1,5 +1,10 @@
 # Linux amd64 protobuf, December 29, 2026
 
+See the [RSS consistency follow-up](rss/) for fresh executable copies,
+mapping probes and the separate tmpfs results.
+
+## Original disk comparison
+
 **19 of 19 groups won on paired medians** for wall time, user-mode
 instructions and peak RSS. The final image won every wall-time and
 instruction comparison against every control. Six higher RSS
