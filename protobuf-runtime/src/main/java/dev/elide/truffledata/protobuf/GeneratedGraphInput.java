@@ -158,9 +158,8 @@ public final class GeneratedGraphInput {
 
   public String string() {
     int length = length();
-    int units = GeneratedInput.utf16Length(source, position, length);
-    bytes(2L * units);
-    String value = GeneratedInput.validatedString(source, position, length, units);
+    String value = GeneratedInput.decodeText(source, position, length, root.limits().maxStringBytes() - bytes);
+    bytes(2L * value.length());
     position += length;
     return value;
   }

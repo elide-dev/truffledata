@@ -215,11 +215,27 @@ and nested links. Accessors recognize a shared type by identity and check
 other definitions structurally. Nested contracts still require validation.
 Regenerate the Java contracts to pick up definition sharing.
 
-The generated Java decoders validate ASCII prefixes in blocks. When any
-byte has its high bit set, they resume strict UTF-8 decoding before that
-byte. A validated string with as many UTF-16 units as UTF-8 bytes is pure
-ASCII and can be copied directly. Decoding still charges the cumulative
-UTF-16 budget before constructing the Java string.
+For small message types the generator can decode a root or a repeated
+length-delimited child straight into a record. A singular child still needs
+merge storage because later occurrences can add fields. The cursor charges
+every occurrence, including discarded values. In a graph without maps,
+required fields or nonempty string and byte defaults those charges already
+bound the retained values. Other graphs keep the separate retained pass.
+Regenerate the contracts to use these changes.
+
+Each UTF-8 byte produces at most one UTF-16 code unit. Generated decoders
+check that upper bound against the remaining budget. Where the bound is
+too large, they validate and count exactly before allocating. Otherwise
+they can decode directly. On the JDK string path, a decoded U+FFFD
+triggers strict validation of the original bytes so a literal replacement
+character remains valid and a malformed sequence fails. For fields of at
+least 512 bytes with non-ASCII in the opening word, the decoder can
+recognize a short repeated block. It tries block sizes up to 64 bytes,
+makes at most one full shifted comparison, and requires an exact match
+before strictly validating and repeating the block. Other fields use
+the ordinary Java decoder. The cursor charges the actual UTF-16 length,
+including duplicate fields.
+
 Graph decoders return single-byte varints after checking the current
 region limit. Longer varints still check overflow and invalidate the
 reusable encoded size for redundant high zero groups.

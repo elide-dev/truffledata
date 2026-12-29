@@ -1,5 +1,6 @@
 package dev.elide.truffledata.protobuf;
 
+import dev.elide.truffledata.DataArray;
 import java.util.*;
 
 /**
@@ -7,6 +8,9 @@ import java.util.*;
  */
 final class GraphGenerator {
   private final Set<String> supported = new HashSet<>();
+
+  private final Set<String> retained = new HashSet<>();
+  private final Set<String> direct = new HashSet<>();
 
   GraphGenerator(List<ProtoPlan.Type> types) {
     for (var type : types) if (type.fields().size() <= 64) supported.add(type.name());
@@ -22,6 +26,45 @@ final class GraphGenerator {
               break;
             }
     } while (changed);
+
+    // The cursor charges every field slot, repeated element, byte array, string and unknown
+    // while parsing, even for discarded values. Without payload-bearing defaults the retained
+    // graph cannot exceed those totals. Keep exact retained accounting for maps and nonempty
+    // defaults, including every caller and child sharing a generated state with those types.
+    // Defer required-field checks too. A missing field may belong to a discarded oneof arm.
+    Map<String, List<String>> neighbors = new HashMap<>();
+    for (var type : types) {
+      if (!supported.contains(type.name())) continue;
+      if (type.mapEntry()) retained.add(type.name());
+      for (var field : type.fields()) {
+        if (field.required()
+            || field.map()
+            || (field.defaultValue() instanceof String text && !text.isEmpty())
+            || (field.defaultValue() instanceof DataArray bytes && bytes.size() != 0))
+          retained.add(type.name());
+        if (field.kind().message()) {
+          neighbors.computeIfAbsent(type.name(), k -> new ArrayList<>()).add(field.typeName());
+          neighbors.computeIfAbsent(field.typeName(), k -> new ArrayList<>()).add(type.name());
+        }
+      }
+    }
+    var pending = new ArrayDeque<>(retained);
+    while (!pending.isEmpty()) {
+      for (var neighbor : neighbors.getOrDefault(pending.removeFirst(), List.of()))
+        if (retained.add(neighbor)) pending.add(neighbor);
+    }
+    // Avoid growing already large generated methods. Only a root or a repeated message has
+    // a complete payload at this point. Singular children can still merge across occurrences.
+    for (var type : types)
+      if (supported.contains(type.name())
+          && !retained.contains(type.name())
+          && type.fields().size() <= 24) direct.add(type.name());
+  }
+
+  private boolean directChild(ProtoPlan.FieldPlan field) {
+    return field.repeated()
+        && field.kind() == ProtoPlan.Kind.MESSAGE
+        && direct.contains(field.typeName());
   }
 
   boolean supports(ProtoPlan.Type type) {
@@ -48,16 +91,18 @@ final class GraphGenerator {
     };
   }
 
-  private static String mutable(ProtoPlan.FieldPlan f) {
+  private static String mutable(ProtoPlan.FieldPlan f, boolean local) {
+    String nullable = local ? "" : "@org.jspecify.annotations.Nullable ";
     return f.repeated()
-        ? "java.util.@org.jspecify.annotations.Nullable ArrayList<Object>"
+        ? "java.util." + nullable + "ArrayList<Object>"
         : f.kind().message()
-            ? "@org.jspecify.annotations.Nullable " + state(f.typeName())
+            ? nullable + state(f.typeName())
             : storage(f);
   }
 
   private static String fallback(ProtoPlan.FieldPlan f, int i) throws Exception {
     if (f.repeated() || f.kind().message()) return "null";
+    if (f.defaultValue() instanceof String text && text.isEmpty()) return "\"\"";
     String type = type(f);
     String value =
         type.equals("Object") || type.equals("DataArray") || type.equals("String")
@@ -169,6 +214,7 @@ final class GraphGenerator {
   void append(StringBuilder out, ProtoPlan.Type type) throws Exception {
     if (!supported.contains(type.name())) return;
     if (supports(type)) record(out, type);
+    boolean trackRetained = retained.contains(type.name());
     var fields = type.fields();
     String state = state(type.name());
     out.append(" private static final class ")
@@ -176,11 +222,11 @@ final class GraphGenerator {
         .append(
             " { private final ProtoPlan plan; private long presence; private boolean"
                 + " invalidMapEnum;\n")
-        .append(" private long cellCount,byteCount;\n")
+        .append(trackRetained ? " private long cellCount,byteCount;\n" : "")
         .append(
             " private java.io.@org.jspecify.annotations.Nullable ByteArrayOutputStream unknown;\n");
     for (int i = 0; i < fields.size(); i++)
-      out.append(" private ").append(mutable(fields.get(i))).append(" f").append(i).append(";\n");
+      out.append(" private ").append(mutable(fields.get(i), false)).append(" f").append(i).append(";\n");
     out.append(" private ")
         .append(state)
         .append(
@@ -192,15 +238,47 @@ final class GraphGenerator {
       if (!fields.get(i).repeated() && !fields.get(i).kind().message())
         out.append(" f").append(i).append('=').append(fallback(fields.get(i), i)).append(";\n");
     out.append(
-            " }\n"
-                + " private void consume(dev.elide.truffledata.protobuf.GeneratedGraphInput"
-                + " input,int group,int depth) {\n")
-        .append(" int bodyStart=input.position();\n")
-        .append(
-            " while(input.remaining()) { int start=input.position(); int tag=input.tag();"
-                + " if((tag&7)==4) { if(group==0 || group!=(tag>>>3)) throw"
-                + " dev.elide.truffledata.protobuf.GeneratedGraphInput.invalid(\"Unexpected end"
-                + " group\"); return; } switch(tag) {\n");
+        " }\n"
+            + " private void consume(dev.elide.truffledata.protobuf.GeneratedGraphInput"
+            + " input,int group,int depth) {\n");
+    body(out, type, false);
+    if (direct.contains(type.name())) {
+      out.append(" private static ")
+          .append(message(type.name()))
+          .append(
+              " direct(ProtoPlan plan, dev.elide.truffledata.protobuf.GeneratedGraphInput input,int"
+                  + " depth) {\n")
+          .append(" input.message(")
+          .append(fields.size())
+          .append(",depth); long presence=0;\n")
+          .append(
+              " java.io.ByteArrayOutputStream unknown=null;\n");
+      for (int i = 0; i < fields.size(); i++)
+        out.append(' ')
+            .append(mutable(fields.get(i), true))
+            .append(" f")
+            .append(i)
+            .append('=')
+            .append(fallback(fields.get(i), i))
+            .append(";\n");
+      body(out, type, true);
+    }
+    out.append(" }\n");
+  }
+
+  // A complete message can be decoded and finished in a single method with local field
+  // storage. Both paths emit exactly the same wire handling and normalization.
+  private void body(StringBuilder out, ProtoPlan.Type type, boolean complete) throws Exception {
+    var fields = type.fields();
+    boolean trackRetained = retained.contains(type.name());
+    out.append(" int bodyStart=input.position();\n")
+        .append(" while(input.remaining()) { int start=input.position(); int tag=input.tag();");
+    if (!complete)
+      out.append(
+          " if((tag&7)==4) { if(group==0 || group!=(tag>>>3)) throw"
+              + " dev.elide.truffledata.protobuf.GeneratedGraphInput.invalid(\"Unexpected end"
+              + " group\"); return; }");
+    out.append(" switch(tag) {\n");
     for (int i = 0; i < fields.size(); i++) {
       var f = fields.get(i);
       out.append(" case ").append((f.number() << 3) | f.kind().wire).append(" -> {\n");
@@ -212,7 +290,14 @@ final class GraphGenerator {
         out.append(" if((presence&").append(mask).append("L)!=0) input.discardEncodedSize();\n");
       } else if (f.packed()) out.append(" input.discardEncodedSize();\n");
       if (f.map() || f.kind() == ProtoPlan.Kind.GROUP) out.append(" input.discardEncodedSize();\n");
-      if (f.kind().message()) {
+      if (directChild(f)) {
+        out.append(" int parent=input.limit(); int end=input.end(); input.limit(end); var value=")
+            .append(state(f.typeName()))
+            .append(".direct(plan.nested(")
+            .append(i)
+            .append("),input,depth+1); input.limit(parent);\n");
+        accept(out, type, i);
+      } else if (f.kind().message()) {
         if (!f.repeated()) select(out, type, i);
         out.append(" var child=");
         if (!f.repeated()) out.append("f").append(i).append("!=null?f").append(i).append(':');
@@ -249,20 +334,24 @@ final class GraphGenerator {
         out.append(" } input.limit(parent); }\n");
       }
     }
-    out.append(
-        " default -> unknown=input.unknown(unknown,start,tag,depth); } } if(group!=0) throw"
-            + " dev.elide.truffledata.protobuf.GeneratedGraphInput.invalid(\"Unterminated"
-            + " group\");\n");
+    out.append(" default -> unknown=input.unknown(unknown,start,tag,depth); } }");
+    if (!complete)
+      out.append(
+          " if(group!=0) throw"
+              + " dev.elide.truffledata.protobuf.GeneratedGraphInput.invalid(\"Unterminated"
+              + " group\");\n");
     if (fields.size() <= 32)
       out.append(
           " presence=(presence&0xffffffffL)" + " | ((input.position()-bodyStart+1L)<<32);\n");
-    out.append(" }\n");
-    out.append(" private ")
-        .append(message(type.name()))
-        .append(" finish(dev.elide.truffledata.protobuf.GeneratedGraphInput input,int depth) {\n")
-        .append(" cellCount=")
-        .append(fields.size())
-        .append("; byteCount=input.retainedBytes(0,unknown==null?0:unknown.size());\n");
+    if (!complete)
+      out.append(" }\n private ")
+          .append(message(type.name()))
+          .append(
+              " finish(dev.elide.truffledata.protobuf.GeneratedGraphInput input,int depth) {\n");
+    if (trackRetained)
+      out.append(" cellCount=")
+          .append(fields.size())
+          .append("; byteCount=input.retainedBytes(0,unknown==null?0:unknown.size());\n");
     if (type.mapEntry() && fields.get(1).kind().message())
       out.append(" if(f1==null) f1=new ")
           .append(state(fields.get(1).typeName()))
@@ -283,7 +372,7 @@ final class GraphGenerator {
             .append("==null) value")
             .append(i)
             .append("=EMPTY_REPEATED; else {\n");
-        if (!f.map()) {
+        if (trackRetained && !f.map()) {
           out.append(" cellCount=input.retainedCells(cellCount,f").append(i).append(".size());\n");
           if (!f.kind().message()) {
             if (f.kind() == ProtoPlan.Kind.STRING || f.kind() == ProtoPlan.Kind.BYTES) {
@@ -293,7 +382,7 @@ final class GraphGenerator {
             }
           }
         }
-        if (f.kind().message())
+        if (f.kind().message() && !directChild(f))
           out.append(" for(int index=0;index<f")
               .append(i)
               .append(".size();index++) { var child=((")
@@ -303,7 +392,7 @@ final class GraphGenerator {
               .append(".get(index)); f")
               .append(i)
               .append(".set(index,child.finish(input,depth+1));\n")
-              .append(f.map() ? "" : childFootprint("child"))
+              .append(trackRetained && !f.map() ? childFootprint("child") : "")
               .append(" }\n");
         out.append(" value")
             .append(i)
@@ -338,13 +427,14 @@ final class GraphGenerator {
             .append("==null?Missing.INSTANCE:f")
             .append(i)
             .append(".finish(input,depth+1);\n");
-        out.append(" if(f")
-            .append(i)
-            .append("!=null) {\n")
-            .append(childFootprint("f" + i))
-            .append(" }\n");
+        if (trackRetained)
+          out.append(" if(f")
+              .append(i)
+              .append("!=null) {\n")
+              .append(childFootprint("f" + i))
+              .append(" }\n");
       } else {
-        footprint(out, f, "f" + i, false);
+        if (trackRetained) footprint(out, f, "f" + i, false);
         if (!f.explicitPresence()) {
           String zero =
               switch (type(f)) {
@@ -377,7 +467,7 @@ final class GraphGenerator {
               fields.get(i).repeated() || fields.get(i).kind().message()
                   ? "value" + i
                   : storedValue(fields.get(i), i));
-    out.append("); } }\n");
+    out.append("); }\n");
   }
 
   private static String childFootprint(String child) {
@@ -401,7 +491,7 @@ final class GraphGenerator {
           .append(".size());\n");
   }
 
-  private static void record(StringBuilder out, ProtoPlan.Type schema) {
+  private void record(StringBuilder out, ProtoPlan.Type schema) {
     var fields = schema.fields();
     String name = message(schema.name());
     out.append(" public static final class ")
@@ -466,9 +556,14 @@ final class GraphGenerator {
         .append(name)
         .append(
             " decode(ProtoPlan plan,byte[] wire) { var input=new"
-                + " dev.elide.truffledata.protobuf.GeneratedGraphInput(plan,wire); var state=new ")
-        .append(state(schema.name()))
-        .append("(plan,input,1); state.consume(input,0,1); return state.finish(input,1); }\n }\n");
+                + " dev.elide.truffledata.protobuf.GeneratedGraphInput(plan,wire); ");
+    if (direct.contains(schema.name()))
+      out.append("return ").append(state(schema.name())).append(".direct(plan,input,1);");
+    else
+      out.append("var state=new ")
+          .append(state(schema.name()))
+          .append("(plan,input,1); state.consume(input,0,1); return state.finish(input,1);");
+    out.append(" }\n }\n");
   }
 
   static void header(StringBuilder out, List<ProtoPlan.Type> definitions) {

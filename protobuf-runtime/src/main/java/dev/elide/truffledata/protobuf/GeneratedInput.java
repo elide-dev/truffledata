@@ -93,18 +93,48 @@ public final class GeneratedInput {
 
   public String string() {
     int length = length();
-    int units = utf16Length(source, position, length);
-    chargeBytes(2L * units);
-    String value = validatedString(source, position, length, units);
+    String value = decodeText(source, position, length, plan.limits().maxStringBytes() - stringBytes);
+    chargeBytes(2L * value.length());
     position += length;
     return value;
   }
 
-  // Every non-ASCII scalar uses fewer UTF-16 units than UTF-8 bytes. After validation
-  // and budget accounting, the ASCII case can copy directly without a second scan.
-  static String validatedString(byte[] source, int start, int count, int units) {
-    return new String(
-        source, start, count, units == count ? StandardCharsets.ISO_8859_1 : StandardCharsets.UTF_8);
+  static String decodeText(byte[] source, int start, int count, long remaining) {
+    // Each input byte contributes at most one UTF-16 unit. If that upper bound
+    // would exceed the budget, validate and count exactly before allocating.
+    if (2L * count > remaining) {
+      if (2L * utf16Length(source, start, count) > remaining)
+        throw bad("Generated payload budget exceeded");
+      return new String(source, start, count, StandardCharsets.UTF_8);
+    }
+    if (count >= 512) {
+      String repeated = repeatedText(source, start, count);
+      if (repeated != null) return repeated;
+    }
+    // The UTF-8 constructor replaces every malformed sequence with U+FFFD.
+    // Only a decoded replacement character (possibly literal) needs a second pass.
+    String value = new String(source, start, count, StandardCharsets.UTF_8);
+    if (value.indexOf('\ufffd') >= 0) utf16Length(source, start, count);
+    return value;
+  }
+
+  // A short repeated Unicode block only needs one conversion. Limit the prefix
+  // search and attempt at most one full comparison. A near match or an ordinary
+  // string falls back to the general decoder. No input survives the call.
+  private static @Nullable String repeatedText(byte[] source, int start, int count) {
+    long prefix = (long) WORD.get(source, start);
+    if ((prefix & HIGH_BITS) == 0) return null; // Already cheap in the JDK.
+    for (int width = 1; width <= 64; width++) {
+      if ((long) WORD.get(source, start + width) != prefix || count % width != 0) continue;
+      int end = start + count;
+      if (!java.util.Arrays.equals(source, start, end - width, source, start + width, end))
+        return null;
+      // Equal shifted ranges prove every block is identical. A valid UTF-8 field
+      // must start with a non-continuation, so each block ends at a scalar boundary.
+      utf16Length(source, start, width);
+      return new String(source, start, width, StandardCharsets.UTF_8).repeat(count / width);
+    }
+    return null;
   }
 
   static int utf16Length(byte[] source, int start, int count) {

@@ -287,6 +287,44 @@ class GeneratedGraphTest {
   }
 
   @Test
+  void repeatedMessagesFinishIndependentlyAndSingularOccurrencesStillMerge() {
+    var plan = model().type(PREFIX + "ProjectedTree");
+    var access = new TruffleDataContracts.Access_truffledata$lossless$ProjectedTree(plan);
+    byte[] first = concat(new byte[] {8, 1}, region(3, new byte[] {3, 4}), new byte[] {64, 2});
+    byte[] second = region(2, new byte[] {65});
+    byte[] nested =
+        concat(region(4, first), region(4, second), region(5, first), region(5, second));
+    byte[] wire = concat(region(5, nested), region(5, new byte[] {8, (byte) 128, 0}));
+    var row = access.decode(wire);
+    equivalent(plan, wire, row);
+    byte[] encoded = row.encode();
+    Arrays.fill(wire, (byte) 0);
+    assertArrayEquals(encoded, row.encode());
+    var parent =
+        (TruffleDataContracts.Message_truffledata$lossless$ProjectedTree) row.get_children().get(0);
+    var merged = (ProtoAccess) parent.get_child();
+    assertEquals(1L, merged.getLong(0));
+    assertEquals("A", merged.get(1));
+    assertEquals("", ((ProtoAccess) parent.get_children().get(0)).get(1));
+    assertEquals(0L, ((ProtoAccess) parent.get_children().get(1)).getLong(0));
+    assertThrows(ContractViolation.class, () -> access.decode(region(5, new byte[] {12})));
+    assertThrows(
+        ContractViolation.class,
+        () -> access.decode(concat(region(5, new byte[] {8}), new byte[] {8, 1})));
+    var shallow =
+        new TruffleDataContracts.Access_truffledata$lossless$ProjectedTree(
+            model(Limits.DEFAULT, 2, 1000).type(plan.name()));
+    assertThrows(ContractViolation.class, () -> shallow.decode(region(5, region(5, new byte[0]))));
+    var limited =
+        new TruffleDataContracts.Access_truffledata$lossless$ProjectedTree(
+            model(new Limits(1024, 256, 262144, 2), 8, 1000).type(plan.name()));
+    assertDoesNotThrow(() -> limited.decode(region(5, second)));
+    assertThrows(
+        ContractViolation.class,
+        () -> limited.decode(concat(region(5, second), region(5, second))));
+  }
+
+  @Test
   void concreteGraphsMatchGenericAndStockAndOwnTheirStorage() throws Exception {
     var plan = model().type(PREFIX + "Sample");
     var access = new TruffleDataContracts.Access_truffledata$lossless$Sample(plan);
@@ -605,6 +643,93 @@ class GeneratedGraphTest {
     byte[] truncated = region(15, concat(new byte[31], new byte[] {(byte) 0xc2}));
     byte[] next = {(byte) 0xa0, 1, 1};
     assertThrows(ContractViolation.class, () -> access.decode(concat(truncated, next)));
+  }
+
+  @Test
+  void generatedTextDistinguishesLiteralReplacementFromMalformedInput() {
+    var plan = model().type(PREFIX + "Sample");
+    String literal = "x\ufffd😀";
+    byte[] bytes = literal.getBytes(StandardCharsets.UTF_8);
+    byte[] wire = concat(varint(bytes.length), bytes);
+    assertEquals(literal, new GeneratedInput(plan, wire).string());
+    assertEquals(literal, new GeneratedGraphInput(plan, wire).string());
+    for (byte[] suffix :
+        List.of(
+            new byte[] {(byte) 0xff},
+            new byte[] {(byte) 0xc0, (byte) 0x80},
+            new byte[] {(byte) 0xed, (byte) 0xa0, (byte) 0x80},
+            new byte[] {(byte) 0xf0, (byte) 0x90})) {
+      byte[] bad = concat(varint(bytes.length + suffix.length), bytes, suffix);
+      assertThrows(ContractViolation.class, () -> new GeneratedInput(plan, bad).string());
+      assertThrows(ContractViolation.class, () -> new GeneratedGraphInput(plan, bad).string());
+    }
+    var tight =
+        model(new Limits(1024, 256, 262144, 2L * literal.length()), 8, 1000)
+            .type(PREFIX + "Sample");
+    byte[] pair = concat(wire, wire);
+    var flat = new GeneratedInput(tight, pair);
+    var graph = new GeneratedGraphInput(tight, pair);
+    assertEquals(literal, flat.string());
+    assertEquals(literal, graph.string());
+    assertThrows(ContractViolation.class, flat::string);
+    assertThrows(ContractViolation.class, graph::string);
+  }
+
+  @Test
+  void repeatedUnicodeBlocksMustMatchAcrossTheEntireField() {
+    var plan = model().type(PREFIX + "Sample");
+    for (String block : List.of("é", "中", "😀", "xλ\ufffd", "α" + "b".repeat(62))) {
+      String repeated = block.repeat(300);
+      byte[] payload = repeated.getBytes(StandardCharsets.UTF_8);
+      byte[] wire = concat(varint(payload.length), payload);
+      String original = new GeneratedInput(plan, wire).string();
+      assertEquals(repeated, original);
+      assertEquals(repeated, new GeneratedGraphInput(plan, wire).string());
+      // A matching prefix is insufficient. A late change can be valid or malformed.
+      wire[wire.length - 1] ^= 1;
+      String changed = new String(wire, wire.length - payload.length, payload.length,
+          StandardCharsets.UTF_8);
+      assertNotEquals(original, changed);
+      assertEquals(changed, new GeneratedGraphInput(plan, wire).string());
+      wire[wire.length - 1] = (byte) 0xff;
+      assertThrows(ContractViolation.class, () -> new GeneratedInput(plan, wire).string());
+      assertEquals(repeated, original);
+    }
+    byte[] bad = new byte[1024];
+    Arrays.fill(bad, (byte) 0x80);
+    byte[] wire = concat(varint(bad.length), bad);
+    assertThrows(ContractViolation.class, () -> new GeneratedGraphInput(plan, wire).string());
+  }
+
+  @Test
+  void generatedLongTextPreservesScalarsAndRejectsMalformedFinalWords() {
+    var plan = model().type(PREFIX + "Sample");
+    for (int base = 0; base <= Character.MAX_CODE_POINT; base += 1024) {
+      StringBuilder text = new StringBuilder("λ");
+      for (int cp = base; cp < base + 1024; cp++)
+        if (cp < Character.MIN_SURROGATE || cp > Character.MAX_SURROGATE)
+          text.appendCodePoint(cp);
+      byte[] payload = text.toString().getBytes(StandardCharsets.UTF_8);
+      byte[] wire = concat(varint(payload.length), payload);
+      assertEquals(text.toString(), new GeneratedGraphInput(plan, wire).string());
+    }
+    byte[] prefix = "中".repeat(171).getBytes(StandardCharsets.UTF_8);
+    for (int pad = 0; pad < 8; pad++) {
+      for (byte[] suffix :
+          List.of(
+              new byte[] {(byte) 0xc2},
+              new byte[] {(byte) 0xe0, (byte) 0x80, (byte) 0x80},
+              new byte[] {(byte) 0xed, (byte) 0xa0, (byte) 0x80},
+              new byte[] {(byte) 0xf0, (byte) 0x90, (byte) 0x80},
+              new byte[] {(byte) 0xf4, (byte) 0x90, (byte) 0x80, (byte) 0x80},
+              new byte[] {(byte) 0xf8, (byte) 0x90, (byte) 0x80, (byte) 0x80})) {
+        byte[] payload = concat(prefix, new byte[pad], suffix);
+        // Treat a trailing continuation outside the declared field as inaccessible.
+        byte[] wire = concat(varint(payload.length), payload, new byte[] {(byte) 0x80});
+        assertThrows(ContractViolation.class, () -> new GeneratedGraphInput(plan, wire).string());
+        assertThrows(ContractViolation.class, () -> new GeneratedInput(plan, wire).string());
+      }
+    }
   }
 
   @Test
