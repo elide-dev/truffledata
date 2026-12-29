@@ -12,7 +12,7 @@ HTTP = ROOT / "benchmarks/http"
 NATIVE = ROOT / "http/native"
 LIB = NATIVE / "src/lib.rs"
 CAPACITIES = (2, 4, 8)
-ORIGINAL = b"fields: smallvec::SmallVec<[(Span, Span); 2]>,"
+ORIGINAL = b"fields: smallvec::SmallVec<[(Span, Span); 4]>,"
 
 
 def stage(output):
@@ -49,7 +49,7 @@ def stage(output):
         for source, data in snapshot.items():
             if source == LIB:
                 data = data.replace(
-                    ORIGINAL, ORIGINAL.replace(b"2", str(capacity).encode())
+                    ORIGINAL, ORIGINAL.replace(b"4", str(capacity).encode())
                 )
             target = tree / source.relative_to(ROOT)
             target.parent.mkdir(parents=True, exist_ok=True)

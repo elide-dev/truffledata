@@ -19,7 +19,10 @@ pub enum Kind {
     Request,
     Response,
 }
-type Span = Range<u32>;
+// Each offset is bounded by the capped prefix, including a one-past-end
+// offset. Four inline fields cost the same 32 bytes as two pairs of u32 ranges.
+const _: () = assert!(MAX_BYTES < u16::MAX as usize);
+type Span = Range<u16>;
 #[derive(Debug, PartialEq, Eq)]
 enum Start {
     Request(Span, Span),
@@ -37,7 +40,7 @@ pub struct Head<'a> {
     bytes: &'a [u8],
     minor: u8,
     start: Start,
-    fields: smallvec::SmallVec<[(Span, Span); 2]>,
+    fields: smallvec::SmallVec<[(Span, Span); 4]>,
     keep_alive: bool,
 }
 impl<'a> Head<'a> {
@@ -73,7 +76,7 @@ fn view<'a>(b: &'a [u8], r: &Span) -> &'a [u8] {
     &b[r.start as usize..r.end as usize]
 }
 fn span(base: usize, r: ntex_httparse::SlicePos) -> Span {
-    (base + r.start) as u32..(base + r.end) as u32
+    (base + r.start) as u16..(base + r.end) as u16
 }
 
 /// Supply the entire growing, immutable prefix of one message on each call.
@@ -88,7 +91,7 @@ pub struct Parser {
     base: usize,
     start: Option<Start>,
     minor: u8,
-    fields: smallvec::SmallVec<[(Span, Span); 2]>,
+    fields: smallvec::SmallVec<[(Span, Span); 4]>,
     close: bool,
     keep: bool,
 }
@@ -148,7 +151,7 @@ impl Parser {
                     }
                     // Preserve the original reason, including non-UTF8 bytes.
                     let reason = if line.len() > 12 {
-                        13..line.len() as u32
+                        13..line.len() as u16
                     } else {
                         0..0
                     };
@@ -256,7 +259,7 @@ mod tests {
             ),
             (
                 Kind::Response,
-                b"HTTP/1.1 404 Not Found\r\nSet-Cookie: a\r\nSet-Cookie: b\r\n\r\n",
+                b"HTTP/1.1 404 Not Found\r\nSet-Cookie: a\r\nSet-Cookie: b\r\nX: 1\r\nY: 2\r\nZ: 3\r\n\r\n",
             ),
         ] {
             let reference = Parser::new(kind).parse(msg).unwrap().unwrap();
@@ -266,6 +269,42 @@ mod tests {
                 assert_eq!(p.parse(msg).unwrap().unwrap(), reference);
             }
         }
+    }
+    #[test]
+    fn inline_fields_and_reset() {
+        let mut parser = Parser::new(Kind::Response);
+        for count in [4, 5, 4] {
+            let msg = format!("HTTP/1.1 200 OK\r\n{}\r\n", "X: a\r\n".repeat(count));
+            let head = parser.parse(msg.as_bytes()).unwrap().unwrap();
+            assert_eq!(head.fields().len(), count);
+            assert!(
+                head.fields()
+                    .all(|(name, value)| name == b"X" && value == b"a")
+            );
+            assert_eq!(head.fields.spilled(), count > 4);
+        }
+    }
+    #[test]
+    fn index_at_head_limit() {
+        let mut wire = b"HTTP/1.1 200 OK\r\nX: ".to_vec();
+        wire.resize(MAX_BYTES - b"\r\nY: z\r\n\r\n".len(), b'a');
+        wire.extend_from_slice(b"\r\nY: z\r\n\r\nbody");
+        let mut words = [0u32; 16];
+        // SAFETY: Both arrays are live and disjoint for the lengths passed.
+        let n = unsafe {
+            ffi::td_http_index_v1(
+                wire.as_ptr(),
+                wire.len() as u32,
+                1,
+                words.as_mut_ptr(),
+                words.len() as u32,
+            )
+        };
+        let end = MAX_BYTES as u32;
+        assert_eq!(n, MAX_BYTES as i32);
+        assert_eq!(&words[..8], &[1, 1, 200, 0, 0, 13, 15, 2]);
+        assert_eq!(&words[8..12], &[17, 18, 20, end - 10]);
+        assert_eq!(&words[12..], &[end - 8, end - 7, end - 5, end - 4]);
     }
     #[test]
     fn framing_boundary() {

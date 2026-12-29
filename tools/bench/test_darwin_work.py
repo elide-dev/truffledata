@@ -11,11 +11,11 @@ class DarwinWorkTest(unittest.TestCase):
     def test_http_staged_labels(self):
         cases = {c.name: c for c in matrix()}
         response = variants(cases["response-106"], True, False, False)
-        self.assertEqual(response.rivals, ("batch", "httparse", "httparse-4", "httparse-8"))
-        for label in response.order(0):
+        self.assertEqual(response.rivals, ("batch-2", "httparse-4", "httparse-2", "httparse-8"))
+        for label in response.order(0) + cases["response-106"].order(0):
             image, engine = resolve(Path("images"), "http", label)
             self.assertEqual(engine, label.split("-")[0])
-            self.assertEqual(image.name, "http-" + (label.split("-")[1:] or ["2"])[0])
+            self.assertEqual(image.name, "http-" + (label.split("-")[1:] or ["4"])[0])
         self.assertEqual(variants(cases["data-9"], True, True, False), cases["data-9"])
         case = cases["data-9"]
         n = 600_000_000
