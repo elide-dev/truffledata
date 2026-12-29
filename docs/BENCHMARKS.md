@@ -298,6 +298,14 @@ the same typed projection. Compare `simdjson-generic-runtime-plan` and
 arms share their decoder and access nodes. Its ordinary runtime fixture
 builds a language-aware plan. That setup can affect process memory.
 
+The two planned JSON wrapper engines and both plan-open paths use one
+limit-1 conversion library per expression. Append `-shared` to a planned
+wrapper name to reproduce the earlier reader, or `-split3` to test a larger
+cache. The `-split1` names remain aliases. Untyped interop keeps its original
+shared conversion library. The paired JSON runner reports planned wrapper
+cells as unpaired across reader versions. This change affects the benchmark
+consumer, so compare parsers with the same reader on both sides.
+
 ### Profiling a close comparison
 
 Build the score images first and save them outside Bazel's output tree.
@@ -397,7 +405,7 @@ run_apple_bench --split --case json-generic-peak --case json-generic-ingest \
 run_apple_bench --case full-peak --case full-heap --case full-resident --case full-plan-open \
   --case text-ascii-256-resident --case text-ascii-4096-resident --output runs/protobuf
 python3 tools/bench/darwin_profile.py --images images --scores runs/dispatch --output profiles/dispatch \
-  --cell json-generic-peak=simdjson-generic-static,simdjson-generic-static-split1
+  --cell json-generic-peak=simdjson-generic-static,simdjson-generic-static-shared
 python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --output profiles/memory.json \
   --tiers --cell full-peak=generated-static,stock
 ```

@@ -204,6 +204,8 @@ public final class JsonComparison {
       System.out.println("json-controls-v1");
     } else if (args.length == 1 && args[0].equals("--mixed-plan-version")) {
       System.out.println("mixed-plan-v1");
+    } else if (args.length == 1 && args[0].equals("--planned-reader-version")) {
+      System.out.println("per-site-v1");
     } else if (args.length == 1 && args[0].equals("--static-plan-version")) {
       System.out.println("scalar-plan-v1");
     } else if (args.length == 1 && args[0].equals("--typed-smoke")) {
@@ -441,16 +443,30 @@ public final class JsonComparison {
     }
   }
 
-  // Explicit opt-in controls. Only the value conversion caches differ within each group.
+  // Explicit controls keep the historical reader available on the same image.
   private static String genericBase(String engine) {
     return switch (engine) {
-      case "simdjson-generic-static-split1", "simdjson-generic-static-split3" ->
+      case "simdjson-generic-static-shared", "simdjson-generic-static-split1", "simdjson-generic-static-split3" ->
           "simdjson-generic-static";
-      case "simdjson-generic-runtime-plan-split1", "simdjson-generic-runtime-plan-split3" ->
+      case "simdjson-generic-runtime-plan-shared", "simdjson-generic-runtime-plan-split1",
+          "simdjson-generic-runtime-plan-split3" ->
           "simdjson-generic-runtime-plan";
       case "simdjson-generic-interop-split1", "simdjson-generic-interop-split3" ->
           "simdjson-generic-interop";
       default -> engine;
+    };
+  }
+
+  private static JsonFixture.MixedReader mixedReader(String engine) {
+    // One value library per expression keeps unrelated receivers out of each other's cache.
+    // Untyped tape, scoped guest text and the other consumers keep their original controls.
+    return switch (engine) {
+      case "simdjson-generic-static", "simdjson-generic-runtime-plan", "plan-open",
+          "simdjson-generic-static-split1", "simdjson-generic-runtime-plan-split1",
+          "simdjson-generic-interop-split1" -> new JsonFixture.SplitInteropReader(1);
+      case "simdjson-generic-static-split3", "simdjson-generic-runtime-plan-split3",
+          "simdjson-generic-interop-split3" -> new JsonFixture.SplitInteropReader(3);
+      default -> new JsonFixture.InteropReader();
     };
   }
 
@@ -930,9 +946,7 @@ public final class JsonComparison {
       super(ComparisonLanguage.current());
       this.name = "GenericReads[" + engine + "]";
       String base = genericBase(engine);
-      reader = engine.equals(base)
-          ? new JsonFixture.InteropReader()
-          : new JsonFixture.SplitInteropReader(engine.endsWith("-split1") ? 1 : 3);
+      reader = mixedReader(engine);
       typedPlan = mode == PLANNED && !engine.equals("plan-open") ? mixedPlan(base) : null;
       prepared = mode == PREPARED || engine.equals(LENT) ? new MemberReads() : null;
       guestView = engine.equals(GUEST);

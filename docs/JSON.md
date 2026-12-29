@@ -409,6 +409,15 @@ the sign of a negative zero.
 
 ## Guest interop
 
+When writing a Truffle guest for typed records, give each expression its
+own cached `InteropLibrary` for converting the result of a member read.
+A single conversion cache shared by numbers, strings, arrays and booleans
+can exhaust its receiver limit. The [mixed reader](../benchmarks/comparison/JsonFixture.java)
+uses `createDispatched(1)` per conversion site. In the [Apple silicon
+comparison](../benchmarks/results/arm64-20261229/#json), this reduced time
+and Java allocations for planned reads at the cost of higher peak RSS.
+The untyped tape showed little change.
+
 `TapeValue` exports `InteropLibrary`. It is read-only: no member or element writes,
 removals or invocations. Every message checks liveness and thread first.
 
