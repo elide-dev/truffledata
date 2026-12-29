@@ -33,9 +33,9 @@ class DarwinWorkTest(unittest.TestCase):
             self.assertEqual(case.order(0)[::-1], case.order(1))
             for base in ("static", "runtime-plan", "interop"):
                 engine = "simdjson-generic-" + base
-                self.assertIn(engine, case.rivals)
-                for n in ("1", "3"):
-                    self.assertIn(engine + "-split" + n, case.candidates)
+                self.assertIn(engine if base == "interop" else engine + "-shared", case.rivals)
+                self.assertIn(engine + "-split1" if base == "interop" else engine, case.candidates)
+                self.assertIn(engine + "-split3", case.candidates)
             self.assertEqual(variants(c, False, False, True), c)
 
     def test_counters(self):

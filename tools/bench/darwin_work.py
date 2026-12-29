@@ -35,11 +35,13 @@ def variants(case, sweep, split, vector):
         rivals = tuple(r for r in case.rivals if r != "simdjson-java" or vector)
         if split:
             paths = ("simdjson-generic-static", "simdjson-generic-runtime-plan", "simdjson-generic-interop")
-            alternatives = tuple(path + "-split" + n for path in paths for n in ("1", "3"))
+            # Both planned paths use per-site limit 1 by default. Interop keeps the shared reader.
+            alternatives = paths[:2] + (paths[2] + "-split1",) + tuple(path + "-split3" for path in paths)
+            controls = tuple(path + "-shared" for path in paths[:2]) + (paths[2],)
             extra = ("simdjson-generic-projected",)
             if case.name.endswith("ingest"):
                 extra += ("simdjson-generic-projected-runtime", "simdjson-generic-prepared")
-            return replace(case, candidates=alternatives + extra, rivals=paths + rivals)
+            return replace(case, candidates=alternatives + extra, rivals=controls + rivals)
         return replace(case, rivals=rivals)
     return case
 

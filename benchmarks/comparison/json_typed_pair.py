@@ -134,6 +134,14 @@ if shard in (4, 5):
             workloads[engine], checksums[engine] = ('json-scalar', 35984) if shard == 4 else ('json-generic', 38219)
         if not has_static_plan(binary['baseline']):
             candidate_only.update(additions)
+        elif shard == 5:
+            # The conversion cache layout belongs to the reader. Do not credit a fixture
+            # change to the parser when comparing against a historical image.
+            def per_site(path):
+                return has_version(path, '--planned-reader-version', 'per-site-v1')
+
+            if per_site(binary['baseline']) != per_site(binary['candidate']):
+                candidate_only.update(additions)
 # Older releases predate these probes. Only compare matching engines, preserving the original
 # retained tape, owned decode, and sparse numeric cells on both images.
 if shard in (5, 6, 8):
