@@ -16,6 +16,14 @@ public final class GeneratedInput {
       MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
   private static final long ONES = 0x0101010101010101L;
   private static final long HIGH_BITS = 0x8080808080808080L;
+  // On AArch64 let the JDK UTF-8 constructor handle ASCII without a separate scan.
+  // Native Image builds on the target architecture, so this choice folds into the image.
+  @SuppressWarnings("TruffleHostValueInImageHeap")
+  private static final boolean SCAN_ASCII =
+      switch (System.getProperty("os.arch", "").toLowerCase(java.util.Locale.ROOT)) {
+        case "aarch64", "arm64" -> false;
+        default -> true;
+      };
   private static final byte[] EMPTY = new byte[0];
   private final byte[] source;
   private final ProtoPlan plan;
@@ -113,7 +121,7 @@ public final class GeneratedInput {
     if (count >= 128) {
       if (((long) WORD.get(source, start) & HIGH_BITS) == 0) {
         // Only a fully checked ASCII region can use the single-byte bulk copy.
-        if (asciiEnd(source, start, start + count) == start + count)
+        if (SCAN_ASCII && asciiEnd(source, start, start + count) == start + count)
           return new String(source, start, count, StandardCharsets.ISO_8859_1);
       } else {
         String repeated = repeatedText(source, start, count);
