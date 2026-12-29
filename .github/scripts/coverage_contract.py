@@ -55,6 +55,7 @@ ACCESS_SOURCES = (
     f'json/src/main/java/dev/elide/truffledata/json/{name}.java' for name in (
         'DuplicateKeyPolicy', 'JsonCellsRoute', 'JsonCodec', 'JsonDecoder', 'JsonFormatOptions',
         'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan', 'JsonStaticPlan',
+        'JsonReader', 'JsonWriter', 'TapeJsonReader', 'TextJsonReader',
         'JsonSession', 'JsonStream', 'JsonStreamOptions', 'JsonSvm', 'SurrogatePolicy',
         # JvmSessionBackend was missing before Task 4 (test_coverage_contract failed on it).
         'JvmSessionBackend', 'JvmTypedOwner', 'SvmTypedOwner', 'SvmJsonMessage',

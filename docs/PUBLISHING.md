@@ -4,7 +4,8 @@ The current build packages forty-three libraries and a dependency-management BOM
 
 | Coordinate | Contents |
 | --- | --- |
-| `dev.elide:truffledata-core:<version>` | Schema, batches, interop, dynamic/static records, specialized access |
+| `dev.elide:truffledata-core:<version>` | Schemas, batches, records and sequences |
+| `dev.elide:truffledata-truffle:<version>` | Truffle exports and guest interop for records, tapes and protobuf |
 | `dev.elide:truffledata-jdbc:<version>` | JDBC adapter; depends on core |
 | `dev.elide:truffledata-jdbc-sqlite:<version>` | Xerial SQLite integration; depends on JDBC, core and sqlite-jdbc |
 | `dev.elide:truffledata-jdbc-mysql:<version>` | Connector/J integration; depends on JDBC, core and mysql-connector-j |
@@ -45,7 +46,7 @@ The current build packages forty-three libraries and a dependency-management BOM
 | `dev.elide:truffledata-toml:<version>` | [TOML 1.1](TOML.md) reader, writer and native classifiers |
 | `dev.elide:truffledata-toml-bindings:<version>` | Generated TOML bindings for JVM FFM and Native Image |
 | `dev.elide:truffledata-bom:<version>` | POM-only dependency management for the tested libraries, drivers and runtime |
-| `dev.elide:truffledata-protobuf-runtime:<version>` | Stock-free plans, codecs, runtime descriptor compilation and generated-record support; core, Gson and Truffle dependencies |
+| `dev.elide:truffledata-protobuf-runtime:<version>` | Stock-free plans, codecs, runtime descriptor compilation and generated records. Depends on core and JSON. String input needs no native library. |
 | `dev.elide:truffledata-protobuf:<version>` | Optional Message/descriptor compatibility bridge and build-time contract generator; depends on protobuf-runtime, protobuf-java and protobuf-java-util |
 
 All artifacts require Java 25 and currently target Elide GraalVM `25.7.0-elide.16`. They do not bundle GraalVM, guest languages, JDBC drivers, annotation processors, or test libraries. Select the runtime and guest languages in the embedding application. The driver integration artifacts declare their upstream drivers transitively; generic JDBC remains driver independent. JSpecify annotations and the Truffle API are compile dependencies. Release dependencies are checked against `maven_install.json` by `//tools/release:test`.

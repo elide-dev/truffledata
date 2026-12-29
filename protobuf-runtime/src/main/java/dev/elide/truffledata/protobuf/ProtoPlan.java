@@ -1,6 +1,7 @@
 package dev.elide.truffledata.protobuf;
 
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.json.JsonMessage;
 import java.nio.ByteBuffer;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
@@ -534,6 +535,19 @@ public final class ProtoPlan {
   /** Explicit allowlist for Any payloads; no descriptor discovery or network resolution. */
   public ProtoRow parseJson(String json, List<ProtoPlan> anyTypes) {
     return ProtoJson.decode(this, json, anyTypes);
+  }
+
+  /**
+   * Map a validated JSON document directly to an owned row while its native owner is open.
+   * The document remains caller-owned. The input budget is half the wire limit in UTF-8 bytes.
+   */
+  public ProtoRow parseJsonMessage(JsonMessage message) {
+    return ProtoJson.decode(this, message, List.of());
+  }
+
+  /** Map a borrowed document with an explicit allowlist of Any payload schemas. */
+  public ProtoRow parseJsonMessage(JsonMessage message, List<ProtoPlan> anyTypes) {
+    return ProtoJson.decode(this, message, anyTypes);
   }
 
   /** Decode directly into a durable owning slab; no native library is needed. */

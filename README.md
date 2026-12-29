@@ -105,14 +105,15 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 
 | Artifact | Purpose |
 | --- | --- |
-| `truffledata-core` | Schemas, batches, static/dynamic objects, sequences and interop |
+| `truffledata-core` | Schemas, batches, records and sequences |
+| `truffledata-truffle` | Guest interop, Truffle exports and language integration for records, tapes and protobuf |
 | `truffledata-jdbc` | Driver-independent JDBC ingestion and query contracts |
 | `truffledata-jdbc-sqlite` | Native SQLite integration |
 | `truffledata-jdbc-mysql` | MySQL Connector/J integration |
 | `truffledata-jdbc-postgresql` | pgJDBC integration |
 | `truffledata-grpc`, `truffledata-grpc-bindings` | Experimental [grpc-java server adapter](docs/GRPC.md) and native message framing |
 | `truffledata-http` | Experimental [HTTP/1 heads and HTTP/2 frame prefixes](http/), JVM FFM and static Native Image |
-| `truffledata-protobuf-runtime` | Stock-free protobuf plans, slab codecs and generated-record support |
+| `truffledata-protobuf-runtime` | Stock-free protobuf plans, slab codecs, generated records and [ProtoJSON](docs/CONTRACTS.md#descriptor-free-text-input) via `truffledata-json` |
 | `truffledata-protobuf` | Protobuf host compatibility, runtime schema compilation and contract generation |
 | `truffledata-protobuf-buffa` | Native slab decoding, projections and reusable borrowed sessions |
 | `truffledata-protobuf-buffa-bindings` | Myna bindings, pulled in by the Buffa adapter |
@@ -120,7 +121,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-cells` | Myna's Truffle cells runtime, pulled in by the opt-in `*-cells` routes |
 | `truffledata-tape` | Shared values, sinks, snapshots and typed records for JSON, YAML and TOML, with the Myna value ABI |
 | `truffledata-tape-jvm` | JVM FFM tape reader, pulled in by the JSON JVM backend; keep it off native-image classpaths |
-| `truffledata-json` | Native simdjson JSON sessions, messages, streams, typed plans and the static SVM backend |
+| `truffledata-json` | [Java JSON codec](docs/JSON.md#streaming-json-and-protojson), native simdjson sessions, messages, streams, typed plans and the static SVM backend |
 | `truffledata-json-jvm` | JVM FFM backend for JSON; keep it off native-image classpaths |
 | `truffledata-json-bindings` | Myna JSON bindings, pulled in by the JSON adapter |
 | `truffledata-json-cells` | Opt-in: the JSON document decode through Myna Truffle cells (`-Dtruffledata.json.cells=true`) |

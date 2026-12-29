@@ -13,8 +13,8 @@ case "${1:-jvm}" in
   native) backend=bemo-native-image; main=Native ;;
   *) echo "usage: $0 [jvm|native]" >&2; exit 1 ;;
 esac
-modules=(core tape truffle protobuf protobuf-runtime grpc-bindings grpc)
-"${BAZEL:-bazelisk}" build --config=local //samples/grpc //tools/release:{core,tape,truffle,protobuf,protobuf-runtime,grpc-bindings,grpc}_binary //tools/release:grpc
+modules=(core tape json json-bindings truffle protobuf protobuf-runtime grpc-bindings grpc)
+"${BAZEL:-bazelisk}" build --config=local //samples/grpc //tools/release:{core,tape,json,json-bindings,truffle,protobuf,protobuf-runtime,grpc-bindings,grpc}_binary //tools/release:grpc
 mvn -q -f samples/grpc/bemo/pom.xml "-Dplatform=$platform" "-Dbackend=$backend" \
   org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath "-Dmdep.outputFile=$tmp/cp"
 # Use the sample application and its external libraries with the staged Maven JARs.

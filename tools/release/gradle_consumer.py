@@ -99,7 +99,7 @@ tasks.register('verifyMetadata') {
     doLast {
         def paths = [configurations.compileClasspath, configurations.sources, configurations.javadoc,
                      configurations.tomlNative, configurations.arrowNative, configurations.grpcNative, configurations.httpNative]
-            .collectMany { it.files }.findAll { it.name ==~ /truffledata-(core|toml|arrow|grpc|http)-.*/ }
+            .collectMany { it.files }.findAll { it.name ==~ /truffledata-(core|toml|arrow|grpc|http|protobuf-runtime|json|tape)-.*/ }
         file('resolved.json').text = groovy.json.JsonOutput.toJson(paths.collect { it.absolutePath })
     }
 }
@@ -158,6 +158,10 @@ public class Consumer {
                 ('http', ('.jar', f'-{classifier}.{extension}')),
                 ('arrow-bindings', ('.jar',)),
                 ('grpc-bindings', ('.jar',)),
+                ('protobuf-runtime', ('.jar',)),
+                ('json', ('.jar',)),
+                ('json-bindings', ('.jar',)),
+                ('tape', ('.jar',)),
                 ('toml', ('.jar', f'-{classifier}.{extension}')),
                 ('toml-bindings', ('.jar',)),
             ) for suffix in suffixes

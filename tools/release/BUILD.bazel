@@ -583,6 +583,8 @@ test_suite(
     ] if module in TRUFFLE_RUNTIME_MODULES else []) + ([
         "dev.elide:truffledata-cells:{version}",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        "dev.elide:truffledata-json:{version}",
+    ] if module == "protobuf-runtime" else []) + ([
         "dev.elide:truffledata-grpc-bindings:{version}",
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "io.grpc:grpc-api:1.86.0",
@@ -774,6 +776,8 @@ sh_test(
     ] if module in TRUFFLE_RUNTIME_MODULES else []) + ([
         ":cells_import",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        ":json_import",
+    ] if module == "protobuf-runtime" else []) + ([
         ":grpc-bindings_import",
         ":protobuf-runtime_import",
         "@maven//:io_grpc_grpc_api",

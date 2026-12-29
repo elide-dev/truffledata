@@ -103,6 +103,8 @@ class PublicationTest(unittest.TestCase):
                     expected.add('dev.elide:truffledata-arrow-bindings')
                 if module == 'toml':
                     expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-toml-bindings'))
+                if module == 'protobuf-runtime':
+                    expected.add('dev.elide:truffledata-json')
                 if module == 'protobuf':
                     expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util',
                                      'dev.elide:truffledata-protobuf-runtime', 'org.graalvm.polyglot:polyglot'))

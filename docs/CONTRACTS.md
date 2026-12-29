@@ -334,7 +334,13 @@ duplicate singular fields, and multiple oneof members are rejected. Duplicate ma
 use the last entry. Extensions and expanded `Any` syntax are unsupported by this parser; the existing model
 also rejects schemas declaring extension ranges.
 
-ProtoJSON streams messages directly into contract rows. It accepts proto names
+ProtoJSON streams messages directly into contract rows via the
+[shared JSON reader](JSON.md#streaming-json-and-protojson). If a native JSON session
+already parsed the document, use `plan.parseJsonMessage(message)` or
+`plan.parseJsonMessage(message, List.of(payloadPlan))`. Keep the message open during
+the call. The returned row owns its data.
+
+ProtoJSON accepts proto names
 and JSON names (including custom `json_name`, retained by the contract generator),
 base64/base64url bytes, quoted integers, integral exponent notation, named/open numeric
 enums, repeated arrays, and map objects. Null leaves ordinary fields unset; Value null

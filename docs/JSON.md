@@ -14,6 +14,25 @@ attachments for Linux x86-64, Linux AArch64 and macOS AArch64), `truffledata-jso
 `truffledata-json-bindings`, on top of the shared `truffledata-tape` and
 `truffledata-tape-jvm`; see [publishing](PUBLISHING.md#json-native-distribution).
 
+### Streaming JSON and ProtoJSON
+
+`JsonCodec.reader(String)` reads a single document in Java. It needs no native library.
+`JsonCodec.reader(JsonMessage)` traverses a parsed tape in place. Keep the message open
+on its owning thread until the read finishes. Both return a forward-only `JsonReader`.
+Read one value and call `finish()` to reject trailing content. The cursor exposes every
+member in order so schema readers can reject duplicate names and aliases. Use
+`JsonCodec.readTree` for an immutable tree with the configured duplicate-key policy.
+
+`JsonWriter` writes scalars, trees and tape subtrees with the same escaping and formatting
+rules as `JsonCodec.writeString`. Its `copyScalar` method preserves the original number
+text, including signed zero and exponent notation.
+
+The [ProtoJSON mapper](CONTRACTS.md#descriptor-free-text-input) reads either cursor and
+uses the writer to buffer `Any` members when resolving their payload schema. Field
+aliases, well-known types, ranges and budgets belong to the protobuf plan. The input
+limit is half of `maxWireBytes`, counted in UTF-16 code units for `parseJson(String)`
+and UTF-8 bytes for `parseJsonMessage(JsonMessage)`.
+
 ### Shared tape types
 
 The format-neutral half of this backend lives in `//tape` (package

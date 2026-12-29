@@ -112,8 +112,8 @@ It consumes only the remaining region and preserves the caller's position and li
 The caller must keep that region alive and immutable for the duration of the call.
 
 Both text routes can use generated or runtime-compiled plans without retained descriptors
-or temporary `DynamicMessage` objects. Text format uses protobuf-java's scalar escape
-utility; ProtoJSON uses Gson's streaming token reader. Special JSON mappings for well-known
+or temporary `DynamicMessage` objects. The Java ProtoJSON path uses the
+[shared JSON codec](JSON.md#streaming-json-and-protojson). Special JSON mappings for well-known
 messages use schema-validated dispatch, including wrappers, Timestamp, Duration, FieldMask,
 Struct, Value, ListValue and explicitly registered Any payloads. See [text contracts](CONTRACTS.md#descriptor-free-text-input)
 for syntax, budgets, and compatibility limits.
