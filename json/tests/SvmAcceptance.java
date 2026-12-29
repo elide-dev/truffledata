@@ -156,6 +156,45 @@ public final class SvmAcceptance {
     }
   }
 
+  private static void repeatedTypedText() throws Exception {
+    var name = new Field("name", Field.Kind.STRING, false, false);
+    var child = new Schema("Child", java.util.List.of(name));
+    var root =
+        Schema.of(name, record("child", "Child", false, false), array("items", name, false, false));
+    var longText = "x".repeat(129);
+    var input =
+        """
+        {"name":"parent","child":{"name":"child"},"items":["a","😀","%s"]}
+        """
+            .formatted(longText)
+            .getBytes(StandardCharsets.UTF_8);
+    try (var plan =
+        dev.elide.truffledata.json.JsonPlan.compile(root, java.util.Map.of("Child", child))) {
+      var record = plan.decode(input);
+      String detached;
+      try (record) {
+        var items = record.array(2);
+        for (int i = 0; i < 2; i++) {
+          require(record.stringValue(0).equals("parent"));
+          require(record.record(1).stringValue(0).equals("child"));
+          require(items.stringValue(0).equals("a"));
+          require(items.stringValue(1).equals("😀"));
+          require(items.stringValue(2).equals(longText));
+        }
+        detached = record.stringValue(0);
+        Arrays.fill(record.utf8Value(0), (byte) 'x');
+        require(record.stringValue(0).equals("parent"));
+        require(Arrays.equals(record.utf8Value(0), detached.getBytes(StandardCharsets.UTF_8)));
+      }
+      require(detached.equals("parent"));
+      try {
+        record.stringValue(0);
+        throw new AssertionError("closed text readable");
+      } catch (IllegalStateException expected) {
+      }
+    }
+  }
+
   private static void schemaTyped() throws Exception {
     var data = DataLibrary.factory().getUncached();
     var schema =
@@ -224,6 +263,11 @@ public final class SvmAcceptance {
                 rejected.incrementAndGet();
               }
               try {
+                record.stringValue(1);
+              } catch (IllegalStateException expected) {
+                rejected.incrementAndGet();
+              }
+              try {
                 record.close();
               } catch (IllegalStateException expected) {
                 rejected.incrementAndGet();
@@ -231,7 +275,7 @@ public final class SvmAcceptance {
             });
     other.start();
     other.join();
-    require(rejected.get() == 2);
+    require(rejected.get() == 3);
     record.close();
     record.close();
     try {
@@ -1119,6 +1163,7 @@ public final class SvmAcceptance {
     typed();
     schemaTyped();
     typedTextCopies();
+    repeatedTypedText();
     accessorContracts();
     nested();
     CompiledReads.run();

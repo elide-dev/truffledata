@@ -2,7 +2,14 @@ load("@rules_graalvm//graalvm:defs.bzl", "native_image")
 load("@rules_java//java:defs.bzl", "java_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:java.bzl", "data_java_library")
-load("//bazel:jit.bzl", "LINUX_SVM_PLATFORMS", "LINUX_SVM_SDK", "TRUFFLE_JIT_CHECKS")
+load("//bazel:jit.bzl", "TRUFFLE_JIT_CHECKS")
+
+_SVM_PLATFORMS = select({
+    "//bazel/platforms:linux_amd64": [],
+    "//bazel/platforms:linux_arm64": [],
+    "//bazel/platforms:macos_arm64": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
 
 data_java_library(
     name = "acceptance",
@@ -47,11 +54,15 @@ native_image(
         "-march=compatibility",
         "-H:+UnlockExperimentalVMOptions",
     ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
-    graalvm_sdk = LINUX_SVM_SDK,
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
     main_class = "dev.elide.truffledata.json.tests.SvmAcceptance",
     optimization_mode = "2",
     tags = ["manual"],
-    target_compatible_with = LINUX_SVM_PLATFORMS,
+    target_compatible_with = _SVM_PLATFORMS,
     deps = [
         ":acceptance",
         "@maven//:org_graalvm_truffle_truffle_runtime",
@@ -65,7 +76,7 @@ sh_test(
     args = ["$(rootpath :native)"],
     data = [":native"],
     tags = ["manual"],
-    target_compatible_with = LINUX_SVM_PLATFORMS,
+    target_compatible_with = _SVM_PLATFORMS,
 )
 
 java_test(

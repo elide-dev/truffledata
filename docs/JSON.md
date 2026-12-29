@@ -586,6 +586,13 @@ returns those for RECORD and ARRAY fields. Closing any record closes the owner a
 invalidates all of them. `TypedRecord.snapshot()` and `TypedArray.snapshot()` copy into
 owned immutable `Batch` rows and `DataArray`s that survive close.
 
+The Native Image JSON owner can reuse one decoded Java string of up to
+128 UTF-16 units. It keys the string by the absolute slot across the whole
+decode, including nested records and array elements. Repeated reads still
+check the owner and thread. Closing clears the cached reference. A Java
+string already returned to the caller stays valid, and `utf8Value` always
+returns a fresh byte array.
+
 `TypedAccess` binds a schema and an ordinal path (`new TypedAccess(root, recordTypes,
 1, 0, 2)`: RECORD hops, then an INT64/FLOAT64/BOOLEAN leaf) for allocation-free
 compiled primitive reads that walk the record table without intermediate
@@ -731,7 +738,7 @@ immutable snapshots, single-pass export and typed plans. Still to do:
 
 ```sh
 bazel test //json/tests:jvm                     # JVM FFM, interop, export, snapshots
-bazel test //json/tests:native_test             # SVM, compiled read/export gates (Linux x86-64, RBE)
+bazel test //json/tests:native_test             # SVM, compiled read/export gates (Linux or macOS arm64)
 bazel test //json/native:test //json/native:api_test //json/native:typed_test
 ```
 

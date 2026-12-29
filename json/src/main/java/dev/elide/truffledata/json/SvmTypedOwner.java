@@ -7,6 +7,7 @@ import dev.elide.truffledata.tape.TapeFormat;
 import dev.elide.truffledata.tape.TypedOwner;
 import org.graalvm.nativeimage.UnmanagedMemory;
 import org.graalvm.word.WordFactory;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Static SVM typed owner. Native addresses are read once at publication, so reads touch only final
@@ -19,6 +20,12 @@ final class SvmTypedOwner extends TypedOwner {
   // The immutable slot arena and record table; valid until release.
   private final Json.JsonScalarSlot slots;
   private final Json.JsonRecordEntry records;
+
+  // One detached string per thread-confined owner. Key by absolute slot so
+  // nested records and array elements with the same ordinal stay distinct.
+  private static final int MAX_CACHED_UNITS = 128;
+  private int cachedSlot;
+  private @Nullable String cachedText;
 
   SvmTypedOwner(Json.JsonTypedResult result, Schema[] schemas) {
     super(schemas);
@@ -38,7 +45,15 @@ final class SvmTypedOwner extends TypedOwner {
 
   @Override
   protected String text(long slot) {
-    return copyText(slots.addressOf(slot).rawValue());
+    String hit = cachedText;
+    if (hit != null && cachedSlot == slot) return hit;
+    String text = copyText(slots.addressOf(slot).rawValue());
+    if (text.length() <= MAX_CACHED_UNITS) {
+      // JsonPlan caps the whole slot arena at 64 MiB.
+      cachedSlot = Math.toIntExact(slot);
+      cachedText = text;
+    }
+    return text;
   }
 
   // Static over primitives: no view or owner escapes into the boundary.
@@ -80,6 +95,7 @@ final class SvmTypedOwner extends TypedOwner {
 
   @Override
   protected void release() {
+    cachedText = null;
     Json.typed_release(result);
     UnmanagedMemory.free(result);
   }
