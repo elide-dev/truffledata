@@ -73,18 +73,18 @@ def main():
         for engine in labels.split(","):
             if engine not in case.order(0):
                 parser.error("Choose an engine included in the scored case")
-            image, _ = resolve(args.images.resolve(), case.suite, engine)
+            image, command_engine = resolve(args.images.resolve(), case.suite, engine)
             for f in (image, image.parent / "darwin_counters"):
                 if digest(f) != manifest["sha256"][str(f)]:
                     parser.error(f"Binary changed since scoring: {f}")
             print(name, engine, flush=True)
             # ABBA in fresh processes. Never put diagnostics in a scoreboard.
-            samples = [replay(case, image, engine, young) for young in (False, True, True, False)]
-            results.setdefault(name, {})[engine] = dict(samples=samples, memory=allocations(case, image, engine))
+            samples = [replay(case, image, command_engine, young) for young in (False, True, True, False)]
+            results.setdefault(name, {})[engine] = dict(samples=samples, memory=allocations(case, image, command_engine))
             if args.tiers and case.args[-1] == "peak":
                 order = ("peak", "interpret", "single")
                 results[name][engine]["tiers"] = [
-                    replay(case, image, engine, True, tier) for tier in order + order[::-1]]
+                    replay(case, image, command_engine, True, tier) for tier in order + order[::-1]]
     with args.output.open("x") as stream:
         json.dump(dict(diagnostic_only=True, scores_sha256=digest(args.scores / "samples.jsonl"),
                        harness_sha256=digest(Path(__file__)), results=results), stream, indent=2)

@@ -21,6 +21,8 @@ def resolve(images, suite, label):
             if label in ("batch-" + slots, "httparse-" + slots):
                 return images / ("http-" + slots), label[:-2]
         return images / "http-4", label
+    if suite == "protobuf" and label.endswith("-before"):
+        return images / "truffledata-consumer-macos-before", label.removesuffix("-before")
     return images / {"json": "json-comparison-macos", "protobuf": "truffledata-consumer-macos"}[suite], label
 
 
@@ -44,6 +46,17 @@ def variants(case, sweep, split, vector):
             return replace(case, candidates=alternatives + extra, rivals=controls + rivals)
         return replace(case, rivals=rivals)
     return case
+
+
+def pair_generated(case):
+    """Pair the same decoders across images, keeping stock on the candidate image."""
+    engines = ("generated-static", "generated-owned")
+    if case.suite != "protobuf" or not set(engines).issubset(case.order(0)):
+        raise ValueError(f"Expected both generated decoders in {case.name}")
+    controls = tuple(engine + "-before" for engine in engines)
+    if "stock" in case.rivals:
+        controls += ("stock",)
+    return replace(case, candidates=engines, rivals=controls)
 
 
 def counters(stderr):
@@ -89,6 +102,8 @@ def main():
     group.add_argument("--case", action="append", choices=[c.name for c in matrix()])
     parser.add_argument("--sweep", action="store_true", help="pair HTTP inline capacities 4 and 8 against 2")
     parser.add_argument("--split", action="store_true", help="compare JSON conversion cache controls")
+    parser.add_argument("--pair-generated", action="store_true",
+                        help="pair generated protobuf readers with truffledata-consumer-macos-before")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--forks", type=int, default=8)
     parser.add_argument("--scale", type=int, default=1, help="multiply all work counts equally")
@@ -99,6 +114,10 @@ def main():
         parser.error("Use at least four forks, an even fork count and a positive scale")
     images = args.images.resolve()
     cases = [c for c in matrix() if c.suite == args.suite or (args.case and c.name in args.case)]
+    if args.pair_generated:
+        if any(c.suite != "protobuf" for c in cases):
+            parser.error("--pair-generated requires protobuf cases")
+        cases = [pair_generated(c) for c in cases]
     skipped = []
     if any(c.name == "json-generic-ingest" for c in cases):
         result = subprocess.run([images / "json-comparison-macos", "--available", "simdjson-java"])
