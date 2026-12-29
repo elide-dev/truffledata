@@ -271,6 +271,34 @@ A dash means no candidate qualified. Treat overlapping results as unresolved and
 close calls on a quiet host. Confirm any optimization with paired before/after
 SVM runs and the existing correctness, allocation and graph checks.
 
+### Repeating the Linux protobuf RSS comparison
+
+The same Linux executable can have a different resident footprint after
+being copied to a new file. To test repeatability, stage both images from
+[the profiling build](#profiling-a-close-comparison) in `images/` and run
+the [RSS companion](../tools/bench/protobuf_rss.py) on a quiet Linux CPU.
+
+```sh
+python3 tools/bench/protobuf_rss.py --images images --revision "$(cat REVISION)" \
+  --cpu 12 --perf /opt/elide-perf/perf --output build/protobuf-rss
+```
+
+Supply the exact image revision in `REVISION` and put GraalVM's `jfr` on
+PATH. The command uses two private copies on executable tmpfs by default
+(`--tmpfs /dev/shm`, `--replicas 2`). Each copy needs space for both
+images. All readers and controls in each run use the same score file,
+work counts, heap settings and checks as `--protobuf-confirmation`.
+Scoring finishes before the RSS snapshots, perf and JFR replays start.
+The tool verifies the hashes and removes its temporary copies on exit.
+
+`rss.tsv` reports the per-reader range across forks. The lead in each
+fork is the lowest peak RSS of any control minus the reader's peak RSS
+in KiB. A positive minimum means the reader won every fork. Keep all
+replicas and record the filesystem with the results. The process high-water
+mark includes resident tmpfs mappings. It excludes the cost of staging
+the full images elsewhere in host memory. Compare disk-backed deployments
+separately using the ordinary fixed-work command.
+
 ### Comparison boundaries
 
 * JSON uses x86-64-v3 for all engines so simdjson-java participates. Scalar,
