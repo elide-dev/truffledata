@@ -1,115 +1,120 @@
 package dev.elide.truffledata.json;
 
+import dev.elide.truffledata.tape.TapeReader;
 import dev.elide.truffledata.tape.TapeValue;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.Objects;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
-/** Forward traversal of a borrowed tape subtree, with one iterator per open container. */
+/** One linear walk of a validated JSON tape. Only container end offsets need stacking. */
 final class TapeJsonReader extends JsonReader {
-  private abstract static sealed class Frame {
-    final @Nullable Frame parent;
-
-    Frame(@Nullable Frame parent) {
-      this.parent = parent;
-    }
-  }
-
-  private static final class ArrayFrame extends Frame {
-    final Iterator<TapeValue> elements;
-
-    ArrayFrame(@Nullable Frame parent, TapeValue array) {
-      super(parent);
-      elements = array.elements().iterator();
-    }
-  }
-
-  private static final class ObjectFrame extends Frame {
-    final Iterator<Map.Entry<TapeValue, TapeValue>> members;
-
-    ObjectFrame(@Nullable Frame parent, TapeValue object) {
-      super(parent);
-      members = object.members().iterator();
-    }
-  }
-
-  private @Nullable Frame frame;
-  private TapeValue current;
-  private @Nullable TapeValue memberValue;
+  private final TapeValue root;
+  private final TapeReader tape;
+  private long node;
+  private long header;
+  private final byte[] scratch = new byte[64];
+  private long[] ends = new long[8];
+  private int depth;
   private Token token;
 
   TapeJsonReader(TapeValue root) {
-    current = root;
-    token = valueToken(root);
+    this.root = root;
+    node = root.nodeIndex();
+    tape = root.owner().tapeReader();
+    token = token(header = tape.word(node));
   }
 
-  private static Token valueToken(TapeValue value) {
-    return switch (value.kind()) {
-      case OBJECT -> Token.BEGIN_OBJECT;
-      case ARRAY -> Token.BEGIN_ARRAY;
-      case STRING -> Token.STRING;
-      case NUMBER -> Token.NUMBER;
-      case BOOLEAN -> Token.BOOLEAN;
-      case NULL -> Token.NULL;
+  private static Token token(long word) {
+    return switch (TapeReader.kind(word)) {
+      case 0 -> Token.NULL;
+      case 1, 2 -> Token.BOOLEAN;
+      case 3, 4, 5, 6 -> Token.NUMBER;
+      case 7 -> (word & TapeReader.KEY) == 0 ? Token.STRING : Token.NAME;
+      case 8 -> Token.BEGIN_ARRAY;
+      case 9 -> Token.BEGIN_OBJECT;
+      default -> throw new IllegalStateException("Invalid JSON tape");
     };
   }
 
   @Override
   public Token peek() {
-    // Even a cached token or an empty container must honor the tape's owner and thread checks.
-    current.nodeIndex();
+    // Check the owner and borrow even for cached tokens and empty containers.
+    root.nodeIndex();
     return token;
   }
 
   @Override
   void consume(Token expected) {
     switch (expected) {
-      case BEGIN_OBJECT -> frame = new ObjectFrame(frame, current);
-      case BEGIN_ARRAY -> frame = new ArrayFrame(frame, current);
-      case END_OBJECT, END_ARRAY -> frame = Objects.requireNonNull(frame).parent;
-      case NAME -> {
-        current = Objects.requireNonNull(memberValue);
-        memberValue = null;
-        token = valueToken(current);
-        return;
+      case BEGIN_OBJECT, BEGIN_ARRAY -> {
+        if (depth == ends.length) ends = Arrays.copyOf(ends, depth * 2);
+        long end = tape.next(node);
+        ends[depth++] = expected == Token.BEGIN_OBJECT ? -end : end;
+        node = tape.first(node);
       }
-      case STRING, NUMBER, BOOLEAN, NULL, END_DOCUMENT -> {}
+      case END_OBJECT, END_ARRAY -> depth--;
+      default -> node = TapeReader.step(node, header);
     }
-    switch (frame) {
-      case null -> token = Token.END_DOCUMENT;
-      case ArrayFrame array -> {
-        if (array.elements.hasNext()) {
-          current = array.elements.next();
-          token = valueToken(current);
-        } else {
-          token = Token.END_ARRAY;
-        }
-      }
-      case ObjectFrame object -> {
-        if (object.members.hasNext()) {
-          var member = object.members.next();
-          current = member.getKey();
-          memberValue = member.getValue();
-          token = Token.NAME;
-        } else {
-          token = Token.END_OBJECT;
-        }
-      }
+    advance();
+  }
+
+  private void advance() {
+    if (depth == 0) {
+      token = Token.END_DOCUMENT;
+    } else {
+      long end = ends[depth - 1];
+      token =
+          node == Math.abs(end)
+              ? (end < 0 ? Token.END_OBJECT : Token.END_ARRAY)
+              : token(header = tape.word(node));
     }
+  }
+
+  @Override
+  public @Nullable String tryName() {
+    if (peek() != Token.NAME) return null;
+    Hint h = hint();
+    String name =
+        h != null && tape.keyMatches(node, h.key) ? hit(h) : remember(tape.stringValue(node));
+    node = TapeReader.step(node, header);
+    header = tape.word(node);
+    token = token(header);
+    return name;
+  }
+
+  @Override
+  public @Nullable String tryString() {
+    if (peek() != Token.STRING) return null;
+    String value = readString();
+    node = TapeReader.step(node, header);
+    advance();
+    return value;
   }
 
   @Override
   String text() {
-    return switch (token) {
-      case NAME, STRING -> current.stringValue();
-      case NUMBER -> current.numberText();
-      default -> throw new IllegalStateException("Expected JSON text, got " + token);
-    };
+    if (token == Token.NAME) {
+      Hint h = hint();
+      if (h != null && tape.keyMatches(node, h.key)) return hit(h);
+      return remember(tape.stringValue(node));
+    }
+    if (token == Token.STRING) return readString();
+    long span = tape.span(node);
+    if (span == 0) throw new IllegalStateException("Missing number token");
+    byte[] digits = new byte[(int) span];
+    tape.copyText(false, span >>> 32, digits, 0, digits.length);
+    return new String(digits, StandardCharsets.US_ASCII);
+  }
+
+  private String readString() {
+    int length = TapeReader.field(header);
+    if (length > scratch.length || (header & TapeReader.ASCII) == 0) return tape.stringValue(node);
+    tape.copyText((header & TapeReader.OWNED) != 0, TapeReader.low(header), scratch, 0, length);
+    return new String(scratch, 0, length, StandardCharsets.ISO_8859_1);
   }
 
   @Override
   boolean bool() {
-    return current.booleanValue();
+    return tape.booleanValue(node);
   }
 }

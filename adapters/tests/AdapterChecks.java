@@ -50,6 +50,14 @@ public final class AdapterChecks {
     byte[] bytes = text.getBytes(UTF_8);
     var expected = Map.of("café", Arrays.asList(1, null, -3));
     check(format.encodeToString(codec, expected).equals(text));
+    // The warm encoder must observe changed values, keys and lengths on both runtimes.
+    for (String key : List.of("café", "a\"b", "other", "café")) {
+      for (var list : List.of(Arrays.asList(null, Integer.MIN_VALUE, 42), Arrays.asList(1, 2))) {
+        var replacement = Map.of(key, list);
+        String encoded = format.encodeToString(codec, replacement);
+        check(format.decodeFromString(codec, encoded).equals(replacement));
+      }
+    }
     check(format.decodeFromString(codec, text).equals(expected));
     check(format.decodeFromByteArray(codec, bytes).equals(expected));
     rejects(SerializationException.class, () -> format.decodeFromString(codec, text + "[]"));
@@ -88,6 +96,38 @@ public final class AdapterChecks {
       parser.skipChildren();
       check(parser.nextToken() == JsonToken.FIELD_NAME);
       check(parser.currentName().equals("live"));
+    }
+    var records = new ObjectMapper(new TruffleJsonFactory());
+    for (String doc :
+        List.of(
+            "{\"a\":\"one\",\"b\":{\"x\":\"two\"}}",
+            "{\"a\":\"three\",\"b\":{\"x\":\"\"}}",
+            "{\"b\":\"a\",\"a\":42}",
+            "{\"a\":\"é\",\"b\":{\"x\":\"\\n\"}}")) {
+      var expectedTree = new ObjectMapper().readTree(doc);
+      check(records.readTree(doc.getBytes(UTF_8)).equals(expectedTree));
+      check(records.readTree(doc).equals(expectedTree));
+    }
+    rejects(
+        JsonProcessingException.class,
+        () -> records.readTree("{\"a\":\"one\",\"b\":{\"x\":\"bad\n\"}}".getBytes(UTF_8)));
+    try (var parser = factory.createParser("{\"alpha\":\"first\",\"beta\":\"second\"}")) {
+      check(parser.nextToken() == JsonToken.START_OBJECT);
+      for (String field : List.of("alpha", "beta")) {
+        check(field.equals(parser.nextFieldName()));
+        check(
+            field.equals(
+                new String(
+                    parser.getTextCharacters(), parser.getTextOffset(), parser.getTextLength())));
+        check(parser.nextToken() == JsonToken.VALUE_STRING);
+        String tokenText = parser.getText();
+        check(
+            tokenText.equals(
+                new String(
+                    parser.getTextCharacters(), parser.getTextOffset(), parser.getTextLength())));
+        check(parser.getText().equals(tokenText));
+      }
+      check(parser.nextFieldName() == null && parser.currentToken() == JsonToken.END_OBJECT);
     }
     factory.enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
     rejects(JsonProcessingException.class, () -> mapper.readTree("{\"a\":0,\"a\":1}"));

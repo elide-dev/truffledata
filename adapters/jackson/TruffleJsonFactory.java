@@ -17,6 +17,12 @@ import org.jspecify.annotations.Nullable;
 public final class TruffleJsonFactory extends JsonFactory {
   private static final long serialVersionUID = 1L;
   private final @Nullable JsonSession session;
+  private final transient JsonReader.Names names = new JsonReader.Names();
+
+  // Learn once, only from a complete native parse. A supplied session always
+  // observes its own input and index limits, even on repeated shapes.
+  private transient volatile JsonInput.@Nullable Layout layout;
+  private transient volatile boolean learned;
 
   public TruffleJsonFactory() {
     session = null;
@@ -55,10 +61,25 @@ public final class TruffleJsonFactory extends JsonFactory {
     JsonInput input = null;
     try {
       streamReadConstraints().validateDocumentLength(length);
+      boolean specialize =
+          session == null
+              && JsonInput.usesStaticBackend()
+              && length <= 16384
+              && isEnabled(JsonFactory.Feature.CANONICALIZE_FIELD_NAMES);
+      var candidate = layout;
+      if (specialize && candidate != null) {
+        JsonReader projected = candidate.match(data, offset, length);
+        if (projected != null)
+          return new Cursor(context, getParserFeatures(), getCodec(), projected, null);
+      }
       input =
           session == null
               ? JsonInput.open(data, offset, length)
               : JsonInput.open(session, data, offset, length);
+      if (specialize && !learned) {
+        layout = input.layout();
+        learned = true;
+      }
       return new Cursor(context, getParserFeatures(), getCodec(), input.reader(), input);
     } catch (IOException | RuntimeException | Error failure) {
       if (input != null) input.close();
@@ -80,7 +101,8 @@ public final class TruffleJsonFactory extends JsonFactory {
         null);
   }
 
-  private static final class Cursor extends ParserBase {
+  private final class Cursor extends ParserBase {
+    private @Nullable String currentText;
     private final JsonReader reader;
     private final @Nullable JsonInput input;
     private @Nullable ObjectCodec codec;
@@ -94,6 +116,8 @@ public final class TruffleJsonFactory extends JsonFactory {
       super(context, features);
       this.codec = codec;
       this.reader = reader;
+      if (TruffleJsonFactory.this.isEnabled(JsonFactory.Feature.CANONICALIZE_FIELD_NAMES))
+        reader.useNames(names);
       this.input = input;
     }
 
@@ -114,27 +138,31 @@ public final class TruffleJsonFactory extends JsonFactory {
 
     @Override
     public String getText() throws IOException {
-      return _textBuffer.contentsAsString();
+      return currentText != null ? currentText : _textBuffer.contentsAsString();
     }
 
     @Override
     public char[] getTextCharacters() throws IOException {
+      if (currentText != null) {
+        _textBuffer.resetWithString(currentText);
+        currentText = null;
+      }
       return _textBuffer.getTextBuffer();
     }
 
     @Override
     public int getTextLength() {
-      return _textBuffer.size();
+      return currentText != null ? currentText.length() : _textBuffer.size();
     }
 
     @Override
     public int getTextOffset() {
-      return _textBuffer.getTextOffset();
+      return currentText != null ? 0 : _textBuffer.getTextOffset();
     }
 
     @Override
     public boolean hasTextCharacters() {
-      return _textBuffer.hasTextAsCharacters();
+      return currentText == null && _textBuffer.hasTextAsCharacters();
     }
 
     @SuppressWarnings("deprecation")
@@ -150,11 +178,40 @@ public final class TruffleJsonFactory extends JsonFactory {
     }
 
     @Override
+    public @Nullable String nextFieldName() throws IOException {
+      if (isClosed()) return null;
+      try {
+        String name = reader.tryName();
+        if (name == null) {
+          nextToken();
+          return null;
+        }
+        _binaryValue = null;
+        _numTypesValid = NR_UNKNOWN;
+        _parsingContext.expectComma();
+        _streamReadConstraints.validateNameLength(name.length());
+        _parsingContext.setCurrentName(name);
+        currentText = name;
+        _updateToken(JsonToken.FIELD_NAME);
+        return name;
+      } catch (IllegalArgumentException e) {
+        throw new JsonParseException(this, e.getMessage(), e);
+      }
+    }
+
+    @Override
     public @Nullable JsonToken nextToken() throws IOException {
       if (isClosed()) return null;
       try {
         _binaryValue = null;
         _numTypesValid = NR_UNKNOWN;
+        String value = reader.tryString();
+        if (value != null) {
+          if (!_parsingContext.inObject()) _parsingContext.expectComma();
+          _streamReadConstraints.validateStringLength(value.length());
+          currentText = value;
+          return _updateToken(JsonToken.VALUE_STRING);
+        }
         JsonReader.Token token = reader.peek();
         if (token == JsonReader.Token.END_DOCUMENT) {
           close();
@@ -192,13 +249,8 @@ public final class TruffleJsonFactory extends JsonFactory {
           String name = reader.nextName();
           _streamReadConstraints.validateNameLength(name.length());
           _parsingContext.setCurrentName(name);
-          _textBuffer.resetWithString(name);
+          currentText = name;
           return JsonToken.FIELD_NAME;
-        case STRING:
-          String value = reader.nextString();
-          _streamReadConstraints.validateStringLength(value.length());
-          _textBuffer.resetWithString(value);
-          return JsonToken.VALUE_STRING;
         case NUMBER:
           return number(reader.nextNumber());
         case BOOLEAN:
@@ -212,7 +264,7 @@ public final class TruffleJsonFactory extends JsonFactory {
     }
 
     private JsonToken literal(JsonToken token) throws IOException {
-      _textBuffer.resetWithString(token.asString());
+      currentText = token.asString();
       return token;
     }
 
@@ -229,6 +281,7 @@ public final class TruffleJsonFactory extends JsonFactory {
       int exponent = exp < 0 ? 0 : n.length() - exp - 1;
       if (exp >= 0 && (n.charAt(exp + 1) == '+' || n.charAt(exp + 1) == '-')) exponent--;
       JsonToken token = reset(negative, integer, fraction, exponent);
+      currentText = null;
       _textBuffer.resetWithCopy(n, 0, n.length());
       return token;
     }

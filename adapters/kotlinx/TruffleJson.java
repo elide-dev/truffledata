@@ -1,6 +1,8 @@
 package dev.elide.truffledata.kotlinx;
 
 import dev.elide.truffledata.json.*;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Objects;
 import kotlinx.serialization.*;
 import kotlinx.serialization.descriptors.*;
@@ -16,6 +18,13 @@ public final class TruffleJson implements StringFormat {
   public static final TruffleJson Default =
       new TruffleJson(SerializersModuleBuildersKt.EmptySerializersModule(), false, false);
 
+  private static final JsonFormatOptions OUTPUT_OPTIONS =
+      JsonFormatOptions.STRICT.withMaxDepth(128);
+  // One immutable, bounded event sequence per format. There is no serializer, model,
+  // scalar value or completed document in this cache. Names include string map keys.
+  private volatile @Nullable Shape shape;
+  private static final int MAX_EVENTS = 512;
+  private static final int MAX_FIELDS = 256;
   private final SerializersModule module;
   private final boolean ignoreUnknownKeys;
   private final boolean encodeDefaults;
@@ -74,9 +83,9 @@ public final class TruffleJson implements StringFormat {
   @Override
   public <T> String encodeToString(SerializationStrategy<? super T> strategy, T value) {
     try {
-      JsonWriter writer = new JsonWriter(JsonFormatOptions.STRICT.withMaxDepth(128));
-      strategy.serialize(new Output(writer), value);
-      return writer.finish();
+      Output output = new Output(shape);
+      strategy.serialize(output, value);
+      return output.finish();
     } catch (IllegalArgumentException e) {
       throw failure(e);
     }
@@ -102,6 +111,7 @@ public final class TruffleJson implements StringFormat {
   private final class Input extends AbstractDecoder {
     private final JsonReader reader;
     private int index;
+    private @Nullable Input child;
 
     Input(JsonReader reader) {
       this.reader = reader;
@@ -117,22 +127,29 @@ public final class TruffleJson implements StringFormat {
       checkKind(descriptor);
       if (descriptor.getKind() == StructureKind.LIST.INSTANCE) reader.beginArray();
       else reader.beginObject();
-      return new Input(reader);
+      Input next = child;
+      if (next == null) child = next = new Input(reader);
+      next.index = 0;
+      return next;
     }
 
     @Override
     public int decodeElementIndex(SerialDescriptor descriptor) {
-      while (reader.hasNext()) {
-        SerialKind kind = descriptor.getKind();
-        if (kind == StructureKind.LIST.INSTANCE || kind == StructureKind.MAP.INSTANCE)
-          return index++;
-        String name = reader.nextName();
-        int field = descriptor.getElementIndex(name);
+      SerialKind kind = descriptor.getKind();
+      if (kind == StructureKind.LIST.INSTANCE || kind == StructureKind.MAP.INSTANCE)
+        return reader.hasNext() ? index++ : DECODE_DONE;
+      while (true) {
+        String name = reader.tryName();
+        if (name == null) return DECODE_DONE;
+        int field =
+            index < descriptor.getElementsCount() && descriptor.getElementName(index).equals(name)
+                ? index
+                : descriptor.getElementIndex(name);
+        if (field >= 0) index = field + 1;
         if (field != UNKNOWN_NAME) return field;
         if (!ignoreUnknownKeys) throw new SerializationException("Unknown key " + name);
         reader.skipValue();
       }
-      return DECODE_DONE;
     }
 
     @Override
@@ -198,7 +215,8 @@ public final class TruffleJson implements StringFormat {
 
     @Override
     public String decodeString() {
-      return reader.peek() == JsonReader.Token.NAME ? reader.nextName() : reader.nextString();
+      String value = reader.tryString();
+      return value != null ? value : reader.nextName();
     }
 
     @Override
@@ -217,12 +235,157 @@ public final class TruffleJson implements StringFormat {
     }
   }
 
-  private final class Output extends AbstractEncoder {
-    private final JsonWriter writer;
-    private boolean key;
+  private static final KSerializer<String> STRING =
+      kotlinx.serialization.builtins.BuiltinSerializersKt.serializer(
+          kotlin.jvm.internal.StringCompanionObject.INSTANCE);
+  private static final char NAME = ':', VALUE = 'v';
 
-    Output(JsonWriter writer) {
-      this.writer = writer;
+  private record Shape(char[] events, String[] names, byte[][] parts) {}
+
+  private static void emit(JsonWriter writer, char event, @Nullable Object arg) {
+    switch (event) {
+      case '{' -> writer.beginObject();
+      case '[' -> writer.beginArray();
+      case '}' -> writer.endObject();
+      case ']' -> writer.endArray();
+      case NAME -> writer.name((String) Objects.requireNonNull(arg));
+      default -> writer.value(arg);
+    }
+  }
+
+  private final class Output extends AbstractEncoder {
+    private boolean key;
+    private final @Nullable Shape plan;
+    private int index, field, count;
+    private final @Nullable Object[] values;
+    private @Nullable JsonWriter writer;
+    private char @Nullable [] recording;
+    private @Nullable String @Nullable [] names;
+
+    Output(@Nullable Shape plan) {
+      this.plan = plan;
+      values = new Object[plan == null ? 0 : plan.parts.length - 1];
+      if (plan == null) {
+        writer = new JsonWriter(OUTPUT_OPTIONS);
+        recording = new char[MAX_EVENTS];
+        names = new String[MAX_FIELDS];
+      }
+    }
+
+    // Only defer immutable scalars. On any deviation resume the regular writer
+    // at the exact same event, without invoking a user serializer twice.
+    private void event(char op, @Nullable Object arg) {
+      Shape layout = plan;
+      if (layout != null && writer == null) {
+        if (index < layout.events.length && layout.events[index] == op) {
+          if (op == NAME) {
+            if (layout.names[field].equals(arg)) {
+              field++;
+              index++;
+              return;
+            }
+          } else if (op != VALUE) {
+            index++;
+            return;
+          } else if (arg == null
+              || arg instanceof String
+              || arg instanceof Integer
+              || arg instanceof Boolean) {
+            values[count++] = arg;
+            index++;
+            return;
+          }
+        }
+        writer = replay(layout);
+      }
+      emit(Objects.requireNonNull(writer), op, arg);
+      if (recording != null) {
+        if (index >= MAX_EVENTS
+            || field >= MAX_FIELDS
+            || (op == NAME && ((String) Objects.requireNonNull(arg)).length() > 64)) {
+          recording = null;
+          return;
+        }
+        recording[index++] = op;
+        if (op == NAME) Objects.requireNonNull(names)[field++] = (String) arg;
+        if (op == VALUE) count++;
+      }
+    }
+
+    private JsonWriter replay(Shape layout) {
+      JsonWriter fallback = new JsonWriter(OUTPUT_OPTIONS);
+      int f = 0, v = 0;
+      for (int i = 0; i < index; i++) {
+        char op = layout.events[i];
+        emit(fallback, op, op == NAME ? layout.names[f++] : op == VALUE ? values[v++] : null);
+      }
+      return fallback;
+    }
+
+    // JsonWriter has already checked depth, duplicates, keys and structure. Re-emit
+    // just the syntax with JSON null placeholders, then split at those known offsets.
+    private void learn(char[] ops) {
+      JsonWriter syntax = new JsonWriter(OUTPUT_OPTIONS);
+      byte[][] parts = new byte[count + 1][];
+      int[] cuts = new int[count + 1];
+      int f = 0, v = 0;
+      for (int i = 0; i < index; i++) {
+        char op = ops[i];
+        emit(syntax, op, op == NAME ? Objects.requireNonNull(names)[f++] : null);
+        if (op == VALUE) cuts[v++] = syntax.length() - "null".length();
+      }
+      String template = syntax.finish();
+      cuts[count] = template.length();
+      int start = 0;
+      for (int i = 0; i <= count; i++) {
+        String literal = template.substring(start, cuts[i]);
+        for (int k = 0; k < literal.length(); k++) if (literal.charAt(k) > 255) return;
+        parts[i] = literal.getBytes(StandardCharsets.ISO_8859_1);
+        start = cuts[i] + "null".length();
+      }
+      shape =
+          new Shape(
+              Arrays.copyOf(ops, index),
+              Arrays.copyOf(Objects.requireNonNull(names), field),
+              parts);
+    }
+
+    String finish() {
+      if (writer != null) {
+        String result = writer.finish();
+        if (recording != null) learn(recording);
+        return result;
+      }
+      Shape layout = Objects.requireNonNull(plan);
+      if (index != layout.events.length) return replay(layout).finish();
+      // Keep speculation bounded. Longer output, escaping and non-Latin text use
+      // the same checked writer as the first call.
+      byte[] data = new byte[2048];
+      int at = 0;
+      for (int i = 0; i <= count; i++) {
+        byte[] part = layout.parts[i];
+        if (part.length > data.length - at) return replay(layout).finish();
+        System.arraycopy(part, 0, data, at, part.length);
+        at += part.length;
+        if (i == count) break;
+        Object arg = values[i];
+        if (arg instanceof String text) {
+          int n = text.length();
+          if (n > data.length - at - 2) return replay(layout).finish();
+          data[at++] = 34;
+          for (int k = 0; k < n; k++) {
+            char c = text.charAt(k);
+            if (c < 32 || c > 255 || c == 34 || c == 92) return replay(layout).finish();
+            data[at++] = (byte) c;
+          }
+          data[at++] = 34;
+        } else {
+          String literal = String.valueOf(arg);
+          if (literal.length() > data.length - at) return replay(layout).finish();
+          for (int k = 0; k < literal.length(); k++) data[at++] = (byte) literal.charAt(k);
+        }
+      }
+      return new String(data, 0, at, StandardCharsets.ISO_8859_1);
     }
 
     @Override
@@ -233,8 +396,8 @@ public final class TruffleJson implements StringFormat {
     @Override
     public CompositeEncoder beginStructure(SerialDescriptor descriptor) {
       checkKind(descriptor);
-      if (descriptor.getKind() == StructureKind.LIST.INSTANCE) writer.beginArray();
-      else writer.beginObject();
+      if (descriptor.getKind() == StructureKind.LIST.INSTANCE) event('[', null);
+      else event('{', null);
       return this;
     }
 
@@ -247,14 +410,37 @@ public final class TruffleJson implements StringFormat {
     public boolean encodeElement(SerialDescriptor descriptor, int index) {
       SerialKind kind = descriptor.getKind();
       if (kind == StructureKind.MAP.INSTANCE) key = (index & 1) == 0;
-      else if (kind != StructureKind.LIST.INSTANCE) writer.name(descriptor.getElementName(index));
+      else if (kind != StructureKind.LIST.INSTANCE) event(NAME, descriptor.getElementName(index));
       return true;
     }
 
     @Override
     public void endStructure(SerialDescriptor descriptor) {
-      if (descriptor.getKind() == StructureKind.LIST.INSTANCE) writer.endArray();
-      else writer.endObject();
+      if (descriptor.getKind() == StructureKind.LIST.INSTANCE) event(']', null);
+      else event('}', null);
+    }
+
+    @Override
+    public <T> void encodeSerializableElement(
+        SerialDescriptor descriptor,
+        int index,
+        SerializationStrategy<? super T> serializer,
+        T value) {
+      encodeElement(descriptor, index);
+      if (serializer == STRING) encodeString((String) value);
+      else serializer.serialize(this, value);
+    }
+
+    @Override
+    public <T> void encodeNullableSerializableElement(
+        SerialDescriptor descriptor,
+        int index,
+        SerializationStrategy<? super T> serializer,
+        @Nullable T value) {
+      encodeElement(descriptor, index);
+      if (value == null) encodeNullableSerializableValue(serializer, value);
+      else if (serializer == STRING) encodeString((String) value);
+      else serializer.serialize(this, value);
     }
 
     @Override
@@ -265,29 +451,29 @@ public final class TruffleJson implements StringFormat {
     @Override
     public void encodeString(String value) {
       if (key) {
-        writer.name(value);
+        event(NAME, value);
         key = false;
-      } else writer.value(value);
+      } else event(VALUE, value);
     }
 
     @Override
     public void encodeChar(char value) {
-      writer.value(String.valueOf(value));
+      event(VALUE, String.valueOf(value));
     }
 
     @Override
     public void encodeNull() {
-      writer.value(null);
+      event(VALUE, null);
     }
 
     @Override
     public void encodeValue(Object value) {
-      writer.value(value);
+      event(VALUE, value);
     }
 
     @Override
     public void encodeEnum(SerialDescriptor descriptor, int ordinal) {
-      writer.value(descriptor.getElementName(ordinal));
+      event(VALUE, descriptor.getElementName(ordinal));
     }
   }
 }

@@ -65,6 +65,40 @@ final class TextJsonReader extends JsonReader {
     return true;
   }
 
+  private String readName() {
+    Hint h = hint();
+    if (h != null
+        && src.startsWith(h.name, pos + 1)
+        && pos < len - h.name.length() - 1
+        && src.charAt(pos + 1 + h.name.length()) == '"') {
+      pos += h.name.length() + 2;
+      return hit(h);
+    }
+    return remember(readString());
+  }
+
+  @Override
+  public @Nullable String tryName() {
+    if (token == null && stack[depth] == KEY) {
+      Hint h = hint();
+      if (h != null && src.startsWith(h.member, pos)) {
+        pos += h.member.length();
+        stack[depth] = VALUE;
+        return hit(h);
+      }
+    }
+    return peek() == Token.NAME ? nextName() : null;
+  }
+
+  @Override
+  public @Nullable String tryString() {
+    if (token == null && stack[depth] == VALUE && pos < len && src.charAt(pos) == '"') {
+      stack[depth] = KEY;
+      return readString();
+    }
+    return peek() == Token.STRING ? nextString() : null;
+  }
+
   private Token scan() {
     skipWhitespace();
     byte state = stack[depth];
@@ -80,7 +114,7 @@ final class TextJsonReader extends JsonReader {
           skipWhitespace();
         }
         if (pos == len || src.charAt(pos) != '"') throw fail("Expected JSON object key");
-        text = readString();
+        text = readName();
         skipWhitespace();
         if (!match(':')) throw fail("Expected ':' after JSON object key");
         stack[depth] = VALUE;
@@ -144,6 +178,15 @@ final class TextJsonReader extends JsonReader {
 
   private String readString() {
     pos++; // '"'
+    int start = pos;
+    for (int cursor = start; cursor < len; cursor++) {
+      char c = src.charAt(cursor);
+      if (c == '"') {
+        pos = cursor + 1;
+        return src.substring(start, cursor);
+      }
+      if (c == '\\' || c < 0x20 || Character.isSurrogate(c)) break;
+    }
     StringBuilder sb = new StringBuilder();
     while (pos < len) {
       char c = src.charAt(pos++);
@@ -157,8 +200,7 @@ final class TextJsonReader extends JsonReader {
         if (Character.isHighSurrogate(c)) {
           if (pos < len && Character.isLowSurrogate(src.charAt(pos))) {
             sb.append(c).append(src.charAt(pos++));
-          } else if (options.surrogatePolicy()
-              == SurrogatePolicy.PRESERVE_UNPAIRED_CODE_UNITS) {
+          } else if (options.surrogatePolicy() == SurrogatePolicy.PRESERVE_UNPAIRED_CODE_UNITS) {
             sb.append(c);
           } else {
             throw fail("Unpaired high surrogate in JSON string");
@@ -186,9 +228,7 @@ final class TextJsonReader extends JsonReader {
         case 'u' -> {
           char unit = readHex4();
           if (Character.isHighSurrogate(unit)) {
-            if (pos + 5 < len
-                && src.charAt(pos) == '\\'
-                && src.charAt(pos + 1) == 'u') {
+            if (pos + 5 < len && src.charAt(pos) == '\\' && src.charAt(pos + 1) == 'u') {
               int saved = pos;
               pos += 2;
               char nextUnit = readHex4();
@@ -227,9 +267,7 @@ final class TextJsonReader extends JsonReader {
       int digit =
           (h >= '0' && h <= '9')
               ? h - '0'
-              : (h >= 'a' && h <= 'f')
-                  ? h - 'a' + 10
-                  : (h >= 'A' && h <= 'F') ? h - 'A' + 10 : -1;
+              : (h >= 'a' && h <= 'f') ? h - 'a' + 10 : (h >= 'A' && h <= 'F') ? h - 'A' + 10 : -1;
       if (digit < 0) throw fail("Invalid hex digit in \\uXXXX escape");
       code = (code << 4) | digit;
     }

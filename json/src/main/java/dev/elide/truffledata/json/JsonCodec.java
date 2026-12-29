@@ -154,7 +154,18 @@ public final class JsonCodec {
       StringBuilder out, String text, SurrogatePolicy surrogatePolicy) {
     out.append('"');
     int len = text.length();
-    for (int i = 0; i < len; i++) {
+    int plain = 0;
+    while (plain < len) {
+      char c = text.charAt(plain);
+      if (c == '"' || c == '\\' || c < 0x20 || Character.isSurrogate(c)) break;
+      plain++;
+    }
+    if (plain == len) {
+      out.append(text).append('"');
+      return;
+    }
+    out.append(text, 0, plain);
+    for (int i = plain; i < len; i++) {
       char c = text.charAt(i);
       switch (c) {
         case '"' -> out.append("\\\"");
