@@ -1,7 +1,8 @@
 # Linux amd64 protobuf, December 29, 2026
 
-See the [RSS consistency follow-up](rss/) for fresh executable copies,
-mapping probes and the separate tmpfs results.
+[The RSS follow-up](rss/) measures the short repeated-field decoder
+at `306248ff` on disk and two independent tmpfs copies. It separates
+[paired decoder changes](compact-pair/) from file mapping effects.
 
 ## Original disk comparison
 
