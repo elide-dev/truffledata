@@ -12,6 +12,7 @@ import dev.elide.truffledata.json.DuplicateKeyPolicy;
 import dev.elide.truffledata.json.JsonCodec;
 import dev.elide.truffledata.json.JsonDecoder;
 import dev.elide.truffledata.json.JsonFormatOptions;
+import dev.elide.truffledata.json.JsonInput;
 import dev.elide.truffledata.json.JsonJvm;
 import dev.elide.truffledata.json.JsonLimits;
 import dev.elide.truffledata.json.JsonMessage;
@@ -77,6 +78,91 @@ class JsonCodecAndSubtreeTest {
         assertEquals("1E400", input.nextNumber());
         input.finish();
       }
+    }
+  }
+
+  @Test
+  void nameHintsCheckEveryInputAndLeaveOtherTokensAlone() {
+    var names = new JsonReader.Names();
+    for (var key : List.of("alpha", "alpha", "alphabeta", "alpha", "a\\b", "💡")) {
+      String json =
+          "{\"n\":0,"
+              + JsonCodec.writeString(key, JsonFormatOptions.STRICT)
+              + ": \"é\",\"s\":\"ok\"}";
+      try (var decoder = JsonJvm.open(sharedLibrary());
+          var message = decoder.decode(json.getBytes(StandardCharsets.UTF_8))) {
+        for (var input : List.of(JsonCodec.reader(json), JsonCodec.reader(message))) {
+          input.useNames(names);
+          assertNull(input.tryString());
+          input.beginObject();
+          assertEquals("n", input.tryName());
+          assertNull(input.tryString());
+          assertEquals("0", input.nextNumber());
+          assertEquals(key, input.tryName());
+          assertEquals("é", input.tryString());
+          assertEquals("s", input.tryName());
+          assertEquals("ok", input.tryString());
+          assertNull(input.tryName());
+          input.endObject();
+          input.finish();
+        }
+      }
+    }
+    JsonReader expired;
+    try (var decoder = JsonJvm.open(sharedLibrary());
+        var message = decoder.decode("{\"n\":0}".getBytes(StandardCharsets.UTF_8))) {
+      expired = JsonCodec.reader(message);
+      expired.beginObject();
+    }
+    assertThrows(IllegalStateException.class, expired::tryName);
+    assertThrows(IllegalStateException.class, expired::tryString);
+  }
+
+  @Test
+  void learnedLayoutValidatesEveryByteAndOwnsNoTape() {
+    String original = "{\"flag\":true,\"obj\":{\"name\":\"old\"},\"empty\":{}}";
+    JsonInput.Layout shape;
+    try (var session = JsonJvm.openSession(sharedLibrary(), JsonLimits.DEFAULT)) {
+      byte[] bytes = original.getBytes(StandardCharsets.UTF_8);
+      try (var input = JsonInput.open(session, bytes, 0, bytes.length)) {
+        shape = java.util.Objects.requireNonNull(input.layout());
+        input.reader().skipValue();
+        input.reader().finish();
+      }
+    }
+    String modified = original.replace("true", "false").replace("old", "longer");
+    byte[] padded = ("x" + modified + "y").getBytes(StandardCharsets.UTF_8);
+    var reader = java.util.Objects.requireNonNull(shape.match(padded, 1, padded.length - 2));
+    Arrays.fill(padded, (byte) 0);
+    assertNull(reader.tryName());
+    reader.beginObject();
+    assertEquals("flag", reader.tryName());
+    assertNull(reader.tryString());
+    assertFalse(reader.nextBoolean());
+    assertEquals("obj", reader.nextName());
+    reader.beginObject();
+    assertEquals("name", reader.nextName());
+    assertEquals("longer", reader.tryString());
+    reader.endObject();
+    assertEquals("empty", reader.tryName());
+    reader.skipValue();
+    reader.endObject();
+    reader.finish();
+    for (int i = 0; i < original.length(); i++) {
+      byte[] mutated = original.getBytes(StandardCharsets.UTF_8);
+      mutated[i] = 1;
+      assertNull(shape.match(mutated, 0, mutated.length));
+      assertNull(shape.match(mutated, 0, i));
+    }
+    for (String rejected :
+        List.of(
+            original + "!",
+            original.replace("old", "é"),
+            original.replace("old", "\\n"),
+            original.replace("name", "other"),
+            original.replace("true", "falsy"))) {
+      byte[] bytes = rejected.getBytes(StandardCharsets.UTF_8);
+      assertNull(shape.match(bytes, 0, bytes.length));
     }
   }
 

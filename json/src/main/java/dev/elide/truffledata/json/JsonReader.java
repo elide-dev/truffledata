@@ -1,12 +1,63 @@
 package dev.elide.truffledata.json;
 
+import dev.elide.truffledata.tape.TapeKey;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+import org.jspecify.annotations.Nullable;
+
 /**
  * Forward-only JSON tokens from {@link JsonCodec}. Names are delivered in order, including
- * duplicates, so a schema can enforce uniqueness after resolving aliases. Consume a single
- * value and call {@link #finish()} to check for trailing input.
+ * duplicates, so a schema can enforce uniqueness after resolving aliases. Consume a single value
+ * and call {@link #finish()} to check for trailing input.
  */
 public abstract class JsonReader {
   JsonReader() {}
+
+  /** Bounded field-name hints for repeated schemas. Values and documents are never retained. */
+  public static final class Names {
+    private final AtomicReferenceArray<Hint> slots = new AtomicReferenceArray<>(256);
+  }
+
+  static final class Hint {
+    final String name;
+    final TapeKey key;
+    final String member;
+
+    Hint(String name) {
+      this.name = name;
+      key = TapeKey.of(name);
+      member = ",\"" + name + "\":";
+    }
+  }
+
+  private @Nullable Names names;
+  private int ordinal;
+
+  public final void useNames(Names hints) {
+    names = hints;
+  }
+
+  final @Nullable Hint hint() {
+    return names == null || ordinal >= names.slots.length() ? null : names.slots.get(ordinal);
+  }
+
+  final String remember(String name) {
+    if (names != null && ordinal < names.slots.length()) {
+      int index = ordinal++;
+      if (name.length() <= 32 && names.slots.get(index) == null) {
+        for (int i = 0; i < name.length(); i++) {
+          char c = name.charAt(i);
+          if (c < 32 || c > 126 || c == 34 || c == 92) return name;
+        }
+        names.slots.set(index, new Hint(name));
+      }
+    }
+    return name;
+  }
+
+  final String hit(Hint hint) {
+    ordinal++;
+    return hint.name;
+  }
 
   public enum Token {
     BEGIN_OBJECT,
@@ -71,6 +122,12 @@ public abstract class JsonReader {
     consume(expected);
     return value;
   }
+
+  /** Consume a name if present, leaving any other token for the caller. */
+  public abstract @Nullable String tryName();
+
+  /** Consume a string value if present, leaving any other token for the caller. */
+  public abstract @Nullable String tryString();
 
   public final String nextName() {
     return takeText(Token.NAME);
