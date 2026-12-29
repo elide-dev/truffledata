@@ -49,4 +49,22 @@ public final class JsonStream extends TapeStream<JsonMessage> {
   public JsonStreamOptions options() {
     return options;
   }
+
+  /**
+   * Formats a streamed {@link dev.elide.truffledata.tape.TapeValue} document deterministically as
+   * compact or indented UTF-8 bytes under {@code formatOptions}.
+   */
+  public static byte[] formatBytes(
+      dev.elide.truffledata.tape.TapeValue document, JsonFormatOptions formatOptions) {
+    return JsonCodec.formatTapeBytes(document, formatOptions);
+  }
+
+  /**
+   * Formats a streamed {@link dev.elide.truffledata.tape.TapeValue} document deterministically as
+   * compact or indented JSON text under {@code formatOptions}.
+   */
+  public static String format(
+      dev.elide.truffledata.tape.TapeValue document, JsonFormatOptions formatOptions) {
+    return JsonCodec.formatTape(document, formatOptions);
+  }
 }

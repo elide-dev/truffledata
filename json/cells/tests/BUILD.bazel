@@ -63,6 +63,7 @@ data_java_library(
             "CellsParity.java",
             "CellsRouteTest.java",
             "//json/tests:FfmAcceptanceTest.java",
+            "//json/tests:JsonCodecAndSubtreeTest.java",
             "//json/tests:JsonExportTest.java",
             "//json/tests:JsonInteropTest.java",
             "//json/tests:JvmScopedTest.java",
@@ -73,6 +74,8 @@ data_java_library(
         ] + ([
             "--class",
             "dev.elide.truffledata.json.tests.FfmAcceptanceTest",
+            "--class",
+            "dev.elide.truffledata.json.tests.JsonCodecAndSubtreeTest",
             "--class",
             "dev.elide.truffledata.json.tests.JsonExportTest",
             "--class",

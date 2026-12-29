@@ -388,7 +388,7 @@ public final class JsonJvm implements JsonDecoder {
         throw callFailure(failure);
       }
       JsonSvm.checkStatus(status);
-      JsonPlan plan = new JsonPlan(layout.records, new Plan(handle, planArena));
+      JsonPlan plan = new JsonPlan(layout, new Plan(handle, planArena));
       published = true;
       return plan;
     } finally {

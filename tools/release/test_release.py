@@ -108,8 +108,6 @@ class PublicationTest(unittest.TestCase):
                                      'dev.elide:truffledata-protobuf-runtime', 'org.graalvm.polyglot:polyglot'))
                 if module == 'grpc':
                     expected.update(('io.grpc:grpc-api', 'dev.elide:truffledata-protobuf-runtime', 'dev.elide:truffledata-grpc-bindings'))
-                if module == 'protobuf-runtime':
-                    expected.add('com.google.code.gson:gson')
                 if module in ('protobuf-buffa', 'protobuf-buffa-bindings', 'protobuf-buffa-cells'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                 if module == 'protobuf-buffa':

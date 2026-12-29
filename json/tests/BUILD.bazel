@@ -72,6 +72,7 @@ java_test(
     name = "jvm",
     srcs = [
         "FfmAcceptanceTest.java",
+        "JsonCodecAndSubtreeTest.java",
         "JsonExportTest.java",
         "JsonInteropTest.java",
         "JvmScopedTest.java",
@@ -79,6 +80,8 @@ java_test(
     args = [
         "--class",
         "dev.elide.truffledata.json.tests.FfmAcceptanceTest",
+        "--class",
+        "dev.elide.truffledata.json.tests.JsonCodecAndSubtreeTest",
         "--class",
         "dev.elide.truffledata.json.tests.JsonExportTest",
         "--class",
@@ -120,6 +123,7 @@ java_test(
 exports_files(
     [
         "FfmAcceptanceTest.java",
+        "JsonCodecAndSubtreeTest.java",
         "JsonExportTest.java",
         "JsonInteropTest.java",
         "JvmScopedTest.java",

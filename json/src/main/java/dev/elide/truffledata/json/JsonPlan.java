@@ -2,6 +2,8 @@ package dev.elide.truffledata.json;
 
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.generated.Json;
+import dev.elide.truffledata.tape.TapeTypedDecoder;
+import dev.elide.truffledata.tape.TapeValue;
 import dev.elide.truffledata.tape.TypedLayout;
 import dev.elide.truffledata.tape.TypedOwner;
 import dev.elide.truffledata.tape.TypedRecord;
@@ -43,13 +45,15 @@ public final class JsonPlan implements AutoCloseable {
     abstract void release();
   }
 
+  private final TypedLayout layout;
   private final Schema[] schemas;
   private final Backend backend;
   private final Thread thread = Thread.currentThread();
   private boolean open = true;
 
-  JsonPlan(Schema[] schemas, Backend backend) {
-    this.schemas = schemas;
+  JsonPlan(TypedLayout layout, Backend backend) {
+    this.layout = layout;
+    this.schemas = layout.records;
     this.backend = backend;
   }
 
@@ -77,7 +81,7 @@ public final class JsonPlan implements AutoCloseable {
   }
 
   private static JsonPlan create(TypedLayout layout) {
-    return new JsonPlan(layout.records, SvmBackend.create(layout));
+    return new JsonPlan(layout, SvmBackend.create(layout));
   }
 
   /** Static SVM plan: an unmanaged plan handle and direct {@code @CFunction} calls. */
@@ -199,6 +203,16 @@ public final class JsonPlan implements AutoCloseable {
     if (utf8.length == 0 || utf8.length > MAX_INPUT_BYTES)
       throw new IllegalArgumentException("JSON input limit");
     return backend.decode(utf8, schemas).root();
+  }
+
+  /**
+   * Decodes an already-parsed borrowed {@link TapeValue} subtree directly into a standalone {@link
+   * TypedRecord} without re-serializing or re-parsing UTF-8 bytes.
+   */
+  public TypedRecord decode(TapeValue subtree) {
+    checkThread();
+    if (!open) throw new IllegalStateException("JSON plan closed");
+    return TapeTypedDecoder.decode(layout, subtree, JsonMessage.FORMAT).root();
   }
 
   @Override

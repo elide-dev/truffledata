@@ -29,7 +29,49 @@ public final class ProtoDescriptors {
     if (descriptors.length > maxWireBytes || maxDepth < 1 || maxDepth > 128)
       throw bad("Descriptor byte/depth budget");
     try {
-      return new Compiler(descriptors, limits, maxDepth, maxWireBytes)
+      return new Compiler(descriptors, limits, maxDepth, maxWireBytes, null)
+          .compile(storage, messageName);
+    } catch (ArithmeticException invalid) {
+      throw bad("Descriptor integer overflow");
+    }
+  }
+
+  /**
+   * Compiles {@code messageName} from a raw {@code FileDescriptorSet}, folding all proto2 {@code
+   * extend} declarations from {@code extensionFiles} directly into their target messages (ignoring
+   * {@code google.protobuf.*} custom option extensions) and sorting each message's fields in
+   * canonical ascending wire-number order.
+   */
+  public static ProtoPlan compileFoldingExtensions(
+      byte[] descriptors,
+      String messageName,
+      Collection<String> extensionFiles,
+      Limits limits,
+      int maxDepth,
+      int maxWireBytes) {
+    return compileFoldingExtensions(
+        null, descriptors, messageName, extensionFiles, limits, maxDepth, maxWireBytes);
+  }
+
+  /**
+   * Compiles {@code messageName} with custom {@code storage}, folding proto2 {@code extend}
+   * declarations from {@code extensionFiles} into their target messages and sorting fields in
+   * canonical ascending wire-number order.
+   */
+  public static ProtoPlan compileFoldingExtensions(
+      ProtoPlan.@Nullable StorageFactory storage,
+      byte[] descriptors,
+      String messageName,
+      Collection<String> extensionFiles,
+      Limits limits,
+      int maxDepth,
+      int maxWireBytes) {
+    Objects.requireNonNull(extensionFiles);
+    if (descriptors.length > maxWireBytes || maxDepth < 1 || maxDepth > 128)
+      throw bad("Descriptor byte/depth budget");
+    try {
+      return new Compiler(
+              descriptors, limits, maxDepth, maxWireBytes, Set.copyOf(extensionFiles))
           .compile(storage, messageName);
     } catch (ArithmeticException invalid) {
       throw bad("Descriptor integer overflow");
@@ -53,7 +95,7 @@ public final class ProtoDescriptors {
     if (descriptors.length > maxWireBytes || maxDepth < 1 || maxDepth > 128)
       throw bad("Descriptor byte/depth budget");
     try {
-      var compiler = new Compiler(descriptors, limits, maxDepth, maxWireBytes);
+      var compiler = new Compiler(descriptors, limits, maxDepth, maxWireBytes, null);
       compiler.registerFiles();
       return compiler.service(storage, service);
     } catch (ArithmeticException invalid) {
@@ -76,24 +118,34 @@ public final class ProtoDescriptors {
 
   private record TypeInfo(Node node, FileInfo file, String name) {}
 
+  private record ExtensionDecl(Node field, FileInfo file, String scope, String prefix) {}
+
   private static final class Compiler {
     final byte[] bytes;
     final Limits limits;
     final int depth;
     final int wireLimit;
+    final @Nullable Set<String> extensionFiles;
     long cells;
     long stringBytes;
     final Map<String, FileInfo> files = new LinkedHashMap<>();
     final Map<String, TypeInfo> messages = new LinkedHashMap<>();
     final Map<String, TypeInfo> enums = new LinkedHashMap<>();
+    final Map<String, List<ExtensionDecl>> extensionsByTarget = new LinkedHashMap<>();
     final Map<String, ProtoPlan.EnumType> enumPlans = new HashMap<>();
     final Map<String, Long> enumDefaults = new HashMap<>();
 
-    Compiler(byte[] bytes, Limits limits, int depth, int wireLimit) {
+    Compiler(
+        byte[] bytes,
+        Limits limits,
+        int depth,
+        int wireLimit,
+        @Nullable Set<String> extensionFiles) {
       this.bytes = bytes;
       this.limits = limits;
       this.depth = depth;
       this.wireLimit = wireLimit;
+      this.extensionFiles = extensionFiles;
     }
 
     void cell() {
@@ -150,6 +202,65 @@ public final class ProtoDescriptors {
           if (index < 0 || index >= file.dependencies().size())
             throw bad("Invalid weak import index");
       }
+      if (extensionFiles != null) {
+        for (String requested : extensionFiles) {
+          if (!files.containsKey(requested)) {
+            throw bad("Unknown extension descriptor file: " + requested);
+          }
+        }
+        for (var file : files.values()) {
+          if (!extensionFiles.contains(file.name())) continue;
+          String pkg = file.node().text(2, "");
+          int lastDot = pkg.lastIndexOf('.');
+          String prefix = lastDot >= 0 ? pkg.substring(lastDot + 1) : pkg;
+          for (var slot : file.node().slots(7, 2)) {
+            registerExtension(file.node().child(slot), file, pkg, prefix);
+          }
+          for (var slot : file.node().slots(4, 2)) {
+            collectNestedExtensions(file.node().child(slot), file, pkg, prefix);
+          }
+        }
+      }
+    }
+
+    void collectNestedExtensions(Node msg, FileInfo file, String scope, String prefix) {
+      String msgName = concatenate(scope, identifier(msg.text(1, "")));
+      for (var slot : msg.slots(6, 2)) {
+        registerExtension(msg.child(slot), file, msgName, prefix);
+      }
+      for (var slot : msg.slots(3, 2)) {
+        collectNestedExtensions(msg.child(slot), file, msgName, prefix);
+      }
+    }
+
+    void registerExtension(Node extField, FileInfo file, String scope, String prefix) {
+      String rawExtendee = extField.text(2, "");
+      if (rawExtendee.isEmpty()) throw bad("Extension missing extendee");
+      if (rawExtendee.startsWith(".google.protobuf.")
+          || rawExtendee.startsWith("google.protobuf.")) {
+        return;
+      }
+      String resolved = resolve(rawExtendee, scope, true);
+      if (resolved.startsWith("google.protobuf.")) return;
+      TypeInfo target = Objects.requireNonNull(messages.get(resolved));
+      if (!visible(file, target.file().name())) {
+        throw bad("Extended message is not imported: " + resolved);
+      }
+      int number = Math.toIntExact(extField.number(3, 0));
+      boolean inRange = false;
+      for (var rangeSlot : target.node().slots(5, 2)) {
+        Node range = target.node().child(rangeSlot);
+        if (number >= range.number(1, 0) && number < range.number(2, 0)) {
+          inRange = true;
+          break;
+        }
+      }
+      if (!inRange) {
+        throw bad("Extension number " + number + " outside declared ranges of " + resolved);
+      }
+      extensionsByTarget
+          .computeIfAbsent(resolved, ignored -> new ArrayList<>())
+          .add(new ExtensionDecl(extField, file, scope, prefix));
     }
 
     private record Rpc(String name, String input, String output, boolean client, boolean server) {}
@@ -220,108 +331,182 @@ public final class ProtoDescriptors {
         if (visited.size() > limits.maxColumns()) throw bad("Descriptor type budget");
         TypeInfo info = Objects.requireNonNull(messages.get(next));
         Node node = info.node();
-        if (node.has(5, 2) || node.has(6, 2) || node.message(7).number(1, 0) != 0)
+        boolean fold = extensionFiles != null;
+        if (node.message(7).number(1, 0) != 0
+            || (!fold && (node.has(5, 2) || node.has(6, 2))))
           throw bad("Extensions/MessageSet require an explicit backend");
         // Map-entry key/value fields follow stock semantics: both are always serialized, even
         // when they equal the type default, so they carry explicit presence for encoding.
         boolean entry = mapEntry(node);
         List<ProtoPlan.FieldPlan> fields = new ArrayList<>();
         var fieldSlots = info.node().slots(2, 2);
+        List<ExtensionDecl> folded =
+            fold ? extensionsByTarget.getOrDefault(info.name(), List.of()) : List.of();
         int oneofs = info.node().slots(8, 2).size();
-        if (fieldSlots.size() > limits.maxColumns() || oneofs > limits.maxColumns())
+        if (fieldSlots.size() + folded.size() > limits.maxColumns() || oneofs > limits.maxColumns())
           throw bad("Descriptor field/oneof budget");
         Set<String> oneofNames = new HashSet<>();
         for (var slot : info.node().slots(8, 2))
           if (!oneofNames.add(identifier(info.node().child(slot).text(1, ""))))
             throw bad("Duplicate oneof name");
+        Set<String> takenNames = new HashSet<>();
         for (var slot : fieldSlots) {
           Node field = info.node().child(slot);
           String fieldName = identifier(field.text(1, ""));
-          int number = Math.toIntExact(field.number(3, 0));
-          int type = Math.toIntExact(field.number(5, 0));
-          int label = Math.toIntExact(field.number(4, 1));
-          if (type < 1 || type > 18 || label < 1 || label > 3)
-            throw bad("Invalid descriptor kind/label");
-          var kind = ProtoPlan.Kind.values()[type - 1];
-          boolean repeated = label == 3, required = label == 2;
-          boolean proto3 = info.file().syntax().equals("proto3");
-          if (required && proto3) throw bad("Required proto3 field");
-          int oneof = field.has(9, 0) ? Math.toIntExact(field.number(9, 0)) : -1;
-          if (oneof < -1 || oneof >= oneofs || (oneof >= 0 && label != 1))
-            throw bad("Invalid oneof membership");
-          boolean optional = field.number(17, 0) != 0;
-          if (optional && (!proto3 || label != 1 || oneof < 0))
-            throw bad("Invalid proto3 optional field");
-          String reference = field.text(6, "");
-          ProtoPlan.EnumType enumeration = null;
-          String typeName = "";
-          if (kind.message() || kind == ProtoPlan.Kind.ENUM) {
-            String resolved = resolve(reference, info.name(), kind.message());
-            TypeInfo target =
-                Objects.requireNonNull((kind.message() ? messages : enums).get(resolved));
-            if (!visible(info.file(), target.file().name()))
-              throw bad("Type is not imported: " + resolved);
-            if (kind.message()) {
-              typeName = resolved;
-              pending.add(resolved);
-            } else enumeration = enumeration(target);
-          } else if (!reference.isEmpty()) throw bad("Scalar field has a type reference");
-          boolean map =
-              repeated
-                  && kind == ProtoPlan.Kind.MESSAGE
-                  && mapEntry(Objects.requireNonNull(messages.get(typeName)).node());
-          boolean presence = !repeated && (entry || !proto3 || kind.message() || oneof >= 0 || optional);
-          Node options = field.message(8);
-          boolean packed =
-              options.has(2, 0) ? options.number(2, 0) != 0 : proto3 && repeated && kind.packable();
-          Object fallback = scalarDefault(kind);
-          if (enumeration != null && !repeated)
-            fallback = Objects.requireNonNull(enumDefaults.get(enumeration.name()));
-          if (field.has(7, 2)) {
-            if (proto3 || repeated || kind.message()) throw bad("Invalid explicit default");
-            fallback = defaultValue(kind, field.text(7, ""), enumeration, fallback);
+          takenNames.add(fieldName);
+          fields.add(
+              compileField(
+                  info,
+                  info.file(),
+                  info.name(),
+                  field,
+                  fieldName,
+                  field.has(10, 2) ? field.text(10, "") : null,
+                  oneofs,
+                  entry,
+                  false,
+                  pending));
+        }
+        for (ExtensionDecl ext : folded) {
+          String baseName = identifier(ext.field().text(1, ""));
+          String fieldName = baseName;
+          String jsonOverride = ext.field().has(10, 2) ? ext.field().text(10, "") : null;
+          if (!takenNames.add(fieldName)) {
+            String pfx = ext.prefix().isEmpty() ? "ext" : identifier(ext.prefix());
+            fieldName = pfx + "_" + baseName;
+            if (!takenNames.add(fieldName)) {
+              fieldName = pfx + "_" + Math.toIntExact(ext.field().number(3, 0)) + "_" + baseName;
+              takenNames.add(fieldName);
+            }
+            jsonOverride = lowerCamel(fieldName);
           }
-          for (String reserved : info.node().texts(10))
-            if (reserved.equals(fieldName)) throw bad("Reserved field name");
-          for (var reserved : info.node().slots(9, 2)) {
-            Node range = info.node().child(reserved);
-            if (number >= range.number(1, 0) && number < range.number(2, 0))
-              throw bad("Reserved field number");
-          }
-          var definition =
-              field.has(10, 2)
-                  ? new ProtoPlan.FieldPlan(
-                      fieldName,
-                      number,
-                      kind,
-                      repeated,
-                      map,
-                      presence,
-                      required,
-                      packed,
-                      oneof,
-                      typeName,
-                      enumeration,
-                      fallback,
-                      field.text(10, ""))
-                  : new ProtoPlan.FieldPlan(
-                      fieldName,
-                      number,
-                      kind,
-                      repeated,
-                      map,
-                      presence,
-                      required,
-                      packed,
-                      oneof,
-                      typeName,
-                      enumeration,
-                      fallback);
-          fields.add(definition);
+          fields.add(
+              compileField(
+                  info,
+                  ext.file(),
+                  ext.scope(),
+                  ext.field(),
+                  fieldName,
+                  jsonOverride,
+                  0,
+                  entry,
+                  true,
+                  pending));
+        }
+        if (fold) {
+          fields.sort(Comparator.comparingInt(ProtoPlan.FieldPlan::number));
         }
         definitions.add(new ProtoPlan.Type(info.name(), entry, fields));
       }
       return new ProtoPlan.Model(storage, definitions, limits, depth, wireLimit);
+    }
+
+    private static String lowerCamel(String snake) {
+      String[] parts = snake.split("_");
+      StringBuilder sb = new StringBuilder(snake.length());
+      for (int i = 0; i < parts.length; i++) {
+        String part = parts[i];
+        if (part.isEmpty()) continue;
+        if (sb.isEmpty()) sb.append(part);
+        else sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+      }
+      return sb.toString();
+    }
+
+    ProtoPlan.FieldPlan compileField(
+        TypeInfo info,
+        FileInfo declaringFile,
+        String resolutionScope,
+        Node field,
+        String fieldName,
+        @Nullable String jsonNameOverride,
+        int oneofs,
+        boolean entry,
+        boolean extension,
+        Deque<String> pending) {
+      int number = Math.toIntExact(field.number(3, 0));
+      int type = Math.toIntExact(field.number(5, 0));
+      int label = Math.toIntExact(field.number(4, 1));
+      if (type < 1 || type > 18 || label < 1 || label > 3)
+        throw bad("Invalid descriptor kind/label");
+      var kind = ProtoPlan.Kind.values()[type - 1];
+      boolean repeated = label == 3, required = label == 2;
+      boolean proto3 = declaringFile.syntax().equals("proto3");
+      if (required && (proto3 || extension)) throw bad("Required proto3 or extension field");
+      int oneof = field.has(9, 0) ? Math.toIntExact(field.number(9, 0)) : -1;
+      if (oneof < -1 || oneof >= oneofs || (oneof >= 0 && (label != 1 || extension)))
+        throw bad("Invalid oneof membership");
+      boolean optional = field.number(17, 0) != 0;
+      if (optional && (!proto3 || label != 1 || oneof < 0))
+        throw bad("Invalid proto3 optional field");
+      String reference = field.text(6, "");
+      ProtoPlan.EnumType enumeration = null;
+      String typeName = "";
+      if (kind.message() || kind == ProtoPlan.Kind.ENUM) {
+        String resolved = resolve(reference, resolutionScope, kind.message());
+        TypeInfo target =
+            Objects.requireNonNull((kind.message() ? messages : enums).get(resolved));
+        if (!visible(declaringFile, target.file().name()))
+          throw bad("Type is not imported: " + resolved);
+        if (kind.message()) {
+          typeName = resolved;
+          pending.add(resolved);
+        } else enumeration = enumeration(target);
+      } else if (!reference.isEmpty()) throw bad("Scalar field has a type reference");
+      boolean map =
+          !extension
+              && repeated
+              && kind == ProtoPlan.Kind.MESSAGE
+              && mapEntry(Objects.requireNonNull(messages.get(typeName)).node());
+      boolean presence =
+          !repeated && (entry || !proto3 || kind.message() || oneof >= 0 || optional || extension);
+      Node options = field.message(8);
+      boolean packed =
+          options.has(2, 0) ? options.number(2, 0) != 0 : proto3 && repeated && kind.packable();
+      Object fallback = scalarDefault(kind);
+      if (enumeration != null && !repeated)
+        fallback = Objects.requireNonNull(enumDefaults.get(enumeration.name()));
+      if (field.has(7, 2)) {
+        if (proto3 || repeated || kind.message()) throw bad("Invalid explicit default");
+        fallback = defaultValue(kind, field.text(7, ""), enumeration, fallback);
+      }
+      if (!extension) {
+        for (String reserved : info.node().texts(10))
+          if (reserved.equals(fieldName)) throw bad("Reserved field name");
+      }
+      for (var reserved : info.node().slots(9, 2)) {
+        Node range = info.node().child(reserved);
+        if (number >= range.number(1, 0) && number < range.number(2, 0))
+          throw bad("Reserved field number");
+      }
+      return jsonNameOverride != null
+          ? new ProtoPlan.FieldPlan(
+              fieldName,
+              number,
+              kind,
+              repeated,
+              map,
+              presence,
+              required,
+              packed,
+              oneof,
+              typeName,
+              enumeration,
+              fallback,
+              jsonNameOverride)
+          : new ProtoPlan.FieldPlan(
+              fieldName,
+              number,
+              kind,
+              repeated,
+              map,
+              presence,
+              required,
+              packed,
+              oneof,
+              typeName,
+              enumeration,
+              fallback);
     }
 
     boolean visible(FileInfo source, String target) {
