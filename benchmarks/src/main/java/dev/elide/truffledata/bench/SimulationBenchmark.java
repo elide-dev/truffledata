@@ -588,34 +588,69 @@ public final class SimulationBenchmark {
 
     private long ingest(byte[] input) {
       if (mode == 0) {
-        Object tree = JsonFixture.gsonParse(input);
-        retained = tree;
-        return JsonFixture.gsonRead(tree);
+        return gsonIngest(input);
       }
-      JsonMessage message = JsonSvm.decode(input);
+      JsonMessage message = decodeJson(input);
       if (mode == 3) {
         TapeSnapshot snapshot;
         try {
-          snapshot = message.snapshot();
+          snapshot = snapshotJson(message);
         } finally {
-          message.close();
+          closeJson(message);
         }
         retained = snapshot;
-        return reader.read(TruffleTape.guest(snapshot.root()));
+        return reader.read(TruffleTape.guest(snapshotRoot(snapshot)));
       }
       try {
         if (mode == 1) {
-          JavaSink sink = new JavaSink();
-          message.export(sink);
-          Object tree = Objects.requireNonNull(sink.result());
-          retained = tree;
-          return JsonFixture.javaRead(tree);
+          return exportJsonJava(message);
         }
         retained = message;
-        return reader.read(TruffleTape.guest(message.root()));
+        return reader.read(TruffleTape.guest(jsonRoot(message)));
       } finally {
-        message.close();
+        closeJson(message);
       }
+    }
+
+    @TruffleBoundary
+    private static long gsonIngest(byte[] input) {
+      Object tree = JsonFixture.gsonParse(input);
+      retained = tree;
+      return JsonFixture.gsonRead(tree);
+    }
+
+    @TruffleBoundary
+    private static JsonMessage decodeJson(byte[] input) {
+      return JsonSvm.decode(input);
+    }
+
+    @TruffleBoundary
+    private static TapeSnapshot snapshotJson(JsonMessage message) {
+      return message.snapshot();
+    }
+
+    @TruffleBoundary
+    private static dev.elide.truffledata.tape.TapeValue snapshotRoot(TapeSnapshot snapshot) {
+      return snapshot.root();
+    }
+
+    @TruffleBoundary
+    private static dev.elide.truffledata.tape.TapeValue jsonRoot(JsonMessage message) {
+      return message.root();
+    }
+
+    @TruffleBoundary
+    private static long exportJsonJava(JsonMessage message) {
+      JavaSink sink = new JavaSink();
+      message.export(sink);
+      Object tree = Objects.requireNonNull(sink.result());
+      retained = tree;
+      return JsonFixture.javaRead(tree);
+    }
+
+    @TruffleBoundary
+    private static void closeJson(JsonMessage message) {
+      message.close();
     }
   }
 
@@ -649,40 +684,90 @@ public final class SimulationBenchmark {
 
     public Object execute(VirtualFrame frame) {
       long sum = 0;
-      var session = YamlSession.open();
+      var session = openYaml();
       try {
         for (byte[] input : (byte[][]) frame.getArguments()[0]) {
           if (mode == 0) {
-            var sink = new JavaSink(keys);
-            session.parse(input, sink);
-            retained = Objects.requireNonNull(sink.result());
-            sum += JsonFixture.javaRead(retained);
+            sum += parseYamlJava(session, input, keys);
           } else if (mode == 1) {
-            var sink = new TruffleSink(truffleKeys);
-            session.parse(input, sink);
-            retained = Objects.requireNonNull(sink.result());
-            sum += JsonFixture.truffleRead(retained);
+            sum += parseYamlTruffle(session, input, truffleKeys);
           } else {
-            var message = session.decode(input);
+            var message = decodeYaml(session, input);
             try {
               if (mode == 3) {
-                var snapshot = message.snapshot();
+                var snapshot = snapshotYaml(message);
                 retained = snapshot;
-                sum += reader.read(TruffleTape.guest(snapshot.root()));
-              } else sum += reader.read(TruffleTape.guest(message.root()));
+                sum += reader.read(TruffleTape.guest(snapshotYamlRoot(snapshot)));
+              } else sum += reader.read(TruffleTape.guest(yamlRoot(message)));
             } catch (Throwable failure) {
               closeAfterFailure(message, failure);
               throw failure;
             }
-            message.close();
+            closeAfterSuccess(message);
           }
         }
       } catch (Throwable failure) {
         closeAfterFailure(session, failure);
         throw failure;
       }
-      session.close();
+      closeAfterSuccess(session);
       return sum;
+    }
+
+    @TruffleBoundary
+    private static YamlSession openYaml() {
+      return YamlSession.open();
+    }
+
+    @TruffleBoundary
+    private static long parseYamlJava(
+        YamlSession session, byte[] input, JavaSink.KeyCache keys) {
+      var sink = new JavaSink(keys);
+      session.parse(input, sink);
+      retained = Objects.requireNonNull(sink.result());
+      return JsonFixture.javaRead(retained);
+    }
+
+    @TruffleBoundary
+    private static long parseYamlTruffle(
+        YamlSession session, byte[] input, TruffleSink.KeyCache truffleKeys) {
+      var sink = new TruffleSink(truffleKeys);
+      session.parse(input, sink);
+      retained = Objects.requireNonNull(sink.result());
+      return JsonFixture.truffleRead(retained);
+    }
+
+    @TruffleBoundary
+    private static dev.elide.truffledata.yaml.YamlMessage decodeYaml(
+        YamlSession session, byte[] input) {
+      return session.decode(input);
+    }
+
+    @TruffleBoundary
+    private static TapeSnapshot snapshotYaml(dev.elide.truffledata.yaml.YamlMessage message) {
+      return message.snapshot();
+    }
+
+    @TruffleBoundary
+    private static dev.elide.truffledata.tape.TapeValue snapshotYamlRoot(TapeSnapshot snapshot) {
+      return snapshot.root();
+    }
+
+    @TruffleBoundary
+    private static dev.elide.truffledata.tape.TapeValue yamlRoot(
+        dev.elide.truffledata.yaml.YamlMessage message) {
+      return message.root();
+    }
+
+    @TruffleBoundary
+    private static void closeAfterSuccess(AutoCloseable resource) {
+      try {
+        resource.close();
+      } catch (RuntimeException | Error e) {
+        throw e;
+      } catch (Exception e) {
+        throw new IllegalStateException(e);
+      }
     }
 
     // Keep suppressed-exception bookkeeping off the compiled ingest path.

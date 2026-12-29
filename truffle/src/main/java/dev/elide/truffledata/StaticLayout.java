@@ -12,7 +12,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /** Language-owned immutable shape. Narrow primitive storage reflects validated contract widths. */
-public final class StaticLayout {
+public final class StaticLayout
+    implements dev.elide.truffledata.protobuf.ProtoPlan.StorageLayout {
   public enum Storage {
     BYTE,
     SHORT,
@@ -415,6 +416,32 @@ public final class StaticLayout {
   public boolean getBoolean(Record row, int ordinal) {
     if (!CompilerDirectives.isPartialEvaluationConstant(this)) return genericBoolean(row, ordinal);
     return directBoolean(row, ordinal);
+  }
+
+  @Override
+  public Object get(Object storage, int ordinal) {
+    return get((Record) storage, ordinal);
+  }
+
+  @Override
+  public long getLong(Object storage, int ordinal) {
+    return getLong((Record) storage, ordinal);
+  }
+
+  @Override
+  public double getDouble(Object storage, int ordinal) {
+    return getDouble((Record) storage, ordinal);
+  }
+
+  @Override
+  public boolean getBoolean(Object storage, int ordinal) {
+    return getBoolean((Record) storage, ordinal);
+  }
+
+  @Override
+  @TruffleBoundary
+  public int durableArraySize(Object value) {
+    return dev.elide.truffledata.protobuf.ProtoPlan.durableArraySize(value);
   }
 
   @TruffleBoundary

@@ -1,5 +1,6 @@
 package dev.elide.truffledata.buffa;
 
+import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
@@ -85,11 +86,13 @@ public final class BorrowedMaterializedRow extends TruffleRow implements ProtoAc
   }
 
   @ExportMessage
+  @TruffleBoundary
   Object read(int index) {
     return get(index);
   }
 
   @ExportMessage
+  @TruffleBoundary
   long readLong(int index) throws UnexpectedResultException {
     try {
       return getLong(index);
@@ -99,6 +102,7 @@ public final class BorrowedMaterializedRow extends TruffleRow implements ProtoAc
   }
 
   @ExportMessage
+  @TruffleBoundary
   double readDouble(int index) throws UnexpectedResultException {
     try {
       return getDouble(index);
@@ -108,6 +112,7 @@ public final class BorrowedMaterializedRow extends TruffleRow implements ProtoAc
   }
 
   @ExportMessage
+  @TruffleBoundary
   boolean readBoolean(int index) throws UnexpectedResultException {
     try {
       return getBoolean(index);

@@ -20,12 +20,14 @@ final class BorrowedMaterializedArray implements BorrowedArray, TruffleObject {
   }
 
   @Override
+  @TruffleBoundary
   public int size() {
     owner.check(epoch);
     return array.size();
   }
 
   @Override
+  @TruffleBoundary
   public Object element(int index) {
     owner.check(epoch);
     return owner.wrap(epoch, array.get(index));

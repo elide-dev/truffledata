@@ -1,5 +1,6 @@
 package dev.elide.truffledata.capnp;
 
+import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import dev.elide.truffledata.AbstractRow;
@@ -53,6 +54,7 @@ public final class CapnpProjection<R> {
     }
 
     @ExportMessage
+    @TruffleBoundary
     Object read(int index) {
       var field = descriptor.field(index);
       return Values.validate(field, getter.read(reader, index));
