@@ -28,6 +28,8 @@ The format implements `StringFormat` against kotlinx.serialization core 1.9.0. U
 
 Use the upstream format for code requiring the concrete `kotlinx.serialization.json.Json` type, JsonElement, JSON-specific serializers, polymorphic discriminators or inline and unsigned types. Error messages and numeric coercions differ. Kotlin writes use the Java JSON writer with a depth limit of 128. Strings are decoded directly in Java.
 
+Each format can learn one compact output layout from a successful write. It keeps at most 512 serializer events and 256 field names, including string map keys of up to 64 UTF-16 units. Later writes compare every event and name, then emit fresh scalar values. Changed shapes, escaping, unsupported scalars and output beyond 2 KiB go through the checked writer without invoking the serializer twice. Use separate format instances when field names must remain isolated.
+
 ## Jackson 2
 
 ```java
@@ -41,9 +43,11 @@ Item item = mapper.readValue(bytes, Item.class);
 String text = mapper.writeValueAsString(item);
 ```
 
-The factory supplies a Jackson parser for strings and UTF-8 byte arrays including slices. It targets Jackson 2.23.1. Databind retains its modules, annotations and model construction. Jackson handles writes, character arrays and streaming inputs. Use strict JSON and one value per input. The native parser validates the complete input up front. Java text tokenization is lazy, so enable `FAIL_ON_TRAILING_TOKENS` to check the remainder. Lenient grammar switches, accurate source locations, alternate byte encodings and multiple roots are outside this subset. Number conversion uses Jackson's numeric buffer and copies number spellings. Use the original factory for other input contracts.
+The factory supplies a Jackson parser for strings and UTF-8 byte arrays including slices. It targets Jackson 2.23.1. Databind retains its modules, annotations and model construction. Jackson handles writes, character arrays and streaming inputs. Use strict JSON and one value per input. The native byte path validates the complete input up front. Java text tokenization is lazy, so enable `FAIL_ON_TRAILING_TOKENS` to check the remainder. Lenient grammar switches, accurate source locations, alternate byte encodings and multiple roots are outside this subset. Number conversion uses Jackson's numeric buffer and copies number spellings. Use the original factory for other input contracts.
 
 Close manually opened parsers in try-with-resources, including on errors. ObjectMapper closes parsers it opens for whole inputs. `factory.createParser(message)` and Kotlin's `decodeFromMessage(codec, message)` borrow an existing JSON document. Keep the owner open on the same thread throughout.
+
+With field-name canonicalization enabled, each factory can retain up to 256 short ASCII name hints. A factory using the default static backend also attempts to learn one layout from its first native document of at most 16 KiB. This supports compact objects with string or boolean leaves. The layout stores names, structure and punctuation. Subsequent reads check the full byte slice against it and materialize new values. Changed keys, escapes, non-ASCII text, whitespace differences or other mismatches use the normal Myna decoder. Explicit sessions always use their own decoder. Disable `JsonFactory.Feature.CANONICALIZE_FIELD_NAMES` before use to opt out of both optimizations.
 
 ## SnakeYAML-style plain data
 
@@ -76,7 +80,7 @@ Use binary class names, quoting dollar signs in nested types. The record feature
 
 For repeated reads, open a [JSON session](JSON.md) per worker at runtime. Use `JsonSession.open()` in an image linked with the JSON archive or `JsonJvm.openSession(library, JsonLimits.DEFAULT)` with the JVM FFM artifact. Pass it to `json.decodeFromByteArray(codec, bytes, session)` or `new TruffleJsonFactory(session)`. Kotlin reads within a scoped borrow. Jackson transfers each tape to its parser so that early close and nested reads have independent ownership. The caller owns the JSON session. Keep session-backed mappers on that worker. The session overloads call the selected backend directly and do not require JsonInputFeature.
 
-Native paths reuse TruffleData's generated Myna bindings, ABI verification and existing limits. The default native JSON limit is 64 MiB of input and depth 128. The Java text reader allows depth 1024. Existing opt-in cells flags retain their defaults. These are generic readers, with no automatic translation of serializer metadata into closed [static plans](STATIC_PLANS.md). See the [paired codec measurements](../benchmarks/results/adapters-20261229/README.md) for the individual workload results.
+Native paths reuse TruffleData's generated Myna bindings, ABI verification and existing limits. The default native JSON limit is 64 MiB of input and depth 128. The Java text reader allows depth 1024. Existing opt-in cells flags retain their defaults. These are generic readers, with no automatic translation of serializer metadata into closed [static plans](STATIC_PLANS.md). See the [paired codec measurements](../benchmarks/results/adapters-20261229-optimized/README.md) for the individual workload results.
 
 ## Checks
 
