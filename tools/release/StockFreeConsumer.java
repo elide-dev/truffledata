@@ -11,6 +11,7 @@ public final class StockFreeConsumer {
   public static void main(String[] args) throws Exception {
     for (String forbidden :
         new String[] {
+          "com.google.gson.Gson",
           "com.google.protobuf.Message",
           "com.google.protobuf.util.JsonFormat",
           "dev.elide.truffledata.protobuf.ProtoCompiler"
@@ -36,6 +37,11 @@ public final class StockFreeConsumer {
             32,
             1_000_000);
     var runtimeRow = runtimePlan.parseText("i32: 123 text: 'stock-free'");
+    check(
+        Arrays.equals(
+            runtimePlan.encode(runtimeRow),
+            runtimePlan.encode(runtimePlan.parseJson("{\"i32\":1.23e2,\"text\":\"stock-free\"}"))),
+        "ProtoJSON from the shared Java codec");
     check(
         runtimePlan
             .decode(runtimePlan.encode(runtimeRow))

@@ -1,9 +1,40 @@
 # Experimental HTTP syntax views
 
-This local prototype uses one Rust parser for both the JVM and Native
-Image. It has no socket or transport dependency. No published coordinate
-or change of transport defaults is implied. See the
+The JDK 25 adapter and Rust crate use the same Rust parser. The caller
+retains the socket, buffering, and all protocol policy. See the
 [paired measurements](../benchmarks/results/http-heads-20261228/).
+
+## Install
+
+Use the [Maven repositories and BOM](../README.md#choose-an-artifact).
+Add `implementation("dev.elide:truffledata-http")` and resolve the
+[matching native attachment](../docs/PUBLISHING.md#prebuilt-natives).
+For example, Gradle can resolve the Linux x86-64 shared library as
+`dev.elide:truffledata-http:1.0.0:linux-x86_64@so`. Applications select
+the library explicitly. No socket provider, gRPC, or Truffle runtime is required.
+
+On the JVM, run with `--enable-native-access=ALL-UNNAMED` for classpath
+applications and keep the library arena alive during parsing.
+
+```java
+try (var arena = Arena.ofConfined()) {
+  var parser = HttpParser.load(Path.of(args[0]), arena);
+  var head = parser.head(bytes, HttpParser.Kind.REQUEST);
+  head.ifPresent(request -> System.out.println(request.line()));
+}
+```
+
+For Native Image, save the platform's static archive as
+`libtruffledata_http.a`, pass its directory with `-H:CLibraryPath=<dir>`,
+and call `HttpParser.linked()` at run time. Both entry points check the
+native ABI version. C embedders can resolve the `native` classifier
+with extension `h` for the [header](native/td_http.h).
+
+For Rust, download the signed
+[truffledata-http crate](https://github.com/elide-dev/truffledata/releases/download/v1.0.0/truffledata-http-1.0.0.crate),
+verify the release checksum, and extract it with `tar -xzf`. Follow the
+[Cargo instructions and examples](native/README.md) for path dependencies,
+incremental parsing and typed requests and responses.
 
 ## Ownership and scope
 
@@ -23,8 +54,9 @@ or change of transport defaults is implied. See the
   owned values. Typed URIs and header maps can normalize spelling and
   ordering. Keep the wire view for exact bytes.
 * Java `HttpParser.head` accepts a direct or heap ByteBuffer and returns
-  immutable snapshots. A direct buffer stays borrowed through the call.
-  Heap input is copied. Incomplete input leaves the position unchanged.
+  immutable snapshots. FFM borrows direct buffers for the call and copies
+  heap input. Static Native Image copies a bounded prefix into confined
+  storage to keep raw pointers valid even if another thread closes the input. Incomplete input leaves the position unchanged.
   The one-shot Java path retries the whole prefix. Prefer Rust-side
   incremental assembly for fragmented traffic. `HttpHead.from` accepts
   JDK requests and responses. `headers()` groups values for the JDK.

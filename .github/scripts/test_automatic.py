@@ -19,18 +19,20 @@ class PublicationTest(unittest.TestCase):
     @patch('automatic.checked_payloads', return_value=[])
     @patch('automatic.payload_names', return_value=set())
     @patch('automatic.TRIPLES', {})
-    def test_grpc_crate_enters_signed_download_inventory(self, names, payloads):
+    def test_rust_crates_enter_signed_download_inventory(self, names, payloads):
         bundles = self.meta / 'repo.bundles'
         bundles.mkdir()
-        name = 'truffledata-grpc-1.2.3.crate'
-        (bundles / name).write_bytes(b'packaged crate')
+        names = ['truffledata-grpc-1.2.3.crate', 'truffledata-http-1.2.3.crate']
+        for name in names:
+            (bundles / name).write_bytes(name.encode())
         output = self.meta / 'assets'
         automatic.prepare(self.meta / 'repo', '1.2.3', 'a' * 40, output)
         downloads = output / 'downloads'
-        record = json.loads((downloads / 'release-assets.json').read_text())['files'][name]
-        self.assertEqual(record['kind'], 'cargo')
-        self.assertEqual(record['sha256'], automatic.digest(bundles / name))
-        self.assertIn(automatic.entry(downloads / name), (downloads / 'SHA256SUMS').read_text())
+        for name in names:
+            record = json.loads((downloads / 'release-assets.json').read_text())['files'][name]
+            self.assertEqual(record['kind'], 'cargo')
+            self.assertEqual(record['sha256'], automatic.digest(bundles / name))
+            self.assertIn(automatic.entry(downloads / name), (downloads / 'SHA256SUMS').read_text())
 
     @patch('automatic.subprocess.run')
     def test_release_must_be_a_full_commit_on_main(self, run):

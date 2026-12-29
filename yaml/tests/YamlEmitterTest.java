@@ -698,6 +698,21 @@ final class YamlEmitterTest {
   }
 
   @Test
+  void jsonWriterRejectsNonFiniteYamlNumbers() {
+    var session = SESSIONS.get(YamlSchema.CORE);
+    try (var message = session.decode("[1, .inf, -.inf, .nan]".getBytes(StandardCharsets.UTF_8))) {
+      var root = message.root();
+      assertEquals("1", dev.elide.truffledata.json.JsonCodec.formatTape(
+          root.element(0), dev.elide.truffledata.json.JsonFormatOptions.STRICT));
+      for (int i = 1; i <= 3; ++i) {
+        var number = root.element(i);
+        assertThrows(IllegalArgumentException.class,
+            () -> dev.elide.truffledata.json.JsonCodec.writeBytes(number));
+      }
+    }
+  }
+
+  @Test
   void tapeValuesAndSnapshotsEmit() {
     String source = "a: &x {b: [1, 2.5, -0.0, .nan, 18446744073709551615, 123456789012345678901234567890]}\n"
         + "c: *x\n'1': !!binary SGVsbG8=\n2: \"two\"\nnull: ~\n";

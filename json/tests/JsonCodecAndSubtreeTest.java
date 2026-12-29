@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.oracle.truffle.api.interop.InteropLibrary;
 import dev.elide.truffledata.Constraints;
+import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.Field;
+import dev.elide.truffledata.Limits;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.DuplicateKeyPolicy;
 import dev.elide.truffledata.json.JsonCodec;
@@ -14,10 +16,14 @@ import dev.elide.truffledata.json.JsonJvm;
 import dev.elide.truffledata.json.JsonLimits;
 import dev.elide.truffledata.json.JsonMessage;
 import dev.elide.truffledata.json.JsonPlan;
+import dev.elide.truffledata.json.JsonReader;
 import dev.elide.truffledata.json.JsonSession;
 import dev.elide.truffledata.json.JsonStream;
 import dev.elide.truffledata.json.JsonStreamOptions;
+import dev.elide.truffledata.json.JsonWriter;
 import dev.elide.truffledata.json.SurrogatePolicy;
+import dev.elide.truffledata.protobuf.ProtoPlan;
+import dev.elide.truffledata.protobuf.ProtoRow;
 import dev.elide.truffledata.tape.TapeValue;
 import dev.elide.truffledata.tape.TypedArray;
 import dev.elide.truffledata.tape.TypedRecord;
@@ -42,6 +48,105 @@ class JsonCodecAndSubtreeTest {
   }
 
   @Test
+  void stringAndTapeReadersPreserveOrderAndNumberSpelling() {
+    String json = "{\"z\":[-0,1.2300e+04,true,null,{},[]],\"a\":\"\\u00e9\"}";
+    try (var decoder = JsonJvm.open(sharedLibrary());
+        var message = decoder.decode(json.getBytes(StandardCharsets.UTF_8));
+        var scalar = decoder.decode("1E400".getBytes(StandardCharsets.UTF_8))) {
+      for (var input : List.of(JsonCodec.reader(json), JsonCodec.reader(message))) {
+        input.beginObject();
+        assertEquals("z", input.nextName());
+        input.beginArray();
+        assertEquals(JsonReader.Token.NUMBER, input.peek());
+        assertEquals("-0", input.nextNumber());
+        assertEquals("1.2300e+04", input.nextNumber());
+        assertTrue(input.nextBoolean());
+        input.nextNull();
+        input.beginObject();
+        assertFalse(input.hasNext());
+        input.endObject();
+        input.beginArray();
+        input.endArray();
+        input.endArray();
+        assertEquals("a", input.nextName());
+        assertEquals("é", input.nextString());
+        input.endObject();
+        input.finish();
+      }
+      for (var input : List.of(JsonCodec.reader("1E400"), JsonCodec.reader(scalar))) {
+        assertEquals("1E400", input.nextNumber());
+        input.finish();
+      }
+    }
+  }
+
+  @Test
+  void streamingWriterPreservesScalarsAndEnforcesStructure() {
+    String json = "[-0,1.2300E+04,\"\\n\uD83D\uDE00\",true,null]";
+    var input = JsonCodec.reader(json);
+    var options = JsonFormatOptions.STRICT.withMaxDepth(1);
+    var output = new JsonWriter(options);
+    input.beginArray();
+    output.beginArray();
+    while (input.hasNext()) output.copyScalar(input);
+    input.endArray();
+    input.finish();
+    assertEquals(json.length() - 1, output.length());
+    output.endArray();
+    assertEquals(json, output.finish());
+
+    var incomplete = new JsonWriter(options);
+    incomplete.beginObject();
+    assertThrows(IllegalStateException.class, incomplete::finish);
+
+    var missingValue = new JsonWriter(options);
+    missingValue.beginObject();
+    missingValue.name("x");
+    assertThrows(IllegalStateException.class, missingValue::endObject);
+
+    var duplicate = new JsonWriter(options);
+    duplicate.beginObject();
+    duplicate.name("x");
+    duplicate.value(null);
+    assertThrows(IllegalArgumentException.class, () -> duplicate.name("x"));
+
+    var deep = new JsonWriter(options);
+    deep.beginArray();
+    assertThrows(IllegalArgumentException.class, deep::beginObject);
+  }
+
+  @Test
+  void protoJsonOwnsDecodedValuesAndRejectsDuplicateFieldAliases() {
+    var id =
+        new ProtoPlan.FieldPlan(
+            "request_id", 1, ProtoPlan.Kind.INT64, false, false, false, false, false, -1, "", null, 0L);
+    var label =
+        new ProtoPlan.FieldPlan(
+            "label", 2, ProtoPlan.Kind.STRING, false, false, false, false, false, -1, "", null, "");
+    var type = new ProtoPlan.Type("test.Request", false, List.of(id, label));
+    var plan = new ProtoPlan.Model(List.of(type), Limits.DEFAULT, 8, 1024).type(type.name());
+    String json = "{\"requestId\":9007199254740993,\"label\":\"owned\"}";
+    ProtoRow row;
+    JsonReader borrowed;
+    try (var decoder = JsonJvm.open(sharedLibrary())) {
+      try (var message = decoder.decode(json.getBytes(StandardCharsets.UTF_8))) {
+        row = plan.parseJsonMessage(message);
+        borrowed = JsonCodec.reader(message);
+        borrowed.beginObject();
+        assertEquals(JsonReader.Token.NAME, borrowed.peek());
+      }
+      assertThrows(IllegalStateException.class, borrowed::peek);
+      String aliases = "{\"request_id\":1,\"requestId\":2}";
+      try (var message = decoder.decode(aliases.getBytes(StandardCharsets.UTF_8))) {
+        assertThrows(ContractViolation.class, () -> plan.parseJsonMessage(message, List.of()));
+      }
+    }
+    assertEquals(9007199254740993L, row.getLong(0));
+    assertEquals("owned", row.get(1));
+    assertArrayEquals(plan.encode(plan.parseJson(json)), plan.encode(row));
+  }
+
+  @Test
   void editorLoneSurrogatesDuplicateKeyRejectionDepthAndFormatting() {
     var tree = new LinkedHashMap<String, Object>();
     tree.put("unicode", "x\uD83D\uDE00\n\"\\\t\b\f\r\u0007");
@@ -56,6 +161,9 @@ class JsonCodecAndSubtreeTest {
     // Default STRICT byte helpers and option/enum value methods.
     byte[] compact = JsonCodec.writeBytes(Map.of("ok", true));
     assertEquals(Map.of("ok", Boolean.TRUE), JsonCodec.readTree(compact));
+    for (var token : JsonReader.Token.values()) {
+      assertSame(token, JsonReader.Token.valueOf(token.name()));
+    }
     assertEquals(2, DuplicateKeyPolicy.values().length);
     assertEquals(DuplicateKeyPolicy.REJECT, DuplicateKeyPolicy.valueOf("REJECT"));
     assertEquals(2, SurrogatePolicy.values().length);

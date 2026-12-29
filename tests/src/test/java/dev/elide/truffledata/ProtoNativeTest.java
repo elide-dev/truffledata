@@ -904,6 +904,127 @@ class ProtoNativeTest {
   }
 
   @Test
+  void protoJsonPreservesNumericTokensBeforeLateAnyType() throws Exception {
+    var sample = plan("truffledata.lossless.Sample");
+    var any = ProtoCompiler.compile(null, Any.getDescriptor(), Limits.DEFAULT, 32, WIRE_LIMIT);
+    String fields =
+        """
+        "int64":9007199254740993.00, "u64":1844674407370955161.5e1,
+        "sint64":"-9223372036854775808", "d":-0e12, "f":-0.0,
+        "text":"\\uD83D\\uDE00\\n\\"\\\\", "numbers":[1,2e0,"3"], "flag":true
+        """;
+    var row = sample.parseJson("{" + fields + "}");
+    assertEquals(9007199254740993L, get(row, "int64"));
+    assertEquals(
+        new java.math.BigInteger("18446744073709551615"),
+        ((ExactNumber) get(row, "u64")).boundedInteger());
+    assertEquals(Long.MIN_VALUE, get(row, "sint64"));
+    assertEquals(-0.0, get(row, "d"));
+    assertEquals(-0.0, get(row, "f"));
+    assertEquals("😀\n\"\\", get(row, "text"));
+    String url = "type.googleapis.com/" + sample.name();
+    var packed = any.parseJson("{" + fields + ",\"@type\":\"" + url + "\"}", List.of(sample));
+    var message = Any.parseFrom(any.encode(packed));
+    assertEquals(url, message.getTypeUrl());
+    assertArrayEquals(sample.encode(row), message.getValue().toByteArray());
+  }
+
+  @Test
+  void protoJsonRejectsInvalidMembersBeforeAndAfterAnyDispatch() {
+    var sample = plan("truffledata.lossless.Sample");
+    var any = ProtoCompiler.compile(null, Any.getDescriptor(), Limits.DEFAULT, 32, WIRE_LIMIT);
+    String type = "\"@type\":\"type.googleapis.com/" + sample.name() + "\"";
+    for (String fields :
+        List.of(
+            "\"count\":null,\"co\\u0075nt\":2",
+            "\"custom_value\":null,\"customAlias\":3",
+            "\"children\":{\"x\":{},\"\\u0078\":{}}",
+            "\"counts\":{\"01\":1,\"1\":2}",
+            "\"int64\":9007199254740993.000000000000001",
+            "\"u64\":18446744073709551616",
+            "\"count\":1e" + "0".repeat(127),
+            "\"count\":01",
+            "\"count\":1e+",
+            "\"d\":NaN",
+            "\"numbers\":[1,]",
+            "\"text\":\"a\nb\"",
+            "\"text\":\"\\uD800\"",
+            "\"text\":\"\uDC00\"",
+            "\"text\":\"\\u00xz\"")) {
+      assertThrows(ContractViolation.class, () -> sample.parseJson("{" + fields + "}"), fields);
+      assertThrows(
+          ContractViolation.class,
+          () -> any.parseJson("{" + fields + "," + type + "}", List.of(sample)),
+          fields);
+    }
+    for (String json :
+        List.of(
+            "{\"count\":1}",
+            "{" + type + ",\"\\u0040type\":\"type.googleapis.com/" + sample.name() + "\"}",
+            "{" + type + ",}",
+            "{" + type + "} true"))
+      assertThrows(ContractViolation.class, () -> any.parseJson(json, List.of(sample)), json);
+  }
+
+  @Test
+  void protoJsonWellKnownValuePreservesTokenKindsInAny() throws Exception {
+    var value = ProtoCompiler.compile(null, Value.getDescriptor(), Limits.DEFAULT, 32, WIRE_LIMIT);
+    var any = ProtoCompiler.compile(null, Any.getDescriptor(), Limits.DEFAULT, 32, WIRE_LIMIT);
+    String json = "{\"items\":[null,true,-0,\"0\",{}]}";
+    var direct = Value.parseFrom(value.encode(value.parseJson(json)));
+    var items = direct.getStructValue().getFieldsOrThrow("items").getListValue();
+    assertEquals(Value.KindCase.NULL_VALUE, items.getValues(0).getKindCase());
+    assertTrue(items.getValues(1).getBoolValue());
+    assertEquals(-0.0, items.getValues(2).getNumberValue());
+    assertEquals("0", items.getValues(3).getStringValue());
+    assertTrue(items.getValues(4).hasStructValue());
+    String type = "\"@type\":\"type.googleapis.com/google.protobuf.Value\"";
+    String envelope = "{\"value\":" + json + "," + type + "}";
+    assertThrows(ContractViolation.class, () -> any.parseJson(envelope));
+    var packed = any.parseJson(envelope, List.of(value));
+    assertEquals(direct, Any.parseFrom(any.encode(packed)).unpack(Value.class));
+    for (String fields :
+        List.of("\"value\":null,\"value\":true", "\"items\":[]", "\"value\":{},\"x\":1"))
+      assertThrows(
+          ContractViolation.class,
+          () -> any.parseJson("{" + fields + "," + type + "}", List.of(value)),
+          fields);
+  }
+
+  @Test
+  void protoJsonBoundsOriginalTextBeforeDecodingPrimitiveArrays() {
+    String json = "{\"numbers\":[1,\"2\",3e0]}";
+    var tree =
+        boundedPlan("truffledata.lossless.ProjectedTree", Limits.DEFAULT, 1, 2 * json.length());
+    assertEquals(3, ((DataArray) get(tree.parseJson(json), "numbers")).size());
+    assertThrows(ContractViolation.class, () -> tree.parseJson(json + " "));
+  }
+
+  @Test
+  void protoJsonAnySharesNestingAndPayloadBudgets() {
+    var tree = boundedPlan("truffledata.lossless.ProjectedTree", Limits.DEFAULT, 2, WIRE_LIMIT);
+    var any = ProtoCompiler.compile(null, Any.getDescriptor(), Limits.DEFAULT, 32, WIRE_LIMIT);
+    String url = "type.googleapis.com/" + tree.name();
+    String suffix = ",\"@type\":\"" + url + "\"}";
+    assertTrue(has(tree.parseJson("{\"child\":{}}"), "child"));
+    assertThrows(ContractViolation.class, () -> tree.parseJson("{\"child\":{\"child\":{}}}"));
+    assertThrows(
+        ContractViolation.class, () -> any.parseJson("{\"child\":{}" + suffix, List.of(tree)));
+    var limited =
+        ProtoCompiler.compile(
+            null,
+            Any.getDescriptor(),
+            new Limits(10, 256, 100, 2L * (url.length() + 1)),
+            32,
+            WIRE_LIMIT);
+    assertEquals(
+        url, get(limited.parseJson("{\"text\":\"a\"" + suffix, List.of(tree)), "type_url"));
+    assertThrows(
+        ContractViolation.class,
+        () -> limited.parseJson("{\"text\":\"ab\"" + suffix, List.of(tree)));
+  }
+
+  @Test
   void independentTextEscapesMatchStock() throws Exception {
     var descriptor = descriptor("truffledata.lossless.Sample");
     var plan = plan(descriptor.getFullName());

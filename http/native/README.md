@@ -1,0 +1,47 @@
+# truffledata-http
+
+Experimental Rust syntax views for HTTP clients and servers. Extract the
+signed `.crate` download, run `cargo test --locked` in the extracted
+directory and add that directory as a path dependency. For example, if
+you extract it into `vendor/truffledata-http`, use
+
+```toml
+[dependencies]
+truffledata-http = { path = "vendor/truffledata-http" }
+```
+
+The first build fetches packages from crates.io and a pinned public Git
+revision of `ntex-httparse`. The archive also includes `td_http.h` for C
+callers. Use `cargo build --release --locked --no-default-features` to
+build static and shared libraries for the C API. Third-party notices
+for those libraries are in `LICENSE-http-native`.
+
+## Parse a fragmented request
+
+```rust
+use truffledata_http::{Kind, Parser};
+
+fn main() {
+    let bytes = b"POST / HTTP/1.1\r\nHost: example.org\r\nContent-Length: 3\r\n\r\nabc";
+    let mut parser = Parser::new(Kind::Request);
+    assert!(parser.parse(&bytes[..20]).unwrap().is_none());
+    let head = parser.parse(bytes).unwrap().unwrap();
+    assert_eq!(head.fields().count(), 2);
+    assert_eq!(&bytes[head.wire().len()..], b"abc");
+}
+```
+
+After `Ok(None)`, append more bytes and supply the whole prefix again.
+Keep earlier bytes unchanged. Discard the parser on error. The parser
+accepts HTTP/1.0 and HTTP/1.1 heads up to 16 KiB and 100 fields. Use
+`Kind::Response` for a response. The completed `Head` borrows the input,
+preserving field order, repeated names and byte values.
+
+The default `http` feature provides the `Message` trait for borrowed heads,
+`http::Request<T>` and `http::Response<T>`. Calling
+`http::Request::try_from(&head)` or `http::Response::try_from(&head)`
+creates an owned value that can normalize spelling and field order.
+
+`FrameHeader::parse` reads the nine-byte HTTP/2 frame prefix. The transport
+must validate framing and handle body lengths, transfer codings,
+connection reuse, HPACK, stream state, flow control and all I/O.

@@ -44,6 +44,7 @@ TRUFFLE_FREE_MODULES = [
     "toml-bindings",
     "grpc",
     "grpc-bindings",
+    "http",
     "arrow",
     "arrow-bindings",
 ]
@@ -99,6 +100,7 @@ MODULES = [
     "toml-bindings",
     "grpc",
     "grpc-bindings",
+    "http",
     "arrow",
     "arrow-bindings",
 ]
@@ -352,6 +354,11 @@ release_archive(
 )
 
 release_archive(
+    name = "http_archive",
+    archives = ["//http/native:truffledata_http"],
+)
+
+release_archive(
     name = "grpc_archive",
     archives = ["//grpc/native:truffledata_grpc"],
 )
@@ -379,6 +386,7 @@ release_archive(
     output_group = group,
 ) for archive in [
     "grpc_archive",
+    "http_archive",
     "arrow_archive",
     "buffa_archive",
     "csv_archive",
@@ -408,6 +416,11 @@ macos_pmr_check(
 # Native modules: (static archive, shared library, platform-neutral attachments); classifiers per target platform are
 # CLASSIFIERS in //bazel:maven.bzl.
 NATIVES = {
+    "http": (
+        ":http_archive",
+        "//http/native:shared",
+        {"//http/native:header": "-native.h"},
+    ),
     "grpc": (
         ":grpc_archive",
         "//grpc/native:shared",
@@ -504,6 +517,17 @@ native_consumers(
 )
 
 native_consumers(
+    name = "http_c",
+    archive = ":http_archive",
+    fingerprint = "td_http_abi_version",
+    shared = "//http/native:shared",
+    srcs = [
+        "http_consumer.c",
+        "//http/native:header",
+    ],
+)
+
+native_consumers(
     name = "grpc_c",
     archive = ":grpc_archive",
     fingerprint = "td_grpc_v1_fingerprint",
@@ -550,6 +574,7 @@ test_suite(
     ]) + ([] if module in [
         "core",
         "cells",
+        "http",
     ] else ["dev.elide:truffledata-core:{version}"]) + ([
         "dev.elide:truffledata-tape:{version}",
         "dev.elide:truffledata-protobuf-runtime:{version}",
@@ -558,6 +583,8 @@ test_suite(
     ] if module in TRUFFLE_RUNTIME_MODULES else []) + ([
         "dev.elide:truffledata-cells:{version}",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        "dev.elide:truffledata-json:{version}",
+    ] if module == "protobuf-runtime" else []) + ([
         "dev.elide:truffledata-grpc-bindings:{version}",
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "io.grpc:grpc-api:1.86.0",
@@ -634,6 +661,7 @@ test_suite(
         "cells",
         "grpc",
         "grpc-bindings",
+        "http",
         "arrow",
         "arrow-bindings",
         "rkyv",
@@ -661,6 +689,7 @@ test_suite(
         "org.postgresql:postgresql:42.7.15",
     ] if module == "jdbc-postgresql" else []),
     extra_licenses = {
+        "http": ["//http/native:LICENSE-http-native"],
         "arrow": ["//arrow/native:LICENSE-arrow-native"],
         "kdl": ["@kdl4j//:license"],
         "toml": ["//toml/native:LICENSE-toml-native"],
@@ -738,6 +767,7 @@ sh_test(
     ]) + ([] if module in [
         "core",
         "cells",
+        "http",
     ] else [":core_import"]) + ([
         ":tape_import",
         ":protobuf-runtime_import",
@@ -746,6 +776,8 @@ sh_test(
     ] if module in TRUFFLE_RUNTIME_MODULES else []) + ([
         ":cells_import",
     ] if module in CELLS_ROUTES or module == "rkyv-bindings" else []) + ([
+        ":json_import",
+    ] if module == "protobuf-runtime" else []) + ([
         ":grpc-bindings_import",
         ":protobuf-runtime_import",
         "@maven//:io_grpc_grpc_api",
@@ -822,6 +854,7 @@ sh_test(
         "cells",
         "grpc",
         "grpc-bindings",
+        "http",
         "arrow",
         "arrow-bindings",
         "rkyv",
@@ -948,6 +981,77 @@ sh_test(
         "@platforms//os:linux",
         "@platforms//cpu:x86_64",
     ],
+)
+
+filegroup(
+    name = "http_shared",
+    srcs = [":http"],
+    output_group = "native_shared",
+)
+
+filegroup(
+    name = "http_static",
+    srcs = [":http"],
+    output_group = "native_static",
+)
+
+cc_import(
+    name = "http_published_native",
+    static_library = ":http_static",
+)
+
+java_library(
+    name = "http_consumer_lib",
+    testonly = True,
+    srcs = ["//http:test_sources"],
+    deps = [
+        ":http_import",
+        "@maven//:org_graalvm_sdk_nativeimage",
+    ],
+)
+
+java_test(
+    name = "http_consumer",
+    args = ["$(location :http_shared)"],
+    data = [":http_shared"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "Check",
+    use_testrunner = False,
+    runtime_deps = [":http_consumer_lib"],
+)
+
+native_image(
+    name = "http_native",
+    testonly = True,
+    cc_deps = [":http_published_native"],
+    exec_properties = {
+        "EstimatedCPU": "4",
+        "EstimatedMemory": "16GB",
+    },
+    executable_name = "http-published-consumer",
+    extra_args = [
+        "-J-Dtruffledata.http.prelinked=true",
+        "--gc=serial",
+        "--parallelism=4",
+        "-march=compatibility",
+    ],
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = "StaticCheck",
+    optimization_mode = "2",
+    tags = ["manual"],
+    deps = [":http_consumer_lib"],
+)
+
+sh_test(
+    name = "http_native_test",
+    srcs = ["native_consumer.sh"],
+    args = ["$(location :http_native)"],
+    data = [":http_native"],
+    tags = ["manual"],
 )
 
 filegroup(

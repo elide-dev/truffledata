@@ -1,4 +1,4 @@
-"""The release gate's export checks for archives of static-only (musl) modules."""
+"""Check the release gate for native archives, shared libraries and ABI bindings."""
 import unittest
 from unittest.mock import Mock, patch
 
@@ -6,7 +6,9 @@ import io
 import zipfile
 from pathlib import Path
 
-from check_natives import abi_fingerprints, abi_source, ABI_CLASS, ARROW_EXPORTS, GRPC_EXPORTS, Checker, CSV_EXPORTS, MACOS_MIN, TOML_EXPORTS, YAML_EXPORTS
+from check_natives import (abi_fingerprints, abi_source, ABI_CLASS, ARROW_EXPORTS, BINDINGS, Checker,
+                           CSV_EXPORTS, FINGERPRINT, GRPC_EXPORTS, MACOS_MIN, NATIVE_MODULES, TOML_EXPORTS,
+                           YAML_EXPORTS)
 
 
 def listing(symbols):
@@ -36,6 +38,17 @@ class ExportsTest(unittest.TestCase):
         self.assertEqual(self.check('grpc', GRPC_EXPORTS), [])
         for symbol in GRPC_EXPORTS:
             self.assertTrue(any(symbol in e for e in self.check('grpc', GRPC_EXPORTS - {symbol})))
+
+    def test_http_requires_version_and_index(self):
+        symbols = {'td_http_abi_version', 'td_http_index_v1'}
+        self.assertEqual(self.check('http', symbols), [])
+        for symbol in symbols:
+            self.assertTrue(any(symbol in e for e in self.check('http', symbols - {symbol})))
+
+    def test_only_http_uses_a_direct_c_abi(self):
+        self.assertIn('http', NATIVE_MODULES)
+        self.assertEqual(set(NATIVE_MODULES) - {'http'}, set(BINDINGS))
+        self.assertEqual(set(BINDINGS), set(FINGERPRINT))
 
     def test_arrow_requires_both_codec_directions(self):
         self.assertEqual(self.check('arrow', ARROW_EXPORTS), [])

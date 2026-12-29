@@ -45,7 +45,7 @@ TRUFFLE_FREE = frozenset((
     'protobuf-runtime', 'protobuf-buffa-bindings',
     'yaml', 'yaml-bindings', 'yaml-native', 'yaml-jvm', 'yaml-java', 'yaml-snakeyaml',
     'csv', 'csv-bindings', 'csv-native', 'csv-jvm',
-    'toml', 'toml-bindings', 'grpc', 'grpc-bindings', 'arrow', 'arrow-bindings',
+    'toml', 'toml-bindings', 'grpc', 'grpc-bindings', 'http', 'arrow', 'arrow-bindings',
 ))
 TRUFFLE_RUNTIME = frozenset(('jdbc', 'protobuf', 'protobuf-buffa', 'bebop', 'capnp'))
 
@@ -80,7 +80,7 @@ class PublicationTest(unittest.TestCase):
                 expected = {'org.jspecify:jspecify'}
                 if module not in TRUFFLE_FREE:
                     expected.add('org.graalvm.truffle:truffle-api')
-                if module not in ('core', 'cells'):
+                if module not in ('core', 'cells', 'http'):
                     expected.add('dev.elide:truffledata-core')
                 if module == 'truffle':
                     expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-protobuf-runtime',
@@ -97,12 +97,14 @@ class PublicationTest(unittest.TestCase):
                 if module in ('rkyv', 'rkyv-bindings'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                     expected.add('dev.elide:truffledata-' + ('cells' if module == 'rkyv-bindings' else 'rkyv-bindings'))
-                if module in ('toml', 'toml-bindings', 'arrow', 'arrow-bindings', 'grpc', 'grpc-bindings'):
+                if module in ('toml', 'toml-bindings', 'arrow', 'arrow-bindings', 'grpc', 'grpc-bindings', 'http'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                 if module == 'arrow':
                     expected.add('dev.elide:truffledata-arrow-bindings')
                 if module == 'toml':
                     expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-toml-bindings'))
+                if module == 'protobuf-runtime':
+                    expected.add('dev.elide:truffledata-json')
                 if module == 'protobuf':
                     expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util',
                                      'dev.elide:truffledata-protobuf-runtime', 'org.graalvm.polyglot:polyglot'))
@@ -201,6 +203,13 @@ class PublicationTest(unittest.TestCase):
                 if module != 'bom':
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         jars[module] = {n for n in jar.namelist() if not n.endswith('/')}
+                if module == 'http':
+                    self.assertIn('META-INF/LICENSE-http-native', jars[module])
+                    for name in ('HttpParser', 'HttpHead', 'HttpParser$Frame'):
+                        self.assertIn('dev/elide/truffledata/http/' + name + '.class', jars[module])
+                    header = Path(str(prefix) + '-native.h').read_text()
+                    self.assertIn('td_http_index_v1(', header)
+                    self.assertIn('td_http_abi_version(', header)
                 if module == 'grpc':
                     for name in ('GrpcFrames', 'GrpcServices', 'GrpcHttp2'):
                         self.assertIn('dev/elide/truffledata/grpc/' + name + '.class', jars[module])
@@ -411,7 +420,7 @@ class PublicationTest(unittest.TestCase):
                 self.assertEqual(musl, {'-linux-x86_64-musl.a', '-linux-aarch64-musl.a'})
             else:
                 self.assertEqual(musl, set())
-            self.assertEqual('-native.h' in suffixes, module in ('protobuf-buffa', 'csv-native', 'grpc'))
+            self.assertEqual('-native.h' in suffixes, module in ('protobuf-buffa', 'csv-native', 'grpc', 'http'))
         self.assertEqual(artifact_suffixes('yaml', ('linux-aarch64-musl',)), ('.pom', '.jar', '-sources.jar', '-javadoc.jar', '.module', '-linux-aarch64-musl.a'))
         self.assertEqual(artifact_suffixes('json', ('linux-aarch64-musl',)), ('.pom', '.jar', '-sources.jar', '-javadoc.jar', '.module'))
 

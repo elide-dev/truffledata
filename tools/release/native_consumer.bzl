@@ -88,8 +88,8 @@ macos_pmr_check = rule(
     fragments = ["cpp"],
 )
 
-def native_consumers(name, archive, shared, fingerprint, probe = None, tags = ["native-consumer"]):
-    """`<name>_static_test` (LTO off) and `<name>_thinlto_test` (ThinLTO): link `archive` into native_consumer.c, check
+def native_consumers(name, archive, shared, fingerprint, probe = None, tags = ["native-consumer"], srcs = ["native_consumer.c"]):
+    """`<name>_static_test` (LTO off) and `<name>_thinlto_test` (ThinLTO): link `archive` into the C consumer, check
     the LTO witness, run it, and load `shared` with dlopen.
 
     On ELF both link the same fat archive; on macOS ThinLTO links the `<archive>_bitcode` twin with ld64.lld.
@@ -122,7 +122,7 @@ def native_consumers(name, archive, shared, fingerprint, probe = None, tags = ["
         binary = "%s_%s" % (name, variant)
         cc_binary(
             name = binary,
-            srcs = ["native_consumer.c"],
+            srcs = srcs,
             # The consumer's own ThinLTO (in-process, by the linker), not Bazel's distributed ThinLTO backends.
             copts = ["-flto=thin"] if lto else [],
             features = ["-thin_lto"],

@@ -73,6 +73,7 @@ ABI_CLASS = {'linux-x86_64': 'LP64_LITTLE', 'linux-x86_64-musl': 'LP64_LITTLE', 
 ABI_CONSTANT = re.compile(r'public static final String (LP64_LITTLE(?:_AAPCS64)?) = "([0-9a-f]{64})";')
 TOML_EXPORTS = {'td_toml_fingerprint', 'td_toml_parse', 'td_toml_release'}
 GRPC_EXPORTS = {'td_grpc_v1_fingerprint', 'td_grpc_v1_inspect', 'td_grpc_v1_prefix'}
+HTTP_EXPORTS = {'td_http_abi_version', 'td_http_index_v1'}
 ARROW_EXPORTS = {'td_arrow_fingerprint', 'td_arrow_decode', 'td_arrow_encode'}
 CSV_EXPORTS = {'td_csv_fingerprint', 'td_csv_kernel', 'td_csv_index', 'td_csv_index_leaf', 'td_csv_validate_utf8'}
 # The YAML seam's imports (yaml/native/yaml.seam). Its archive is not internalized, so these are required, not exact.
@@ -333,6 +334,11 @@ class Checker:
 
     def exports(self, path, module, where, flags):
         defined = {line.split()[-1].lstrip('_') for line in self.tool('llvm-nm', *flags, '--defined-only', path).splitlines() if len(line.split()) >= 3}
+        if module == 'http':
+            # The C consumer checks the version and index layout against both the archive and shared library.
+            if not HTTP_EXPORTS <= defined:
+                self.fail(where, 'HTTP public ABI missing %s' % sorted(HTTP_EXPORTS - defined))
+            return
         if module == 'csv-native' and defined != CSV_EXPORTS:
             self.fail(where, 'CSV public ABI mismatch: extra=%s missing=%s' % (sorted(defined - CSV_EXPORTS), sorted(CSV_EXPORTS - defined)))
         if module == 'toml' and not TOML_EXPORTS <= defined:
@@ -364,20 +370,21 @@ def main():
     for module in NATIVE_MODULES:
         artifact = 'truffledata-' + module
         prefix = args.repository / 'dev/elide' / artifact / args.version / ('%s-%s' % (artifact, args.version))
-        # Every platform's library must report the ABI fingerprint of its ABI class, which the published bindings check
-        # before first use (the bindings carry one constant per class and select the class they run on).
-        bindings, entry = BINDINGS[module]
-        prefix_jar = args.repository / 'dev/elide' / ('truffledata-' + bindings) / args.version / ('truffledata-%s-%s' % (bindings, args.version))
-        jar, sources = Path(str(prefix_jar) + '.jar'), Path(str(prefix_jar) + '-sources.jar')
+        # HTTP has a versioned C ABI. All Myna modules must match the published bindings' platform fingerprint.
         fingerprints = None
-        if jar.is_file() and sources.is_file():
-            with zipfile.ZipFile(jar) as archive, zipfile.ZipFile(sources) as source_archive:
-                text = abi_source(source_archive, entry)
-                fingerprints = abi_fingerprints(text, archive.read(entry + '.class')) if text else None
-            if fingerprints is None:
-                checker.fail(jar.name, '%s does not hold exactly one fingerprint per ABI class %s' % (entry, sorted(set(ABI_CLASS.values()))))
-        else:
-            checker.fail(jar.name, 'missing bindings jar or sources jar')
+        if module != 'http':
+            bindings, entry = BINDINGS[module]
+            prefix_jar = args.repository / 'dev/elide' / ('truffledata-' + bindings) / args.version / ('truffledata-%s-%s' % (bindings, args.version))
+            jar, sources = Path(str(prefix_jar) + '.jar'), Path(str(prefix_jar) + '-sources.jar')
+            if jar.is_file() and sources.is_file():
+                with zipfile.ZipFile(jar) as archive, zipfile.ZipFile(sources) as source_archive:
+                    text = abi_source(source_archive, entry)
+                    fingerprints = abi_fingerprints(text, archive.read(entry + '.class')) if text else None
+                if fingerprints is None:
+                    checker.fail(jar.name, '%s does not hold exactly one fingerprint per ABI class %s' % (entry, sorted(set(ABI_CLASS.values()))))
+            else:
+                checker.fail(jar.name, 'missing bindings jar or sources jar')
+        check_archive_exports = module in MUSL_MODULES or module in ('arrow', 'toml', 'grpc', 'http')
         for classifier in args.classifiers:
             if classifier.endswith('-musl') and module not in MUSL_MODULES:
                 continue
@@ -401,15 +408,14 @@ def main():
             listing = manifest('-%s.members.txt' % classifier)
             if static and listing:
                 checker.archive(static, listing, 'fat' if linux else 'machine-code', where, macos=not linux)
-                # Check the full Arrow, TOML and gRPC seams and modules with static-only musl builds.
-                if module in MUSL_MODULES or module in ('arrow', 'toml', 'grpc'):
+                if check_archive_exports:
                     checker.exports(static, module, where, ['--extern-only'])
             if bitcode:
                 twin, where = attachment('-%s-bitcode.a' % classifier)
                 listing = manifest('-%s-bitcode.members.txt' % classifier)
                 if twin and listing:
                     checker.archive(twin, listing, 'bitcode', where, macos=not linux)
-                    if module in MUSL_MODULES or module in ('arrow', 'toml', 'grpc'):
+                    if check_archive_exports:
                         checker.exports(twin, module, where, ['--extern-only'])
             shared, where = attachment('-%s%s' % (classifier, extension)) if extension else (None, '')
             expected = fingerprints[ABI_CLASS[classifier]].encode() if fingerprints else None

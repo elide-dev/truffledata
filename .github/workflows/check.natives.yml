@@ -44,11 +44,13 @@ jobs:
         run: .github/scripts/configure-buildbuddy.sh
       - name: Install Bazelisk
         run: .github/scripts/install-bazelisk.sh
-      - name: Arrow IPC, cross-reader and gRPC checks
+      - name: Arrow IPC, cross-reader, HTTP and gRPC checks
         run: >-
           bazel test --config="$BAZEL_CONFIG" //arrow/native:test //arrow/native:kernel_test
           //arrow/tests:jvm //arrow/tests:oracle //arrow/tests:jit //arrow/tests:native_test
           //benchmarks/comparison/arrow:native_smoke
+          //http/native:test //tools/release:http_consumer //tools/release:http_native_test
+          //tools/release:http_c_static_test //tools/release:http_c_thinlto_test
           //grpc/native:test //tools/release:grpc_consumer //tools/release:grpc_native_test
           //tools/release:grpc_c_static_test //tools/release:grpc_c_thinlto_test
           //tools/release:arrow_consumer //tools/release:arrow_native_test

@@ -1,20 +1,26 @@
 package dev.elide.truffledata.protobuf;
 
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.json.JsonCodec;
+import dev.elide.truffledata.json.JsonFormatOptions;
+import dev.elide.truffledata.json.JsonMessage;
+import dev.elide.truffledata.json.JsonReader;
+import dev.elide.truffledata.json.JsonReader.Token;
+import dev.elide.truffledata.json.JsonWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 
-/** Streaming ProtoJSON into owned contract rows; zero external JSON library dependencies. */
+/** Schema mapping over the shared JSON cursor. Decoded contract rows own their values. */
 final class ProtoJson {
   private static final java.util.regex.Pattern DURATION =
       java.util.regex.Pattern.compile("(-?)([0-9]+)(?:\\.([0-9]+))?s");
   private static final java.util.regex.Pattern TIMESTAMP =
       java.util.regex.Pattern.compile(
           "([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.([0-9]+))?(Z|[+-][0-9]{2}:[0-9]{2})");
-  private final Reader input;
+  private final JsonReader input;
   private final ProtoRow.Budget budget;
   private final Map<String, ProtoPlan> anyTypes;
   private final int maxText;
@@ -22,13 +28,11 @@ final class ProtoJson {
 
   private ProtoJson(
       ProtoPlan plan,
-      String json,
+      JsonReader input,
       Map<String, ProtoPlan> anyTypes,
       ProtoRow.Budget budget,
       int depthLimit) {
-    if (json.length() > plan.model.maxWireBytes / 2)
-      throw bad("Protobuf JSON input budget exceeded");
-    input = new Reader(json);
+    this.input = input;
     this.budget = budget;
     this.depthLimit = Math.min(depthLimit, plan.maxDepth());
     this.anyTypes = anyTypes;
@@ -36,14 +40,30 @@ final class ProtoJson {
   }
 
   static ProtoRow decode(ProtoPlan plan, String json, List<ProtoPlan> registry) {
+    return decode(plan, text(plan, json), registry);
+  }
+
+  private static JsonReader text(ProtoPlan plan, String json) {
+    if (json.length() > plan.maxWireBytes() / 2) throw bad("Protobuf JSON input budget exceeded");
+    return JsonCodec.reader(json);
+  }
+
+  static ProtoRow decode(ProtoPlan plan, JsonMessage message, List<ProtoPlan> registry) {
+    // Check the borrowed owner before starting. No native view escapes into the result.
+    if (message.tapeReader().inputSize() > plan.maxWireBytes() / 2)
+      throw bad("Protobuf JSON input budget exceeded");
+    return decode(plan, JsonCodec.reader(message), registry);
+  }
+
+  private static ProtoRow decode(ProtoPlan plan, JsonReader input, List<ProtoPlan> registry) {
     Map<String, ProtoPlan> anyTypes = new HashMap<>();
     for (ProtoPlan registered : registry)
       if (anyTypes.put(registered.name(), registered) != null) throw bad("Duplicate Any type");
     ProtoJson parser =
-        new ProtoJson(plan, json, anyTypes, new ProtoRow.Budget(plan.limits()), plan.maxDepth());
+        new ProtoJson(plan, input, anyTypes, new ProtoRow.Budget(plan.limits()), plan.maxDepth());
     try {
       ProtoRow row = parser.message(plan, 1);
-      if (parser.input.peek() != Token.END_DOCUMENT) throw bad("Trailing JSON input");
+      parser.input.finish();
       return row;
     } catch (ContractViolation e) {
       throw e;
@@ -328,7 +348,8 @@ final class ProtoJson {
     input.beginObject();
     String typeUrl = "";
     boolean sawType = false;
-    Writer output = new Writer();
+    // The type may occur last. Preserve the exact number tokens until its schema is known.
+    JsonWriter output = new JsonWriter(JsonFormatOptions.STRICT.withMaxDepth(depthLimit));
     output.beginObject();
     while (input.hasNext()) {
       String name = input.nextName();
@@ -343,7 +364,7 @@ final class ProtoJson {
     }
     input.endObject();
     output.endObject();
-    String buffered = output.toString();
+    String buffered = output.finish();
     if (!sawType) {
       if (!buffered.equals("{}")) throw bad("Missing Any type URL");
       return plan.newBuilder().build();
@@ -351,7 +372,7 @@ final class ProtoJson {
     int slash = typeUrl.lastIndexOf('/');
     ProtoPlan target = slash < 0 ? null : anyTypes.get(typeUrl.substring(slash + 1));
     if (target == null) throw bad("Unregistered Any type");
-    ProtoJson nested = new ProtoJson(target, buffered, anyTypes, budget, depthLimit);
+    ProtoJson nested = new ProtoJson(target, text(target, buffered), anyTypes, budget, depthLimit);
     ProtoRow value;
     if (target.jsonType() == ProtoJsonType.ORDINARY) value = nested.message(target, depth + 1);
     else {
@@ -365,7 +386,7 @@ final class ProtoJson {
       }
       nested.input.endObject();
     }
-    if (nested.input.peek() != Token.END_DOCUMENT) throw bad("Trailing Any input");
+    nested.input.finish();
     byte[] wire = target.encode(value);
     budget.cells(wire.length);
     budget.bytes(typeUrl.length() * 2L);
@@ -375,7 +396,7 @@ final class ProtoJson {
         .build();
   }
 
-  private void copyJson(Writer output, int depth) {
+  private void copyJson(JsonWriter output, int depth) {
     if (depth > depthLimit) throw bad("Any JSON nesting budget");
     budget.cells(1);
     switch (input.peek()) {
@@ -396,13 +417,7 @@ final class ProtoJson {
         input.endArray();
         output.endArray();
       }
-      case STRING -> output.value(input.nextString());
-      case NUMBER -> output.rawNumber(input.nextNumber());
-      case BOOLEAN -> output.value(input.nextBoolean());
-      case NULL -> {
-        input.nextNull();
-        output.nullValue();
-      }
+      case STRING, NUMBER, BOOLEAN, NULL -> output.copyScalar(input);
       default -> throw bad("Invalid Any JSON");
     }
     if (output.length() > maxText) throw bad("Any text buffer budget");
@@ -428,422 +443,5 @@ final class ProtoJson {
     return kind == ProtoPlan.Kind.UINT64 || kind == ProtoPlan.Kind.FIXED64
         ? Values.normalize(value)
         : value.longValueExact();
-  }
-
-  private enum Token {
-    BEGIN_OBJECT,
-    END_OBJECT,
-    BEGIN_ARRAY,
-    END_ARRAY,
-    NAME,
-    STRING,
-    NUMBER,
-    BOOLEAN,
-    NULL,
-    END_DOCUMENT
-  }
-
-  /** Strict RFC 8259 streaming reader replacing Google Gson's {@code JsonReader}. */
-  private static final class Reader {
-    private static final int CTX_ROOT = 0;
-    private static final int CTX_EMPTY_OBJECT = 1;
-    private static final int CTX_NONEMPTY_OBJECT = 2;
-    private static final int CTX_DANGLING_NAME = 3;
-    private static final int CTX_EMPTY_ARRAY = 4;
-    private static final int CTX_NONEMPTY_ARRAY = 5;
-    private static final int CTX_CLOSED_ROOT = 6;
-
-    private final String src;
-    private final int len;
-    private int pos;
-    private int[] stack = new int[32];
-    private int stackSize = 1;
-    private @Nullable Token peeked = null;
-    private String peekedText = "";
-    private boolean peekedBool;
-
-    Reader(String src) {
-      this.src = src;
-      this.len = src.length();
-      this.stack[0] = CTX_ROOT;
-    }
-
-    private void push(int state) {
-      if (stackSize == stack.length) stack = Arrays.copyOf(stack, stack.length * 2);
-      stack[stackSize++] = state;
-    }
-
-    private void skipWs() {
-      while (pos < len) {
-        char c = src.charAt(pos);
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') pos++;
-        else break;
-      }
-    }
-
-    Token peek() {
-      if (peeked != null) return peeked;
-      int top = stack[stackSize - 1];
-      switch (top) {
-        case CTX_EMPTY_OBJECT -> {
-          skipWs();
-          if (pos >= len) throw new IllegalStateException("Unterminated object");
-          char c = src.charAt(pos);
-          if (c == '}') {
-            pos++;
-            return peeked = Token.END_OBJECT;
-          }
-          if (c != '"') throw new IllegalStateException("Expected member name");
-          stack[stackSize - 1] = CTX_DANGLING_NAME;
-          peekedText = scanString();
-          skipWs();
-          if (pos >= len || src.charAt(pos++) != ':')
-            throw new IllegalStateException("Expected ':'");
-          return peeked = Token.NAME;
-        }
-        case CTX_NONEMPTY_OBJECT -> {
-          skipWs();
-          if (pos >= len) throw new IllegalStateException("Unterminated object");
-          char c = src.charAt(pos++);
-          if (c == '}') return peeked = Token.END_OBJECT;
-          if (c != ',') throw new IllegalStateException("Expected ',' or '}'");
-          skipWs();
-          if (pos >= len || src.charAt(pos) != '"')
-            throw new IllegalStateException("Expected member name after ','");
-          stack[stackSize - 1] = CTX_DANGLING_NAME;
-          peekedText = scanString();
-          skipWs();
-          if (pos >= len || src.charAt(pos++) != ':')
-            throw new IllegalStateException("Expected ':'");
-          return peeked = Token.NAME;
-        }
-        case CTX_DANGLING_NAME -> stack[stackSize - 1] = CTX_NONEMPTY_OBJECT;
-        case CTX_EMPTY_ARRAY -> {
-          skipWs();
-          if (pos >= len) throw new IllegalStateException("Unterminated array");
-          if (src.charAt(pos) == ']') {
-            pos++;
-            return peeked = Token.END_ARRAY;
-          }
-          stack[stackSize - 1] = CTX_NONEMPTY_ARRAY;
-        }
-        case CTX_NONEMPTY_ARRAY -> {
-          skipWs();
-          if (pos >= len) throw new IllegalStateException("Unterminated array");
-          char c = src.charAt(pos++);
-          if (c == ']') return peeked = Token.END_ARRAY;
-          if (c != ',') throw new IllegalStateException("Expected ',' or ']'");
-        }
-        case CTX_ROOT -> stack[stackSize - 1] = CTX_CLOSED_ROOT;
-        case CTX_CLOSED_ROOT -> {
-          skipWs();
-          if (pos == len) return peeked = Token.END_DOCUMENT;
-          throw new IllegalStateException("Trailing content");
-        }
-      }
-
-      skipWs();
-      if (pos >= len) throw new IllegalStateException("Expected JSON value");
-      char c = src.charAt(pos);
-      return switch (c) {
-        case '{' -> {
-          pos++;
-          yield peeked = Token.BEGIN_OBJECT;
-        }
-        case '[' -> {
-          pos++;
-          yield peeked = Token.BEGIN_ARRAY;
-        }
-        case '"' -> {
-          peekedText = scanString();
-          yield peeked = Token.STRING;
-        }
-        case 't' -> {
-          requireKeyword("true");
-          peekedBool = true;
-          yield peeked = Token.BOOLEAN;
-        }
-        case 'f' -> {
-          requireKeyword("false");
-          peekedBool = false;
-          yield peeked = Token.BOOLEAN;
-        }
-        case 'n' -> {
-          requireKeyword("null");
-          yield peeked = Token.NULL;
-        }
-        case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> {
-          peekedText = scanNumber();
-          yield peeked = Token.NUMBER;
-        }
-        default -> throw new IllegalStateException("Unexpected token");
-      };
-    }
-
-    boolean hasNext() {
-      Token t = peek();
-      return t != Token.END_OBJECT && t != Token.END_ARRAY && t != Token.END_DOCUMENT;
-    }
-
-    void beginObject() {
-      if (peek() != Token.BEGIN_OBJECT) throw new IllegalStateException("Expected '{'");
-      push(CTX_EMPTY_OBJECT);
-      peeked = null;
-    }
-
-    void endObject() {
-      if (peek() != Token.END_OBJECT) throw new IllegalStateException("Expected '}'");
-      stackSize--;
-      peeked = null;
-    }
-
-    void beginArray() {
-      if (peek() != Token.BEGIN_ARRAY) throw new IllegalStateException("Expected '['");
-      push(CTX_EMPTY_ARRAY);
-      peeked = null;
-    }
-
-    void endArray() {
-      if (peek() != Token.END_ARRAY) throw new IllegalStateException("Expected ']'");
-      stackSize--;
-      peeked = null;
-    }
-
-    String nextName() {
-      if (peek() != Token.NAME) throw new IllegalStateException("Expected name");
-      peeked = null;
-      return peekedText;
-    }
-
-    String nextString() {
-      if (peek() != Token.STRING) throw new IllegalStateException("Expected string");
-      peeked = null;
-      return peekedText;
-    }
-
-    String nextNumber() {
-      if (peek() != Token.NUMBER) throw new IllegalStateException("Expected number");
-      peeked = null;
-      return peekedText;
-    }
-
-    String nextScalarText() {
-      Token t = peek();
-      if (t != Token.STRING && t != Token.NUMBER)
-        throw new IllegalStateException("Expected string or number");
-      peeked = null;
-      return peekedText;
-    }
-
-    boolean nextBoolean() {
-      if (peek() != Token.BOOLEAN) throw new IllegalStateException("Expected boolean");
-      peeked = null;
-      return peekedBool;
-    }
-
-    void nextNull() {
-      if (peek() != Token.NULL) throw new IllegalStateException("Expected null");
-      peeked = null;
-    }
-
-    private void requireKeyword(String kw) {
-      if (!src.startsWith(kw, pos)) throw new IllegalStateException("Invalid keyword");
-      int end = pos + kw.length();
-      if (end < len) {
-        char next = src.charAt(end);
-        if (Character.isLetterOrDigit(next) || next == '_' || next == '.' || next == '+' || next == '-')
-          throw new IllegalStateException("Malformed keyword");
-      }
-      pos = end;
-    }
-
-    private String scanString() {
-      pos++; // '"'
-      StringBuilder sb = new StringBuilder();
-      while (pos < len) {
-        char c = src.charAt(pos++);
-        if (c == '"') return sb.toString();
-        if (c < 0x20) throw new IllegalStateException("Control char in string");
-        if (c != '\\') {
-          sb.append(c);
-          continue;
-        }
-        if (pos >= len) throw new IllegalStateException("Unterminated escape");
-        char esc = src.charAt(pos++);
-        switch (esc) {
-          case '"', '\\', '/' -> sb.append(esc);
-          case 'b' -> sb.append('\b');
-          case 'f' -> sb.append('\f');
-          case 'n' -> sb.append('\n');
-          case 'r' -> sb.append('\r');
-          case 't' -> sb.append('\t');
-          case 'u' -> sb.append(readHex4());
-          default -> throw new IllegalStateException("Invalid escape");
-        }
-      }
-      throw new IllegalStateException("Unterminated string");
-    }
-
-    private char readHex4() {
-      if (pos + 4 > len) throw new IllegalStateException("Truncated unicode escape");
-      int v = 0;
-      for (int i = 0; i < 4; i++) {
-        char h = src.charAt(pos++);
-        int d =
-            (h >= '0' && h <= '9')
-                ? h - '0'
-                : (h >= 'a' && h <= 'f')
-                    ? h - 'a' + 10
-                    : (h >= 'A' && h <= 'F') ? h - 'A' + 10 : -1;
-        if (d < 0) throw new IllegalStateException("Invalid unicode escape");
-        v = (v << 4) | d;
-      }
-      return (char) v;
-    }
-
-    private String scanNumber() {
-      int start = pos;
-      if (src.charAt(pos) == '-') {
-        pos++;
-        if (pos >= len) throw new IllegalStateException("Incomplete negative number");
-      }
-      char first = src.charAt(pos);
-      if (first == '0') {
-        pos++;
-        if (pos < len && src.charAt(pos) >= '0' && src.charAt(pos) <= '9')
-          throw new IllegalStateException("Leading zero");
-      } else if (first >= '1' && first <= '9') {
-        pos++;
-        while (pos < len && src.charAt(pos) >= '0' && src.charAt(pos) <= '9') pos++;
-      } else {
-        throw new IllegalStateException("Invalid number");
-      }
-      if (pos < len && src.charAt(pos) == '.') {
-        pos++;
-        if (pos >= len || src.charAt(pos) < '0' || src.charAt(pos) > '9')
-          throw new IllegalStateException("Expected fraction digit");
-        while (pos < len && src.charAt(pos) >= '0' && src.charAt(pos) <= '9') pos++;
-      }
-      if (pos < len && (src.charAt(pos) == 'e' || src.charAt(pos) == 'E')) {
-        pos++;
-        if (pos < len && (src.charAt(pos) == '+' || src.charAt(pos) == '-')) pos++;
-        if (pos >= len || src.charAt(pos) < '0' || src.charAt(pos) > '9')
-          throw new IllegalStateException("Expected exponent digit");
-        while (pos < len && src.charAt(pos) >= '0' && src.charAt(pos) <= '9') pos++;
-      }
-      return src.substring(start, pos);
-    }
-  }
-
-  /** Compact streaming JSON writer for {@code google.protobuf.Any} re-buffering. */
-  private static final class Writer {
-    private static final char[] HEX = "0123456789abcdef".toCharArray();
-    private final StringBuilder out = new StringBuilder();
-    private boolean[] needComma = new boolean[32];
-    private int depth;
-    private boolean afterName;
-
-    int length() {
-      return out.length();
-    }
-
-    private void beforeValue() {
-      if (afterName) {
-        afterName = false;
-        return;
-      }
-      if (depth > 0) {
-        if (needComma[depth - 1]) out.append(',');
-        needComma[depth - 1] = true;
-      }
-    }
-
-    private void pushContainer() {
-      if (depth == needComma.length) needComma = Arrays.copyOf(needComma, needComma.length * 2);
-      needComma[depth++] = false;
-    }
-
-    void beginObject() {
-      beforeValue();
-      out.append('{');
-      pushContainer();
-    }
-
-    void endObject() {
-      depth--;
-      out.append('}');
-    }
-
-    void beginArray() {
-      beforeValue();
-      out.append('[');
-      pushContainer();
-    }
-
-    void endArray() {
-      depth--;
-      out.append(']');
-    }
-
-    void name(String key) {
-      if (needComma[depth - 1]) out.append(',');
-      needComma[depth - 1] = true;
-      quote(key);
-      out.append(':');
-      afterName = true;
-    }
-
-    void value(String s) {
-      beforeValue();
-      quote(s);
-    }
-
-    void value(boolean b) {
-      beforeValue();
-      out.append(b);
-    }
-
-    void nullValue() {
-      beforeValue();
-      out.append("null");
-    }
-
-    void rawNumber(String num) {
-      beforeValue();
-      out.append(num);
-    }
-
-    private void quote(String s) {
-      out.append('"');
-      for (int i = 0; i < s.length(); i++) {
-        char c = s.charAt(i);
-        switch (c) {
-          case '"' -> out.append("\\\"");
-          case '\\' -> out.append("\\\\");
-          case '\b' -> out.append("\\b");
-          case '\f' -> out.append("\\f");
-          case '\n' -> out.append("\\n");
-          case '\r' -> out.append("\\r");
-          case '\t' -> out.append('\t' == c ? "\\t" : "");
-          default -> {
-            if (c < 0x20 || Character.isSurrogate(c)) {
-              out.append("\\u")
-                  .append(HEX[(c >>> 12) & 0xF])
-                  .append(HEX[(c >>> 8) & 0xF])
-                  .append(HEX[(c >>> 4) & 0xF])
-                  .append(HEX[c & 0xF]);
-            } else {
-              out.append(c);
-            }
-          }
-        }
-      }
-      out.append('"');
-    }
-
-    @Override
-    public String toString() {
-      return out.toString();
-    }
   }
 }

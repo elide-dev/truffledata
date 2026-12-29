@@ -1,10 +1,11 @@
 # Maven publishing
 
-The current build packages forty-one libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
+The current build packages forty-three libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
 
 | Coordinate | Contents |
 | --- | --- |
-| `dev.elide:truffledata-core:<version>` | Schema, batches, interop, dynamic/static records, specialized access |
+| `dev.elide:truffledata-core:<version>` | Schemas, batches, records and sequences |
+| `dev.elide:truffledata-truffle:<version>` | Truffle exports and guest interop for records, tapes and protobuf |
 | `dev.elide:truffledata-jdbc:<version>` | JDBC adapter; depends on core |
 | `dev.elide:truffledata-jdbc-sqlite:<version>` | Xerial SQLite integration; depends on JDBC, core and sqlite-jdbc |
 | `dev.elide:truffledata-jdbc-mysql:<version>` | Connector/J integration; depends on JDBC, core and mysql-connector-j |
@@ -33,6 +34,7 @@ The current build packages forty-one libraries and a dependency-management BOM, 
 | `dev.elide:truffledata-csv-cells:<version>` | Opt-in: the native CSV kernel's calls through Myna Truffle cells (`-Dtruffledata.csv.cells=true`), with the generated cells and `CsvCellsFeature` (registered by the jar); depends on truffledata-cells, truffledata-csv, truffledata-csv-bindings and truffledata-csv-native. Not needed with the flag off |
 | `dev.elide:truffledata-bebop:<version>` | **Experimental.** Bebop encoding and decoding in the 2026 indexed wire layout, with general and strict profiles, a `bebopc` descriptor-set loader and in-place rows, arrays and column views; pure Java for JVM and SVM, no native attachments; depends on core. The optional native validator is not published. See [the Bebop backend](BEBOP.md) |
 | `dev.elide:truffledata-cbor:<version>` | Experimental [CBOR codec and record adapter](CBOR.md), pure Java with core |
+| `dev.elide:truffledata-http:<version>` | Experimental [HTTP parser](../http/), static and shared libraries, and C header |
 | `dev.elide:truffledata-grpc:<version>` | Experimental [grpc-java adapter](GRPC.md), native frame classifiers and C header |
 | `dev.elide:truffledata-grpc-bindings:<version>` | Generated gRPC envelope bindings for JVM FFM and static Native Image |
 | `dev.elide:truffledata-arrow:<version>` | Experimental [Arrow IPC stream reader and writer](ARROW.md) with native classifiers |
@@ -44,7 +46,7 @@ The current build packages forty-one libraries and a dependency-management BOM, 
 | `dev.elide:truffledata-toml:<version>` | [TOML 1.1](TOML.md) reader, writer and native classifiers |
 | `dev.elide:truffledata-toml-bindings:<version>` | Generated TOML bindings for JVM FFM and Native Image |
 | `dev.elide:truffledata-bom:<version>` | POM-only dependency management for the tested libraries, drivers and runtime |
-| `dev.elide:truffledata-protobuf-runtime:<version>` | Stock-free plans, codecs, runtime descriptor compilation and generated-record support; core, Gson and Truffle dependencies |
+| `dev.elide:truffledata-protobuf-runtime:<version>` | Stock-free plans, codecs, runtime descriptor compilation and generated records. Depends on core and JSON. String input needs no native library. |
 | `dev.elide:truffledata-protobuf:<version>` | Optional Message/descriptor compatibility bridge and build-time contract generator; depends on protobuf-runtime, protobuf-java and protobuf-java-util |
 
 All artifacts require Java 25 and currently target Elide GraalVM `25.7.0-elide.16`. They do not bundle GraalVM, guest languages, JDBC drivers, annotation processors, or test libraries. Select the runtime and guest languages in the embedding application. The driver integration artifacts declare their upstream drivers transitively; generic JDBC remains driver independent. JSpecify annotations and the Truffle API are compile dependencies. Release dependencies are checked against `maven_install.json` by `//tools/release:test`.
@@ -351,13 +353,13 @@ library. `//tools/release:arrow_consumer` checks the publication jars on the
 JVM. `//tools/release:arrow_native_test` links the same program to the published
 archive. Both exercise all five supported column types and batch lifetime.
 
-The publisher includes forty-one Java libraries and the BOM, plus Arrow,
-Buffa, gRPC, JSON, YAML, CSV, rkyv and TOML native attachments. The signed
-[grpc-java distribution](GRPC.md) includes a matching Rust crate on GitHub.
+The publisher includes forty-three Java libraries and the BOM, plus Arrow,
+Buffa, gRPC, HTTP, JSON, YAML, CSV, rkyv and TOML native attachments. The [grpc-java](GRPC.md) and
+[HTTP](../http/) distributions include matching signed Rust crates on GitHub.
 
 ## Prebuilt natives
 
-`truffledata-arrow`, `truffledata-grpc`, `truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native`, `truffledata-rkyv` and `truffledata-toml` ship their native
+`truffledata-arrow`, `truffledata-grpc`, `truffledata-http`, `truffledata-protobuf-buffa`, `truffledata-json`, `truffledata-yaml`, `truffledata-csv-native`, `truffledata-rkyv` and `truffledata-toml` ship their native
 library prebuilt for three platforms, each as a self-contained static archive and a shared
 library (`<platform>` in the tables above):
 
