@@ -53,8 +53,9 @@ ACCESS_SOURCES = (
     # Every hand-written JSON source (//json and //json:jvm); generated bindings live in //json:bindings.
     # The format-neutral classes moved to //tape (YAML plan Task 4) and are listed below.
     f'json/src/main/java/dev/elide/truffledata/json/{name}.java' for name in (
-        'JsonCellsRoute', 'JsonDecoder', 'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan', 'JsonStaticPlan',
-        'JsonSession', 'JsonStream', 'JsonStreamOptions', 'JsonSvm',
+        'DuplicateKeyPolicy', 'JsonCellsRoute', 'JsonCodec', 'JsonDecoder', 'JsonFormatOptions',
+        'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan', 'JsonStaticPlan',
+        'JsonSession', 'JsonStream', 'JsonStreamOptions', 'JsonSvm', 'SurrogatePolicy',
         # JvmSessionBackend was missing before Task 4 (test_coverage_contract failed on it).
         'JvmSessionBackend', 'JvmTypedOwner', 'SvmTypedOwner', 'SvmJsonMessage',
     )
@@ -69,7 +70,7 @@ ACCESS_SOURCES = (
     f'tape/src/main/java/dev/elide/truffledata/tape/{name}.java' for name in (
         'HeapTape', 'TapeReader', 'SvmTape', 'SegmentTape', 'AliasExport', 'HeapValueTape', 'JavaSink', 'OwnerStateException', 'TapeBorrow', 'TapeExport',
         'TapeDecimals', 'TapeFormat', 'TapeKey', 'TapeLexical', 'TapeMember', 'TapeOwner', 'TapeSession', 'TapeSink', 'TapeSnapshot',
-        'TapeStream', 'TapeText', 'TapeTextArena', 'TapeValue',
+        'TapeStream', 'TapeText', 'TapeTextArena', 'TapeTypedDecoder', 'TapeValue',
         'TypedArray', 'TypedLayout', 'TypedOwner', 'TypedRecord',
         # Java producers' compact-tape writer (the Java YAML kernel, #41).
         'TapeBuilder',

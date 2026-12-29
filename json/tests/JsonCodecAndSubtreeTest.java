@@ -1,0 +1,278 @@
+package dev.elide.truffledata.json.tests;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.elide.truffledata.Constraints;
+import dev.elide.truffledata.Field;
+import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.json.DuplicateKeyPolicy;
+import dev.elide.truffledata.json.JsonCodec;
+import dev.elide.truffledata.json.JsonDecoder;
+import dev.elide.truffledata.json.JsonFormatOptions;
+import dev.elide.truffledata.json.JsonJvm;
+import dev.elide.truffledata.json.JsonLimits;
+import dev.elide.truffledata.json.JsonMessage;
+import dev.elide.truffledata.json.JsonPlan;
+import dev.elide.truffledata.json.JsonSession;
+import dev.elide.truffledata.json.JsonStream;
+import dev.elide.truffledata.json.JsonStreamOptions;
+import dev.elide.truffledata.json.SurrogatePolicy;
+import dev.elide.truffledata.tape.TapeValue;
+import dev.elide.truffledata.tape.TypedArray;
+import dev.elide.truffledata.tape.TypedRecord;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.junit.jupiter.api.Test;
+
+class JsonCodecAndSubtreeTest {
+  private static Path sharedLibrary() {
+    return Path.of(
+        Objects.requireNonNull(System.getenv("TEST_SRCDIR")),
+        Objects.requireNonNull(System.getenv("TEST_WORKSPACE")),
+        "json/native/json_shared.so");
+  }
+
+  @Test
+  void editorLoneSurrogatesDuplicateKeyRejectionDepthAndFormatting() {
+    var tree = new LinkedHashMap<String, Object>();
+    tree.put("unicode", "x\uD83D\uDE00\n\"\\\t\b\f\r\u0007");
+    tree.put("number", new BigDecimal("9007199254740993"));
+    tree.put("unfinished", "\ud800x\udfff");
+    tree.put("nil", null);
+    tree.put("array", Arrays.asList(true, false, null, new BigDecimal("1.5")));
+
+    byte[] encoded = JsonCodec.writeBytes(tree, JsonFormatOptions.EDITOR);
+    assertEquals(tree, JsonCodec.readTree(encoded, JsonFormatOptions.EDITOR));
+
+    // Strict mode rejects unpaired surrogates on both write and read.
+    assertThrows(IllegalArgumentException.class, () -> JsonCodec.writeBytes(tree));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> JsonCodec.readTree(encoded, JsonFormatOptions.STRICT));
+
+    // Numeric Java types and option withers.
+    var numbers = new LinkedHashMap<String, Object>();
+    numbers.put("i", 1);
+    numbers.put("l", 2L);
+    numbers.put("s", (short) 3);
+    numbers.put("b", (byte) 4);
+    numbers.put("bi", BigInteger.valueOf(5));
+    numbers.put("f", 1.25f);
+    numbers.put("d", 2.5d);
+    JsonFormatOptions pretty =
+        JsonFormatOptions.STRICT
+            .withSurrogatePolicy(SurrogatePolicy.REJECT)
+            .withDuplicateKeyPolicy(DuplicateKeyPolicy.ALLOW_LAST)
+            .withMaxDepth(16)
+            .withIndent(2);
+    String formatted = JsonCodec.writeString(numbers, pretty);
+    assertTrue(formatted.contains("\n  \"i\": 1,"), formatted);
+    assertNotNull(JsonCodec.readTree(formatted, pretty));
+
+    // Duplicate key policy: ALLOW_LAST vs REJECT.
+    assertEquals(
+        Map.of("x", BigDecimal.valueOf(2)),
+        JsonCodec.readTree("{\"x\":1,\"x\":2}", pretty));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> JsonCodec.readTree("{\"x\":1,\"x\":2}".getBytes(StandardCharsets.UTF_8)));
+
+    // Malformed, non-finite, unquoted, trailing, control-char, deep, and invalid UTF-8 inputs.
+    for (String bad :
+        List.of(
+            "{\"x\":1,\"x\":2}",
+            "{}{}",
+            "{x:1}",
+            "[1,]",
+            "// comment\n{}",
+            "NaN",
+            "[01]",
+            "\"\u0001\"",
+            "[".repeat(66) + "]".repeat(66),
+            "\"\\u123g\"",
+            "\"\\q\"",
+            "-",
+            "1.",
+            "1e+")) {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> JsonCodec.readTree(bad.getBytes(StandardCharsets.UTF_8)),
+          bad);
+    }
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> JsonCodec.readTree(new byte[] {(byte) 0xc3, 0x28}));
+    assertThrows(IllegalArgumentException.class, () -> JsonCodec.writeBytes(new Object()));
+    assertThrows(IllegalArgumentException.class, () -> JsonCodec.writeBytes(Double.NaN));
+    assertThrows(IllegalArgumentException.class, () -> JsonCodec.writeBytes(Float.POSITIVE_INFINITY));
+  }
+
+  @Test
+  void streamAndTapeFormattingCompactAndIndented() {
+    byte[] ndjson = "{\"a\":1,\"b\":[true,\"ok\"]}\n{\"a\":2,\"b\":[]}\n".getBytes(StandardCharsets.UTF_8);
+    try (JsonSession session = JsonJvm.openSession(sharedLibrary(), JsonLimits.DEFAULT);
+        JsonStream stream = session.stream(JsonStreamOptions.DEFAULT)) {
+      stream.feed(ndjson, 0, ndjson.length);
+      stream.finish();
+      TapeValue first = Objects.requireNonNull(stream.next());
+      assertEquals("{\"a\":1,\"b\":[true,\"ok\"]}", JsonStream.format(first, JsonFormatOptions.STRICT));
+      String indented =
+          new String(
+              JsonStream.formatBytes(first, JsonFormatOptions.STRICT.withIndent(2)),
+              StandardCharsets.UTF_8);
+      assertEquals("{\n  \"a\": 1,\n  \"b\": [\n    true,\n    \"ok\"\n  ]\n}", indented);
+      TapeValue second = Objects.requireNonNull(stream.next());
+      assertEquals("{\"a\":2,\"b\":[]}", JsonStream.format(second, JsonFormatOptions.STRICT));
+      assertNull(stream.next());
+    }
+  }
+
+  @Test
+  void subtreeJsonPlanDecodesAllScalarFieldKindsAndNestedRecordsWithoutReparse() {
+    Schema childSchema =
+        new Schema(
+            "Child",
+            List.of(
+                Field.int32("id", false, false),
+                Field.string("label", true, false),
+                Field.uint16("code", false, true)));
+    Field childArrayElement =
+        new Field(
+            "item",
+            Field.Kind.RECORD,
+            false,
+            false,
+            Constraints.NONE.withRecordType("Child"));
+    Schema itemSchema =
+        new Schema(
+            "Item",
+            List.of(
+                Field.int32("i", false, false),
+                Field.int64("l", false, false),
+                Field.int16("h", false, false),
+                Field.int8("y", false, false),
+                Field.charString("c", false, false),
+                Field.float32("f", false, false),
+                Field.float64("d", false, false),
+                Field.string("s", false, false),
+                Field.bool("b", false, false),
+                Field.integer("u", 64, false, false, true),
+                new Field(
+                    "child",
+                    Field.Kind.RECORD,
+                    true,
+                    false,
+                    Constraints.NONE.withRecordType("Child")),
+                new Field(
+                    "tags",
+                    Field.Kind.ARRAY,
+                    false,
+                    false,
+                    Constraints.NONE.withElement(Field.int32("tag", false, false))),
+                new Field(
+                    "children",
+                    Field.Kind.ARRAY,
+                    false,
+                    false,
+                    Constraints.NONE.withElement(childArrayElement))));
+
+    byte[] envelope =
+        ("""
+        {
+          "meta": "envelope",
+          "payload": {
+            "i": -42,
+            "l": 9007199254740993,
+            "h": -32000,
+            "y": 127,
+            "c": "K",
+            "f": 1.5,
+            "d": -3.125,
+            "s": "komodo",
+            "b": true,
+            "u": 18446744073709551615,
+            "extra_ignored": {"nested": [1, 2, 3]},
+            "child": {"id": 7, "label": null, "code": 65535},
+            "tags": [10, 20, 30],
+            "children": [
+              {"id": 1, "label": "first"},
+              {"id": 2, "label": "second", "code": 65}
+            ]
+          }
+        }
+        """)
+            .getBytes(StandardCharsets.UTF_8);
+
+    try (JsonDecoder decoder = JsonJvm.open(sharedLibrary());
+        JsonPlan plan = decoder.compile(itemSchema, Map.of("Child", childSchema));
+        JsonMessage message = decoder.decode(envelope)) {
+      TapeValue subtree = message.root().member("payload");
+      TypedRecord record = plan.decode(subtree);
+      // Close the source message first: decoded TypedRecord owns its extracted slots independently.
+      message.close();
+      try (record) {
+        assertEquals(-42L, record.longValue(0));
+        assertEquals(9007199254740993L, record.longValue(1));
+        assertEquals(-32000L, record.longValue(2));
+        assertEquals(127L, record.longValue(3));
+        assertEquals("K", record.stringValue(4));
+        assertEquals(1.5d, record.doubleValue(5));
+        assertEquals(-3.125d, record.doubleValue(6));
+        assertEquals("komodo", record.stringValue(7));
+        assertArrayEquals("komodo".getBytes(StandardCharsets.UTF_8), record.utf8Value(7));
+        assertTrue(record.booleanValue(8));
+        assertEquals(new BigInteger("18446744073709551615"), record.unsignedValue(9));
+
+        TypedRecord child = record.record(10);
+        assertEquals(7L, child.longValue(0));
+        assertTrue(child.isNull(1));
+        assertEquals(65535L, child.longValue(2));
+
+        TypedArray tags = record.array(11);
+        assertEquals(3, tags.size());
+        assertEquals(20L, tags.longValue(1));
+
+        TypedArray children = record.array(12);
+        assertEquals(2, children.size());
+        assertEquals("first", children.record(0).stringValue(1));
+        assertFalse(children.record(0).isPresent(2));
+        assertEquals(65L, children.record(1).longValue(2));
+        assertNotNull(record.snapshot());
+      }
+
+      // Contract rejections on subtree decoding: out-of-range int8, wrong char length, duplicate key.
+      try (JsonMessage badByte =
+          decoder.decode(
+              """
+              {"i":1,"l":1,"h":1,"y":200,"c":"A","f":1.0,"d":1.0,"s":"a","b":false,"child":null,"tags":[],"children":[]}
+              """
+                  .getBytes(StandardCharsets.UTF_8))) {
+        assertThrows(IllegalArgumentException.class, () -> plan.decode(badByte.root()));
+      }
+      try (JsonMessage badChar =
+          decoder.decode(
+              """
+              {"i":1,"l":1,"h":1,"y":1,"c":"AB","f":1.0,"d":1.0,"s":"a","b":false,"child":null,"tags":[],"children":[]}
+              """
+                  .getBytes(StandardCharsets.UTF_8))) {
+        assertThrows(IllegalArgumentException.class, () -> plan.decode(badChar.root()));
+      }
+      // Missing required field ('s' omitted) is rejected by subtree plan decoding.
+      try (JsonMessage missingRequired =
+          decoder.decode(
+              """
+              {"i":1,"l":1,"h":1,"y":1,"c":"A","f":1.0,"d":1.0,"b":false,"child":null,"tags":[],"children":[]}
+              """
+                  .getBytes(StandardCharsets.UTF_8))) {
+        assertThrows(IllegalArgumentException.class, () -> plan.decode(missingRequired.root()));
+      }
+    }
+  }
+}

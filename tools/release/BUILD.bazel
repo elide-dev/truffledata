@@ -576,8 +576,6 @@ test_suite(
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "org.graalvm.polyglot:polyglot:25.7.0-elide.16",
     ] if module == "protobuf" else []) + ([
-        "com.google.code.gson:gson:2.15.0",
-    ] if module == "protobuf-runtime" else []) + ([
         "dev.elide:truffledata-protobuf-runtime:{version}",
         "dev.elide:truffledata-protobuf-buffa-bindings:{version}",
     ] if module == "protobuf-buffa" else []) + ([
@@ -766,8 +764,6 @@ sh_test(
         "@maven//:org_graalvm_polyglot_polyglot",
         ":protobuf-runtime_import",
     ] if module == "protobuf" else []) + ([
-        "@maven//:com_google_code_gson_gson",
-    ] if module == "protobuf-runtime" else []) + ([
         ":protobuf-runtime_import",
         ":protobuf-buffa-bindings_import",
     ] if module == "protobuf-buffa" else []) + ([

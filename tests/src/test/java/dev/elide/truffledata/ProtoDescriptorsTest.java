@@ -338,4 +338,152 @@ class ProtoDescriptorsTest {
           () -> ProtoDescriptors.compile(null, truncated, "sample.Root", Limits.DEFAULT, 32, WIRE));
     }
   }
+
+  @Test
+  void foldsProto2ExtensionsDisambiguatesNameCollisionsAndSortsFieldsByWireNumber() {
+    var baseProperty =
+        DescriptorProto.newBuilder()
+            .setName("Property")
+            .addField(
+                FieldDescriptorProto.newBuilder()
+                    .setName("name")
+                    .setNumber(20)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_STRING))
+            .addField(
+                FieldDescriptorProto.newBuilder()
+                    .setName("flags")
+                    .setNumber(11)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_INT32))
+            .addExtensionRange(
+                DescriptorProto.ExtensionRange.newBuilder().setStart(100).setEnd(200))
+            .build();
+    var metadataFile =
+        FileDescriptorProto.newBuilder()
+            .setName("core/metadata.proto")
+            .setPackage("kotlin.metadata")
+            .setSyntax("proto2")
+            .addMessageType(baseProperty)
+            .build();
+
+    var jvmSig =
+        DescriptorProto.newBuilder()
+            .setName("JvmPropertySignature")
+            .addField(
+                FieldDescriptorProto.newBuilder()
+                    .setName("getter")
+                    .setNumber(2)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_INT32))
+            .addField(
+                FieldDescriptorProto.newBuilder()
+                    .setName("field")
+                    .setNumber(1)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_INT32))
+            .build();
+    var jvmFile =
+        FileDescriptorProto.newBuilder()
+            .setName("jvm/jvm_metadata.proto")
+            .setPackage("kotlin.metadata.jvm")
+            .setSyntax("proto2")
+            .addDependency("core/metadata.proto")
+            .addMessageType(jvmSig)
+            .addExtension(
+                FieldDescriptorProto.newBuilder()
+                    .setName("signature")
+                    .setNumber(100)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_MESSAGE)
+                    .setTypeName(".kotlin.metadata.jvm.JvmPropertySignature")
+                    .setExtendee(".kotlin.metadata.Property"))
+            .addExtension(
+                FieldDescriptorProto.newBuilder()
+                    .setName("flags")
+                    .setNumber(101)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_INT32)
+                    .setExtendee(".kotlin.metadata.Property"))
+            .addExtension(
+                FieldDescriptorProto.newBuilder()
+                    .setName("custom_opt")
+                    .setNumber(50000)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_BOOL)
+                    .setExtendee(".google.protobuf.MessageOptions"))
+            .build();
+
+    var klibFile =
+        FileDescriptorProto.newBuilder()
+            .setName("klib/klib_metadata.proto")
+            .setPackage("kotlin.metadata.klib")
+            .setSyntax("proto2")
+            .addDependency("core/metadata.proto")
+            .addExtension(
+                FieldDescriptorProto.newBuilder()
+                    .setName("uniq_id")
+                    .setNumber(100)
+                    .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL)
+                    .setType(FieldDescriptorProto.Type.TYPE_INT64)
+                    .setExtendee(".kotlin.metadata.Property"))
+            .build();
+
+    byte[] rawSet = set(metadataFile, jvmFile, klibFile).toByteArray();
+    ProtoPlan jvmPlan =
+        ProtoDescriptors.compileFoldingExtensions(
+            rawSet,
+            "kotlin.metadata.Property",
+            Set.of("jvm/jvm_metadata.proto"),
+            Limits.DEFAULT,
+            32,
+            WIRE);
+
+    // Fields are sorted by ascending wire number (11, 20, 100, 101) and colliding 'flags' became 'jvm_flags'.
+    assertEquals(4, jvmPlan.size());
+    assertEquals(11, jvmPlan.field(0).number());
+    assertEquals("flags", jvmPlan.field(0).name());
+    assertEquals(20, jvmPlan.field(1).number());
+    assertEquals("name", jvmPlan.field(1).name());
+    assertEquals(100, jvmPlan.field(2).number());
+    assertEquals("signature", jvmPlan.field(2).name());
+    assertEquals("kotlin.metadata.jvm.JvmPropertySignature", jvmPlan.field(2).typeName());
+    assertEquals(101, jvmPlan.field(3).number());
+    assertEquals("jvm_flags", jvmPlan.field(3).name());
+    assertEquals("jvmFlags", jvmPlan.field(3).jsonName());
+
+    // Nested JvmPropertySignature fields (declared 2 then 1) are also sorted in wire-number order (1 then 2).
+    ProtoPlan sigPlan = jvmPlan.nested(2);
+    assertEquals(1, sigPlan.field(0).number());
+    assertEquals(2, sigPlan.field(1).number());
+
+    // Round-trip wire encoding emits fields in canonical ascending wire-number order.
+    ProtoRow sigRow = sigPlan.newBuilder().set(0, 10L).set(1, 20L).build();
+    ProtoRow propRow =
+        jvmPlan
+            .newBuilder()
+            .set(0, 3L)
+            .set(1, "prop")
+            .set(2, sigRow)
+            .set(3, 99L)
+            .build();
+    byte[] encoded = jvmPlan.encode(propRow);
+    ProtoRow decoded = jvmPlan.decode(encoded);
+    assertEquals(3L, decoded.getLong(0));
+    assertEquals("prop", decoded.get(1));
+    assertEquals(99L, decoded.getLong(3));
+
+    // Selecting klib flavor instead folds uniq_id=100 from klib_metadata.proto without colliding with jvm_metadata.
+    ProtoPlan klibPlan =
+        ProtoDescriptors.compileFoldingExtensions(
+            rawSet,
+            "kotlin.metadata.Property",
+            Set.of("klib/klib_metadata.proto"),
+            Limits.DEFAULT,
+            32,
+            WIRE);
+    assertEquals(3, klibPlan.size());
+    assertEquals("uniq_id", klibPlan.field(2).name());
+    assertEquals(ProtoPlan.Kind.INT64, klibPlan.field(2).kind());
+  }
 }
