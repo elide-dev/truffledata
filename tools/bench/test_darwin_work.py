@@ -1,8 +1,10 @@
 import json
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from darwin_profile import compiled_roots, main_thread, profile_image
+from darwin_profile import SamplingOverlap, compiled_roots, main_thread, profile, profile_image
 from darwin_work import counters, pair_engines, pair_generated, resolve, variants
 from fixed_work import matrix
 
@@ -103,6 +105,40 @@ class DarwinWorkTest(unittest.TestCase):
         data = main_thread(report, 12, roots)
         self.assertEqual(data["unknown_leaves"], 101)
         self.assertEqual(data["jit_leaves"], 600)
+
+    def test_short_profile_preserves_failed_attempt_and_retries_only_once(self):
+        case = next(c for c in matrix() if c.name == "text-ascii-16-resident")
+        header = "Process: main [12]\n    701 Thread_12 com.apple.main-thread  (serial)\n"
+
+        def replay(leaf, elapsed):
+            def run(case, image, engine, iterations, directory):
+                (directory / "sample.txt").write_text(header + f"    + 701 {leaf}  (in probe)\n")
+                for file in ("sample.log", "record.log", "process.jfr"):
+                    (directory / file).write_text(leaf)
+                return 12, dict(compiled_roots=[], record=dict(elapsed_ns=elapsed))
+            return run
+
+        def run(*attempts):
+            with tempfile.TemporaryDirectory() as out, patch("darwin_profile.capture") as capture:
+                directory = Path(out) / "cell"
+                steps = iter(attempts)
+                capture.side_effect = lambda *args: next(steps)(*args)
+                result = profile(case, Path("image"), "generated-host", 123, directory)
+                self.assertEqual((directory / "short-replay/process.jfr").read_text(), "FixedWork_stop")
+                self.assertIn("short_replay_sha256", result)
+                self.assertEqual(result["top_leaves"], [("decode", 701)])
+                return [call.args[3] for call in capture.call_args_list]
+
+        short = replay("FixedWork_stop", 338_207_125)
+        valid = replay("decode", 2_000_000_000)
+        self.assertEqual(run(short, valid), [123, 728])
+        self.assertEqual(run(replay("FixedWork_stop", 1), valid), [123, 984])
+        with self.assertRaises(SamplingOverlap):
+            run(short, short)
+        with self.assertRaises(SamplingOverlap):
+            run(replay("FixedWork_stop", 1_000_000_000))
+        with self.assertRaisesRegex(ValueError, "counter mismatch"):
+            run(unittest.mock.Mock(side_effect=ValueError("counter mismatch")))
 
 
 if __name__ == "__main__":
