@@ -62,13 +62,17 @@ public final class DataArray implements OwnedArray {
 
   @Override
   public int size() {
-    return values instanceof byte[] bytes ? bytes.length : ((Object[]) values).length;
+    // Keep the non-null guard outside the storage-kind branches so guest
+    // compilation cannot speculate on a null-only cast in a repeated read.
+    Object storage = java.util.Objects.requireNonNull(values);
+    return storage instanceof Object[] items ? items.length : ((byte[]) storage).length;
   }
 
   @Override
   public Object get(int index) {
-    return values instanceof byte[] bytes
-        ? (long) Byte.toUnsignedInt(bytes[index])
-        : ((Object[]) values)[index];
+    Object storage = java.util.Objects.requireNonNull(values);
+    return storage instanceof Object[] items
+        ? items[index]
+        : (long) Byte.toUnsignedInt(((byte[]) storage)[index]);
   }
 }
