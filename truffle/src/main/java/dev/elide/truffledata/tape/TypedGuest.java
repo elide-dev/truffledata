@@ -44,6 +44,10 @@ public final class TypedGuest implements TruffleObject {
     return schema.indexOf(name);
   }
 
+  static Field.Kind fieldKind(Schema schema, int index) {
+    return index >= 0 ? schema.field(index).kind() : Field.Kind.ANY;
+  }
+
   @ExportMessage
   boolean hasMembers() {
     return true;
@@ -71,21 +75,23 @@ public final class TypedGuest implements TruffleObject {
         String name,
         @Cached("receiver.schema()") Schema schema,
         @Cached("name") String cachedName,
-        @Cached("indexOf(schema, cachedName)") int index)
+        @Cached("indexOf(schema, cachedName)") int index,
+        @Cached("fieldKind(schema, index)") Field.Kind kind)
         throws UnknownIdentifierException {
-      return receiver.readAt(name, schema, index);
+      return receiver.readAt(name, index, kind);
     }
 
     @Specialization(replaces = "cached")
     static Object generic(TypedGuest receiver, String name) throws UnknownIdentifierException {
       Schema schema = receiver.schema();
-      return receiver.readAt(name, schema, indexOf(schema, name));
+      int index = indexOf(schema, name);
+      return receiver.readAt(name, index, fieldKind(schema, index));
     }
   }
 
-  private Object readAt(String name, Schema schema, int index) throws UnknownIdentifierException {
+  private Object readAt(String name, int index, Field.Kind kind) throws UnknownIdentifierException {
     if (index < 0 || !row.isPresent(index)) throw UnknownIdentifierException.create(name);
-    return value(index, schema.field(index).kind());
+    return value(index, kind);
   }
 
   @ExportMessage

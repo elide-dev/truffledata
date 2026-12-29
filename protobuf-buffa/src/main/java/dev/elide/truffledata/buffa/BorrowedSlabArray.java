@@ -1,20 +1,25 @@
 package dev.elide.truffledata.buffa;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
+import com.oracle.truffle.api.dsl.Cached;
+import com.oracle.truffle.api.dsl.Specialization;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.protobuf.Layout;
+import dev.elide.truffledata.protobuf.ProtoPlan;
 import dev.elide.truffledata.protobuf.SlabFormat;
 import dev.elide.truffledata.truffle.TruffleData;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /** Lazy repeated values or bytes in a session arena. */
 @ExportLibrary(InteropLibrary.class)
 public final class BorrowedSlabArray implements BorrowedArray, TruffleObject {
-  private final SlabSession owner;
-  private final long epoch;
-  private final int type, ordinal, offset;
-  private final boolean expanded;
+  final SlabSession owner;
+  final long epoch;
+  final int type, ordinal, offset;
+  final boolean expanded;
 
   BorrowedSlabArray(SlabSession owner, long epoch, int type, int ordinal, int offset) {
     this(owner, epoch, type, ordinal, offset, false);
@@ -85,8 +90,51 @@ public final class BorrowedSlabArray implements BorrowedArray, TruffleObject {
   }
 
   @ExportMessage
-  Object readArrayElement(long index) throws InvalidArrayIndexException {
-    if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return TruffleData.guest(element((int) index));
+  static class ReadArrayElement {
+    static ProtoPlan.@Nullable Kind elementKind(Layout layout, int type, int ordinal) {
+      return type < 0 ? null : layout.plan(type).field(ordinal).kind();
+    }
+
+    static int elementStride(Layout layout, int type, int ordinal) {
+      return type < 0 ? 0 : layout.kind(type, ordinal).element;
+    }
+
+    @Specialization(
+        guards = {
+          "array.owner.layout == layout",
+          "array.type == cachedType",
+          "array.ordinal == cachedOrdinal"
+        },
+        limit = "3")
+    static Object cached(
+        BorrowedSlabArray array,
+        long index,
+        @Cached("array.owner.layout") Layout layout,
+        @Cached("array.type") int cachedType,
+        @Cached("array.ordinal") int cachedOrdinal,
+        @Cached("elementKind(layout, cachedType, cachedOrdinal)") ProtoPlan.@Nullable Kind kind,
+        @Cached("elementStride(layout, cachedType, cachedOrdinal)") int stride,
+        @Cached TruffleData.ProjectNode project)
+        throws InvalidArrayIndexException {
+      if (!array.isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
+      int idx = (int) index;
+      if (cachedType < 0) return (long) array.owner.payloadByte(array.offset, idx);
+      array.owner.requireValue(cachedType, cachedOrdinal, array.expanded);
+      Object value =
+          array.owner.value(
+              array.epoch,
+              cachedType,
+              cachedOrdinal,
+              Objects.requireNonNull(kind),
+              SlabFormat.listElement(array.offset, stride, idx),
+              array.expanded);
+      return project.execute(value);
+    }
+
+    @Specialization(replaces = "cached")
+    static Object generic(BorrowedSlabArray array, long index) throws InvalidArrayIndexException {
+      if (!array.isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
+      return TruffleData.guest(array.element((int) index));
+    }
   }
 }

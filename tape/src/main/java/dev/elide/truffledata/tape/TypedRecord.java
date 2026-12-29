@@ -119,7 +119,7 @@ public final class TypedRecord extends AbstractRow implements AutoCloseable {
   }
 
   public String stringValue(int index) {
-    return owner.text(slot(index, Field.Kind.STRING));
+    return owner.readText(slot(index, Field.Kind.STRING));
   }
 
   /** Detached UTF-8 bytes of a present, non-null STRING field without creating a Java String. */

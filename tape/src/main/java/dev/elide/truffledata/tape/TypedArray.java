@@ -52,7 +52,7 @@ public final class TypedArray implements BorrowedArray {
   }
 
   public String stringValue(int index) {
-    return owner.text(slot(index, Field.Kind.STRING));
+    return owner.readText(slot(index, Field.Kind.STRING));
   }
 
   public byte[] utf8Value(int index) {

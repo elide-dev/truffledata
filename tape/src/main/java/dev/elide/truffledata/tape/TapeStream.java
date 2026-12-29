@@ -122,6 +122,11 @@ public abstract class TapeStream<M extends TapeOwner> implements AutoCloseable {
     return open == null ? null : session.lendStreamed(open, this);
   }
 
+  final @Nullable TapeBorrow nextBorrow() {
+    TapeSession.Backend<M> open = advance(true);
+    return open == null ? null : session.lendStreamedOwner(open, this);
+  }
+
   /**
    * Detaches the document lent by {@link #next()} into a message that owns its storage (no copy of
    * the tape) and outlives the stream and session. Views of the lent root throw afterwards.

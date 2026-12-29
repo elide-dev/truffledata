@@ -94,6 +94,8 @@ final class CsvRowScopeTest {
     CsvRow row = heap.row(0);
     // Guest reads work, and the row is owned: every ownership-transfer boundary accepts it.
     assertEquals(3L, row.getLong(0));
+    assertEquals(3L, row.readFast(0, Field.Kind.INT64));
+    assertNull(row.readFast(1, Field.Kind.STRING));
     assertEquals("pat", row.getString(1));
     Values.requireInterop(row);
     Values.normalize(row);

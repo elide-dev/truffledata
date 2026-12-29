@@ -239,11 +239,12 @@ public final class ArrowVector {
     };
   }
 
-  @Nullable Object readFast(int i) {
+  @Nullable Object readFast(int i, Field.Kind expected) {
     byte[] bytes = batch.bytes();
     Objects.checkIndex(i, batch.rows);
     if (!valid(bytes, i)) return DataNull.INSTANCE;
-    return switch (kind) {
+    if (kind != expected) throw mismatch();
+    return switch (expected) {
       case INT64 -> bits(bytes, i);
       case FLOAT64 -> Double.longBitsToDouble(bits(bytes, i));
       case BOOLEAN -> bit(bytes, data, i);

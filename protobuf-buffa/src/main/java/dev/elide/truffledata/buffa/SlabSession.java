@@ -490,7 +490,11 @@ public final class SlabSession implements AutoCloseable {
   }
 
   Object value(long expected, int type, int ordinal, int at, boolean expanded) {
-    var kind = layout.plan(type).field(ordinal).kind();
+    return value(expected, type, ordinal, layout.plan(type).field(ordinal).kind(), at, expanded);
+  }
+
+  Object value(
+      long expected, int type, int ordinal, ProtoPlan.Kind kind, int at, boolean expanded) {
     long bits =
         switch (kind) {
           case DOUBLE, INT64, UINT64, FIXED64, SFIXED64, SINT64 -> wide(at);

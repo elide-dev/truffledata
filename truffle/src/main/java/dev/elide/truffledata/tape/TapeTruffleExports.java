@@ -20,6 +20,7 @@ import dev.elide.myna.values.ValueTape;
 import dev.elide.truffledata.DataArray;
 import dev.elide.truffledata.DataLibrary;
 import dev.elide.truffledata.DataNull;
+import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Missing;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.truffle.TruffleData;
@@ -29,6 +30,16 @@ import org.jspecify.annotations.Nullable;
 /** Truffle exports, assumptions, and compiled liveness nodes for {@code truffledata-tape}. */
 public final class TapeTruffleExports {
   private TapeTruffleExports() {}
+
+  public static final class TypedOwnerBoundary implements TypedOwner.Boundary {
+    public TypedOwnerBoundary() {}
+
+    @Override
+    @TruffleBoundary
+    public String readText(TypedOwner owner, long slot) {
+      return owner.text(slot);
+    }
+  }
 
   @TruffleBoundary
   public static Assumption assumption(TapeOwner owner) {
@@ -59,6 +70,12 @@ public final class TapeTruffleExports {
 
   public static TapeValue unwrap(GuestTapeValue guest) {
     return guest.toTapeValue();
+  }
+
+  public static @Nullable Object nextGuest(TapeStream<?> stream) {
+    TapeBorrow borrow = stream.nextBorrow();
+    if (borrow == null) return null;
+    return borrow.aliases() ? guest(borrow.root()) : new GuestTapeValue(borrow, 0);
   }
 
   @TruffleBoundary
@@ -133,16 +150,37 @@ public final class TapeTruffleExports {
       return row.readValue(index);
     }
 
+    static Field.Kind fieldKind(Schema schema, int index) {
+      return schema.field(index).kind();
+    }
+
     @ExportMessage
-    static Object read(TypedRecord row, int index) {
-      if (!row.isPresent(index)) return Missing.INSTANCE;
-      if (row.isNull(index)) return DataNull.INSTANCE;
-      return switch (row.schema().field(index).kind()) {
-        case INT64 -> row.longValue(index);
-        case FLOAT64 -> row.doubleValue(index);
-        case BOOLEAN -> row.booleanValue(index);
-        default -> readSlow(row, index);
-      };
+    static class Read {
+      @Specialization(
+          guards = {"row.schema() == schema", "index == cachedIndex"},
+          limit = "3")
+      static Object cached(
+          TypedRecord row,
+          int index,
+          @Cached("row.schema()") Schema schema,
+          @Cached("index") int cachedIndex,
+          @Cached("fieldKind(schema, cachedIndex)") Field.Kind kind) {
+        if (!row.isPresent(cachedIndex)) return Missing.INSTANCE;
+        if (row.isNull(cachedIndex)) return DataNull.INSTANCE;
+        return switch (kind) {
+          case INT64 -> row.longValue(cachedIndex);
+          case FLOAT64 -> row.doubleValue(cachedIndex);
+          case BOOLEAN -> row.booleanValue(cachedIndex);
+          case RECORD -> row.record(cachedIndex);
+          case ARRAY -> row.array(cachedIndex);
+          default -> readSlow(row, cachedIndex);
+        };
+      }
+
+      @Specialization(replaces = "cached")
+      static Object generic(TypedRecord row, int index) {
+        return readSlow(row, index);
+      }
     }
 
     static TypedAccess access(Schema schema, int index) {
@@ -169,7 +207,7 @@ public final class TapeTruffleExports {
 
       @Specialization(replaces = "cached")
       static long generic(TypedRecord row, int index) throws UnexpectedResultException {
-        Object value = read(row, index);
+        Object value = readSlow(row, index);
         if (value instanceof Long result) return result;
         throw new UnexpectedResultException(value);
       }
@@ -195,7 +233,7 @@ public final class TapeTruffleExports {
 
       @Specialization(replaces = "cached")
       static double generic(TypedRecord row, int index) throws UnexpectedResultException {
-        Object value = read(row, index);
+        Object value = readSlow(row, index);
         if (value instanceof Double result) return result;
         throw new UnexpectedResultException(value);
       }
@@ -221,7 +259,7 @@ public final class TapeTruffleExports {
 
       @Specialization(replaces = "cached")
       static boolean generic(TypedRecord row, int index) throws UnexpectedResultException {
-        Object value = read(row, index);
+        Object value = readSlow(row, index);
         if (value instanceof Boolean result) return result;
         throw new UnexpectedResultException(value);
       }
@@ -263,15 +301,14 @@ public final class TapeTruffleExports {
     }
 
     private static GuestTapeValue view(TapeOwner owner, long source) {
-      return owner.aliases() ? aliasView(owner, source) : new GuestTapeValue(owner, source);
+      return owner.aliases()
+          ? new Alias(owner, resolveAlias(owner, source), source)
+          : new GuestTapeValue(owner, source);
     }
 
     @TruffleBoundary
-    private static GuestTapeValue aliasView(TapeOwner owner, long source) {
-      long resolved = owner.resolve(source);
-      return owner.aliases()
-          ? new Alias(owner, resolved, source)
-          : new GuestTapeValue(owner, resolved);
+    private static long resolveAlias(TapeOwner owner, long source) {
+      return owner.resolve(source);
     }
 
     private static TapeReader storage(TapeOwner owner) {

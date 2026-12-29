@@ -1415,6 +1415,15 @@ final class TypedAcceptance {
         var nested = (BorrowedSlabRow) first.get(7);
         var numbers = (BorrowedArray) first.get(8);
         var blob = (BorrowedArray) first.get(2);
+        var cachedProbe = new CachedBorrowedProbe().getCallTarget();
+        Acceptance.check((Long) cachedProbe.call(first, 0, -1L) == 42L, "cached slab row read");
+        Acceptance.check(
+            cachedProbe.call(first, 8, -1L) instanceof BorrowedArray, "cached slab row array");
+        Acceptance.check(
+            cachedProbe.call(numbers, -1, 0L).equals(numbers.element(0)),
+            "cached slab array read");
+        Acceptance.check(
+            cachedProbe.call(blob, -1, 0L).equals(blob.element(0)), "cached slab blob read");
         equal(expected, first);
         accessors(first);
         // Root flyweight surface: identity, extent, durable copies and unknown-field queries.
@@ -2141,5 +2150,28 @@ final class TypedAcceptance {
     else
       Acceptance.check(
           expected.equals(actual), "typed scalar mismatch: " + expected + " / " + actual);
+  }
+
+  private static final class CachedBorrowedProbe extends com.oracle.truffle.api.nodes.RootNode {
+    @Child private DataLibrary data = DataLibrary.factory().createDispatched(3);
+    @Child
+    private com.oracle.truffle.api.interop.InteropLibrary interop =
+        com.oracle.truffle.api.interop.InteropLibrary.getFactory().createDispatched(3);
+
+    CachedBorrowedProbe() {
+      super(null);
+    }
+
+    @Override
+    public Object execute(com.oracle.truffle.api.frame.VirtualFrame frame) {
+      Object[] args = frame.getArguments();
+      int ordinal = (Integer) args[1];
+      if (ordinal >= 0) return data.read(args[0], ordinal);
+      try {
+        return interop.readArrayElement(args[0], (Long) args[2]);
+      } catch (com.oracle.truffle.api.interop.InteropException failure) {
+        throw com.oracle.truffle.api.CompilerDirectives.shouldNotReachHere(failure);
+      }
+    }
   }
 }
