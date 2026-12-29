@@ -1,9 +1,11 @@
 """Check the Linux amd64 protobuf scores and the optional unpacked profile archive."""
+import csv
 import gzip
 import hashlib
 import io
 import json
 from pathlib import Path
+import statistics
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,6 +17,34 @@ from fixed_work import Case, counters, digest, scoreboard, summarize, winners
 def read(path):
     data = path.read_bytes()
     return gzip.decompress(data) if path.suffix == ".gz" else data
+
+
+def score_hash(manifest):
+    sha, = [v for k, v in manifest["sha256"].items() if k.endswith("/truffledata-consumer")]
+    return sha
+
+
+def check_mappings():
+    labels = ("tag", "tag-copy", "text", "text-copy")
+    hashes = {name: score_hash(json.loads(read(HERE / name / "manifest.json"))) for name in ("tag", "text")}
+    probes = list(map(json.loads, read(HERE / "mapped/mapping.jsonl.gz").splitlines()))
+    cases = json.loads(read(HERE / "text/manifest.json"))["cases"]
+    groups = ("full-resident", "text-ascii-4096-resident", "text-utf8-256-resident")
+    assert len(probes) == len(groups) * 4 * len(labels)
+    seen = set()
+    for probe in probes:
+        group, label, index = probe["group"], probe["image"], probe["round"]
+        assert group in groups and label in labels and index in range(4)
+        assert probe["sha256"] == hashes[label.removesuffix("-copy")]
+        case = Case(**next(c for c in cases if c["name"] == group))
+        image = probe["command"][0]
+        assert probe["command"] == case.command(image, case.candidates[0], case.iterations)
+        assert set(probe["memory_kib"]) == {"after_warmup", "after_loop"}
+        for snapshot in probe["memory_kib"].values():
+            assert snapshot["VmRSS"] == sum(snapshot[k] for k in ("RssAnon", "RssFile", "RssShmem"))
+        seen.add((group, index, label))
+    assert len(seen) == len(probes)
+    print(len(probes), "file mapping probes verified")
 
 
 def check(directory):
@@ -29,15 +59,16 @@ def check(directory):
         cases = [c for c in cases if c["name"] in {r["name"] for r in manifest["cases"]}]
         for case in cases:
             case["rivals"] = [case["candidates"][0] + "-before"]
-        before, after = {"pair": ("base", "tag"), "text-pair": ("tag", "text")}[directory.name]
+        before, after = ("base", "tag") if directory.name == "pair" else ("tag", "text")
         baseline = json.loads(read(HERE / before / "manifest.json"))
-        confirmation = HERE / after / "manifest.json"
+        confirmation = json.loads(read(HERE / after / "manifest.json"))
         assert manifest["baseline"] == baseline["revision"]
-        assert hashlib.sha256(read(directory / "source.patch.gz")).hexdigest() == manifest["revision"].split("+")[1]
+        trial = HERE / "text-pair" if directory.name == "mapped" else directory
+        assert hashlib.sha256(read(trial / "source.patch.gz")).hexdigest() == manifest["revision"].split("+")[1]
     assert manifest["cases"] == cases
     hashes = manifest["sha256"]
     for name, sha in hashes.items():
-        if name.endswith(("/pair.py", "/text-pair.py")):
+        if name.endswith(("/pair.py", "/text-pair.py", "/mapped.py")):
             assert digest(HERE / Path(name).name) == sha
         elif name.endswith(".py"):
             assert digest(ROOT / "tools/bench" / Path(name).name) == sha
@@ -57,10 +88,10 @@ def check(directory):
                 case.validate(dict(row, engine=reader), reader, case.iterations)
                 image = row["command"][0]
                 assert image in hashes and row["command"] == case.command(image, reader, case.iterations)
-                if engine != reader:
-                    assert hashes[image] == baseline["sha256"][image]
-                elif paired and confirmation.exists():
-                    assert hashes[image] == json.loads(read(confirmation))["sha256"][image]
+                if paired:
+                    assert hashes[image] == score_hash(baseline if engine != reader else confirmation)
+                else:
+                    assert hashes[image] == score_hash(manifest)
                 assert counters(row["stderr"]) == (row["instructions"], row["peak_rss_kib"])
                 assert row["ns_per_item"] == row["elapsed_ns"] / row["count"]
                 assert row["instructions_per_item"] == row["instructions"] / row["count"]
@@ -101,6 +132,10 @@ def check_profiles(directory, manifest, raw, cells):
         for binary, sha in (rss["binary_sha256"] | data["binary_sha256"]).items():
             assert digest(images / Path(binary).name) == sha
     cases = {c["name"]: Case(**c) for c in manifest["cases"]}
+    with (HERE / "profile-coverage.tsv").open() as stream:
+        rows = [r for r in csv.reader(stream, delimiter="\t") if r[0] == directory.name]
+    coverage = {(r[1], r[2]): r[3:] for r in rows}
+    assert len(rows) == len(cells) and coverage.keys() == cells
     files = ROOT / "profiles" / directory.name
     samples = 0
     for group, engine in cells:
@@ -109,10 +144,12 @@ def check_profiles(directory, manifest, raw, cells):
         memory = rss["results"][group][engine]
         assert memory["command"] == case.command(next(iter(rss["binary_sha256"])), engine, case.iterations)
         assert memory["memory_kib"] == item["memory_kib"]
+        allocated = ""
         if group != "full-plan-open":
             report = allocations["results"][group][engine]
             assert (report["engine"], report["runtime"], report["checksum"]) == (engine, "svm", case.checksum)
             assert len(report["java_bytes_per_row"]) == 3
+            allocated = statistics.median(report["java_bytes_per_row"])
         assert item["command"][0] in data["binary_sha256"]
         assert item["samples"] >= 100 and 0 <= item["unknown_leaves"] <= .05 * item["samples"]
         if group.endswith(("-resident", "-heap", "-peak")):
@@ -122,6 +159,11 @@ def check_profiles(directory, manifest, raw, cells):
         for counts in item["counters_per_item"]:
             assert counts["cycles"] > 0 and counts["instructions"] > 0
         assert all(v["VmHWM"] >= v["VmRSS"] > 0 for v in item["memory_kib"].values())
+        assert coverage[group, engine] == list(map(str, (
+            item["samples"], item["unknown_leaves"], item["kernel_samples"], item["guest_frames"],
+            item["jfr_events"]["ExecutionSample"], item["jfr_events"]["NativeMemoryUsagePeak"],
+            allocated, item["memory_kib"]["after_warmup"]["VmHWM"], item["memory_kib"]["after_loop"]["VmHWM"],
+        )))
         if files.exists():
             for name, sha in item["artifacts"].items():
                 assert digest(files / group / engine / name) == sha, (group, engine, name)
@@ -132,5 +174,6 @@ def check_profiles(directory, manifest, raw, cells):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
-    for name in ("base", "pair", "tag"):
+    for name in ("base", "pair", "tag", "text-pair", "mapped", "text"):
         check(HERE / name)
+    check_mappings()
