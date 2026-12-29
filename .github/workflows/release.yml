@@ -129,6 +129,9 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/release-src" "$RELEASE_SHA"
           cd "$RUNNER_TEMP/release-src"
           "$GITHUB_WORKSPACE/.github/scripts/configure-buildbuddy.sh"
+          # One server visits all five platforms here. Restoring the extracted LLVM
+          # tree for musl can exhaust its heap. Keep the archive and action caches.
+          echo 'startup --noexperimental_remote_repo_contents_cache' >> user.bazelrc
           "$GITHUB_WORKSPACE/.github/scripts/install-bazelisk.sh"
       - id: build
         if: steps.guard.outputs.draft == 'true'
