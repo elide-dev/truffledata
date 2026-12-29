@@ -24,6 +24,21 @@ checksums, work counts, heap settings and measurement boundaries stayed
 fixed. Each selected reader had to beat every control on all three
 metrics within a fork. For plan opening the control is the runtime plan.
 
+### Independent 16-byte ASCII check
+
+A [second fresh transfer](../ascii/scoreboard.tsv) of exactly the
+same binaries used `--case text-ascii-16-resident --forks 16`.
+The generated reader won 16/16 on time and instructions and 14/16
+on peak RSS. The median RSS lead was 976 KiB, with misses of 320
+and 144 KiB. All forks are retained. This short run ended before
+the first two-second SMT sample. The preflight is recorded.
+The two diagnostic profiles have 894 perf samples with no unresolved
+leaves and 111 JFR execution samples.
+
+The [singleton array trial](../single-pair/) was rejected. It saved
+32 Java bytes per row in the short ASCII group but increased peak RSS
+in ten of twelve groups.
+
 ## Evidence
 
 The [commit map](commits.tsv) connects the 36 local commits recorded

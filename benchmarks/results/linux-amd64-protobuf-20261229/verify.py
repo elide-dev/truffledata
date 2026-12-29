@@ -83,14 +83,29 @@ def check_replicas(origin, copies, report, deployments=()):
           statistics.median(differences), "KiB typical,", max(differences), "KiB maximum")
 
 
+FOCUSED = {"ascii": "rebase"}
+
+
+def diagnostic_hash(directory):
+    value, = json.loads(read(directory / "profiles.json.gz"))["binary_sha256"].values()
+    return value
+
+
 def check_rebase(captures):
     reference = json.loads(read(HERE / "transfer/manifest.json"))
     records = []
     for name in ("transfer", *captures):
         directory = HERE / name
         manifest = json.loads(read(directory / "manifest.json"))
-        for key in ("hostname", "kernel", "cpu", "governor", "forks", "cases"):
+        for key in ("hostname", "kernel", "cpu", "governor"):
             assert manifest[key] == reference[key]
+        if name in FOCUSED:
+            full = json.loads(read(HERE / FOCUSED[name] / "manifest.json"))
+            assert manifest["revision"] == full["revision"]
+            assert score_hash(manifest) == score_hash(full)
+            assert diagnostic_hash(directory) == diagnostic_hash(HERE / FOCUSED[name])
+        else:
+            assert manifest["cases"] == reference["cases"] and manifest["forks"] == reference["forks"]
         assert (directory / "fs").read_text().strip() == "ext2/ext3"
         assert (directory / "score.sha256").read_text().splitlines() == [
             score_hash(manifest) + "  images/truffledata-consumer",
@@ -179,32 +194,51 @@ def check_mappings():
     print(len(probes), "file mapping probes verified")
 
 
+# The paired comparisons with allocation probes use the same twelve-reader design.
+# None denotes a rejected trial whose score image is identified by its build digest.
+TRIALS = {
+    "compact-pair": ("ram1", "compact1"),
+    "single-pair": ("rebase", None),
+}
+
+
 def check(directory):
     manifest = json.loads(read(directory / "manifest.json"))
-    assert not manifest["smoke"] and manifest["forks"] == 8
+    focused = directory.name in FOCUSED
+    assert not manifest["smoke"] and manifest["forks"] == (16 if focused else 8)
     assert (directory / "complete.json").is_file()
     expected = ROOT / "benchmarks/results/arm64-protobuf-close-20261229/steady/manifest.json"
     cases = json.loads(read(expected))["cases"]
+    if focused:
+        cases = [c for c in cases if c["name"] == "text-ascii-16-resident"]
     paired = "baseline" in manifest
     if paired:
-        assert len(manifest["cases"]) == (12 if directory.name == "compact-pair" else 10)
+        assert len(manifest["cases"]) == (12 if directory.name in TRIALS else 10)
         cases = [c for c in cases if c["name"] in {r["name"] for r in manifest["cases"]}]
         for case in cases:
             case["rivals"] = [case["candidates"][0] + "-before"]
-        if directory.name == "compact-pair":
-            before, after = "ram1", "compact1"
+        if directory.name in TRIALS:
+            before, after = TRIALS[directory.name]
             check_trial_allocations(directory, cases)
         else:
             before, after = ("base", "tag") if directory.name == "pair" else ("tag", "text")
         baseline = json.loads(read(HERE / before / "manifest.json"))
-        confirmation = json.loads(read(HERE / after / "manifest.json"))
+        if after is None:
+            # Rejected trials have no confirmation run. Check the candidate against its build digest.
+            candidate, filename = (directory / "score.sha256").read_text().split()
+            assert filename == "images/truffledata-consumer"
+            image = ROOT / "images" / directory.name.removesuffix("-pair") / Path(filename).name
+            if image.exists():
+                assert digest(image) == candidate
+        else:
+            candidate = score_hash(json.loads(read(HERE / after / "manifest.json")))
         assert manifest["baseline"] == baseline["revision"]
         trial = HERE / "text-pair" if directory.name == "mapped" else directory
         assert hashlib.sha256(read(trial / "source.patch.gz")).hexdigest() == manifest["revision"].split("+")[1]
     assert manifest["cases"] == cases
     hashes = manifest["sha256"]
     for name, sha in hashes.items():
-        if name.endswith(("/pair.py", "/text-pair.py", "/mapped.py", "/repeats.py")):
+        if name.endswith(("/pair.py", "/text-pair.py", "/mapped.py", "/repeats.py", "/pair-single.py")):
             assert digest(HERE / Path(name).name) == sha
         elif name.endswith(".py"):
             assert digest(ROOT / "tools/bench" / Path(name).name) == sha
@@ -225,7 +259,7 @@ def check(directory):
                 image = row["command"][0]
                 assert image in hashes and row["command"] == case.command(image, reader, case.iterations)
                 if paired:
-                    assert hashes[image] == score_hash(baseline if engine != reader else confirmation)
+                    assert hashes[image] == (score_hash(baseline) if engine != reader else candidate)
                 else:
                     assert hashes[image] == score_hash(manifest)
                 assert counters(row["stderr"]) == (row["instructions"], row["peak_rss_kib"])
@@ -235,7 +269,7 @@ def check(directory):
                 scores[engine] = row
             rounds.append(scores)
         summary[case.name] = summarize(case, rounds)
-    assert next(rows, None) is None and len(cells) == (2 * len(cases) if paired else 40)
+    assert next(rows, None) is None and len(cells) == (2 * len(cases) if paired or focused else 40)
     assert json.loads(read(directory / "summary.json.gz")) == summary
     for filename, writer in [("scoreboard.tsv", scoreboard), ("winners.tsv", winners)]:
         result = io.StringIO()
@@ -264,7 +298,7 @@ def check_profiles(directory, manifest, raw, cells):
     assert allocations["harness_sha256"] == digest(HERE / replay)
     assert rss["binary_sha256"] == {k: v for k, v in manifest["sha256"].items() if not k.endswith(".py")}
     assert [allocations["binary_sha256"]] == list(rss["binary_sha256"].values())
-    aliases = {"ram1": "text", "ram2": "text", "compact1": "disk", "compact2": "disk", "transfer": "disk"}
+    aliases = {"ram1": "text", "ram2": "text", "compact1": "disk", "compact2": "disk", "transfer": "disk", **FOCUSED}
     images = ROOT / "images" / aliases.get(directory.name, directory.name)
     if images.exists():
         for binary, sha in (rss["binary_sha256"] | data["binary_sha256"]).items():
@@ -313,10 +347,11 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
     for name in ("base", "pair", "tag", "text-pair", "mapped", "text", "ram1", "ram2",
-                 "compact-pair", "compact1", "compact2", "disk", "transfer", "rebase"):
+                 "compact-pair", "compact1", "compact2", "disk", "transfer", "rebase",
+                 "ascii", "single-pair"):
         check(HERE / name)
     check_mappings()
     check_replicas("text", ("ram1", "ram2"), "margins.tsv")
     check_replicas("disk", ("compact1", "compact2"), "compact.tsv", deployments=("transfer",))
-    check_rebase(("rebase",))
+    check_rebase(("rebase", "ascii"))
     check_diagnostics()
