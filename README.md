@@ -11,11 +11,9 @@ embedders schema-aware access to database results, protobuf messages, objects, a
 sequences through GraalVM Truffle. Known types, presence, nullity, numeric widths,
 and length constraints inform validation and specialized access.
 
-[Get started](#choose-an-artifact) · [Architecture](#architecture) ·
-[Contracts and samples](docs/CONTRACTS.md) · [Performance](#performance) ·
-[Native Buffa integration](docs/BUFFA.md) · [Bebop (experimental)](docs/BEBOP.md) ·
-[Arrow IPC (experimental)](docs/ARROW.md) ·
-[rkyv, Cap’n Proto and build-time plans](docs/STATIC_PLANS.md)
+[Get started](#choose-an-artifact) · [Performance](#performance) ·
+[Contracts and samples](docs/CONTRACTS.md) · [Architecture](#architecture) ·
+[Build and verify](#build-and-verify) · [Reference](#reference-shelf)
 
 ```java
 Schema result = Schema.of(Field.requiredLong("a"));
@@ -28,9 +26,9 @@ try (JdbcCursor rows = JdbcSource.execute(
 }
 ```
 
-Adapters supply contracts, optionally informed by a known query or protobuf schema.
-Ingestion validates the data; Truffle specializes reads. The database executes and
-plans SQL. TruffleData neither parses SQL nor translates guest callbacks into queries.
+The database plans and executes the query. TruffleData checks incoming rows
+against the schema, and Truffle specializes reads in guest code.
+See [JDBC setup](#embedding-jdbc) and [JavaScript and Python examples](#guest-access).
 
 ## Architecture
 
@@ -60,8 +58,10 @@ Owned rows retain validated facts. Live objects validate mutable values, and bor
 views enforce ownership, thread confinement, and lifetime. Java null stays at annotated
 ingestion boundaries; present null and missing fields have distinct representations.
 
-Use the JVM or Native Image. The optional Myna/Buffa backend supports JVM FFM and
-static SVM linkage, with Java fallback. The JSON and YAML backends support
+TruffleData runs on the JVM and GraalVM Native Image. Development builds use
+**Myna 0.31.0** for native bindings. The ABI fingerprints changed, so update
+the Java bindings and native libraries together. The optional Myna/Buffa backend supports
+JVM FFM and static SVM linkage, with Java fallback. The JSON and YAML backends support
 the same linkage through native parsers; YAML also offers a pure-Java kernel.
 CSV runs on both runtimes in pure Java, with an optional native structural-index
 kernel. Native attachments ship prebuilt for three platforms:
@@ -101,7 +101,33 @@ KDL 2 reader (`truffledata-kdl`) projects repeated nodes into owned rows using r
 
 ## Choose an artifact
 
-Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-core`.
+Use **Java 25** and **Elide GraalVM `25.7.0-elide.16`** with the TruffleData
+1.0.0 BOM. The BOM aligns versions across modules. Add the adapters your
+application needs. For example, the [JDBC sample](#embedding-jdbc) uses these
+Gradle dependencies plus your database driver.
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://maven.elide.dev")
+    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.16")
+}
+dependencies {
+    implementation(platform("dev.elide:truffledata-bom:1.0.0"))
+    implementation("dev.elide:truffledata-core")
+    implementation("dev.elide:truffledata-jdbc")
+}
+```
+
+[Release 1.0.0](https://github.com/elide-dev/truffledata/releases/tag/v1.0.0) includes
+source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
+Arrow, Buffa, gRPC, HTTP, JSON, YAML, CSV, rkyv and TOML native attachments. See
+[publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+
+<details>
+<summary>All Maven artifacts in the <code>dev.elide</code> group</summary>
+
+Driver-specific JDBC artifacts pull in their upstream drivers transitively.
 
 | Artifact | Purpose |
 | --- | --- |
@@ -152,38 +178,20 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-toml-bindings` | Generated Myna bindings pulled in by the TOML reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 1.0.0 BOM and its matching GraalVM repository.
-Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
-Driver-specific artifacts bring their upstream drivers transitively.
+</details>
 
-```kotlin
-repositories {
-    mavenCentral()
-    maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.16")
-}
-dependencies {
-    implementation(platform("dev.elide:truffledata-bom:1.0.0"))
-    implementation("dev.elide:truffledata-core")
-    implementation("dev.elide:truffledata-protobuf")
-    // Add JDBC integrations or protobuf-buffa as needed.
-}
-```
-
-[Release 1.0.0](https://github.com/elide-dev/truffledata/releases/tag/v1.0.0) includes
-source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
-Arrow, Buffa, gRPC, HTTP, JSON, YAML, CSV, rkyv and TOML native attachments. See
-[publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
+<details>
+<summary>Earlier TruffleData releases and upgrade notes</summary>
 
 Release **0.31.0** adds [CBOR](docs/CBOR.md) encoding and decoding for Java
 values and schema-bound records. The experimental module is pure Java.
 Its tests exercise both wire directions with kotlinx.serialization.
 
-Release **0.30.0** lets [Rust hosts build the TOML parser](docs/TOML.md#embed-with-cargo)
-with their own allocator, including on Windows x64 and Linux x64 musl. The opt-in CSV,
-YAML and Buffa cells use Myna 0.30.0 to check and borrow byte-array ranges for native
-calls. The cells flags remain off by default. Myna changed the ABI fingerprints,
-so upgrade the Java bindings and native libraries together.
+Release **0.30.0** added custom allocator support for the
+[Rust TOML parser](docs/TOML.md#embed-with-cargo), including Windows x64 and Linux x64 musl. This release
+adopted Myna 0.30.0 to check and borrow byte-array ranges in opt-in CSV, YAML
+and Buffa cells. The cells flags stayed off by default. Myna changed the ABI
+fingerprints, so upgrade the Java bindings and native libraries together.
 
 Release **0.28.1** updates the opt-in Truffle cells runtime to Myna 0.28.1 for
 parent cleanup, buffer coercion and unsigned argument fixes. Each Javadoc JAR now
@@ -280,18 +288,115 @@ show lower Java allocation for native views, but full native ingestion remains
 1.86× stock latency in that fixture. Native memory is accounted for separately;
 these results do not establish an overall performance win.
 
+</details>
+
 ## Performance
 
-The [0.27.0 protobuf and JSON comparisons](benchmarks/results/perf-0.27.0/README.md)
-cover borrowed and owned messages, direct RPC buffers, multilingual text, exact
-numbers, fragmented streams and compact output. The cards below show the earlier
-November 30 build-time plan comparison.
+The December 29 **GraalVM Native Image** run used TruffleData with Myna
+0.31.0. Each speedup compares the same workload on the same machine across
+four paired runs. Wall time and instructions cover the measured loop.
+Peak RSS includes process startup and warmup.
 
-The four cards compare engines on the same original fixtures. **Build-time plan** marks a plan prepared in the Native Image and reused during measurement. All suites ran in sequence on one pinned Linux amd64 CPU. Each bar is the median of fresh process medians. Whiskers show the range across those processes.
+| Workload | Compared with | Linux amd64 | macOS arm64 |
+| --- | --- | ---: | ---: |
+| Protobuf · decode and read a full message | protobuf-java | 1.33× | 1.25× |
+| Protobuf · 4 KiB repeated UTF-8 | protobuf-java | **8.13×** | **7.12×** |
+| Protobuf · 4 KiB varied UTF-8 | protobuf-java | 1.61× | 1.42× |
+| Protobuf · open a plan and read once | TruffleData runtime plan | **11.23×** | **14.03×** |
+| JSON · open a plan and read once | TruffleData runtime plan | 2.23× | 1.93× |
+| JSON · parse and read a typed projection | fastjson2 tree | 1.38× | 1.27× |
+| JSON · read a retained projection | Jackson tree | **9.91×** | **9.52×** |
+| HTTP/1 · intact response head | httparse | 1.21× | 2.35× |
+| HTTP/1 · same head in 32-byte chunks | httparse | 12.96× | 29.72× |
+| HTTP/1 · same head in 8-byte chunks | httparse | **25.89×** | **58.73×** |
 
-- **JSON.** On the mixed documents, compiled reads took **33.2 ns** through the tape reader, **266.3 ns** with the runtime typed plan and **264.8 ns** with the build-time plan. On the three-field records, decode and read took **205.7 ns** with the reused runtime plan and **204.8 ns** with the reused build-time plan.
-- **Protobuf.** Decode and release of the full message took **1,307 ns** through the generated runtime plan and **1,021 ns** through the build-time plan. Both allocated **1,608 Java bytes/message**. Retained compiled reads had overlapping process ranges.
-- **CSV and YAML.** The runtime and build-time plans had overlapping throughput ranges on both CSV sizes and both YAML shapes. The two YAML plans each allocated **144 Java bytes/record** on block input.
+[Linux amd64 results](docs/images/myna-0.31.0/linux-amd64/measurements.tsv) ·
+[macOS arm64 results](docs/images/myna-0.31.0/macos-arm64/measurements.tsv) ·
+[Raw measurements and reproduction](benchmarks/results/myna-0.31.0/)
+
+**[Protobuf](#protobuf-and-generated-access).** The generated reader decodes
+a `google.protobuf.Type` message and consumes it through typed getters. On
+each host, TruffleData led on all three metrics in 18 of 19 cases by paired
+median. Linux peak RSS was 0.04% higher on 16-byte ASCII. On macOS,
+protobuf-java was faster on 4 KiB ASCII.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/linux-amd64/protobuf-dark.svg">
+  <img alt="Protobuf decode and typed reads on repeated and varied 4 KiB UTF-8 fields compared with protobuf-java on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/protobuf-light.svg">
+</picture>
+
+**[Planning](docs/STATIC_PLANS.md).** Both paths open a TruffleData plan
+and read one record. Generating the plan at build time cut peak RSS by
+58–67% for protobuf and 49–60% for JSON.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/planning-dark.svg">
+  <img alt="Opening a TruffleData protobuf or JSON plan and reading one record with build-time or runtime binding on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/planning-light.svg">
+</picture>
+
+**[JSON](docs/JSON.md).** Ingest includes parsing. Retained reads use a
+compiled loop over documents prepared in advance. Each workload uses its
+fastest measured external reader by wall time as the reference for all
+three metrics. Projection cut peak RSS by 43–50% at ingest and used
+8–16% more peak RSS for repeated reads.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/linux-amd64/json-dark.svg">
+  <img alt="JSON typed projection compared with the fastest measured external reader for ingest and retained reads on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/json-light.svg">
+</picture>
+
+**[HTTP/1](http/).** TruffleData resumes parsing as bytes arrive. The httparse
+driver starts again on each longer prefix. The benchmark covers the
+response head only and excludes network I/O and body transfer.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/http-dark.svg">
+  <img alt="HTTP/1 response head parsing compared with httparse for intact input and 32-byte and 8-byte chunks on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/http-light.svg">
+</picture>
+
+<details>
+<summary>Protobuf and JSON on macOS arm64, planning and HTTP on Linux amd64</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/protobuf-dark.svg">
+  <img alt="Protobuf decode and typed reads on repeated and varied 4 KiB UTF-8 fields compared with protobuf-java on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/protobuf-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/linux-amd64/planning-dark.svg">
+  <img alt="Opening a TruffleData protobuf or JSON plan and reading one record with build-time or runtime binding on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/planning-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/json-dark.svg">
+  <img alt="JSON typed projection compared with the fastest measured external reader for ingest and retained reads on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/json-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/linux-amd64/http-dark.svg">
+  <img alt="HTTP/1 response head parsing compared with httparse for intact input and 32-byte and 8-byte chunks on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/http-light.svg">
+</picture>
+
+</details>
+
+**Earlier Native Image results on an Apple M5 Max.** These December 2026
+measurements predate the Myna 0.31.0 update.
+
+- [Arrow IPC, December 28](benchmarks/results/arrow-prefix-20261228/README.md) —
+  A full scan of 65,536 long-text rows was **7.02× faster** and used
+  **29.7% less peak RSS** than Arrow Java 20 with default settings. Three of
+  the 36 cases favored Arrow Java on time.
+- [YAML, December 29](benchmarks/results/adapters-20261229-optimized/README.md) —
+  Loading eight recipe documents in one stream was **4.40× faster** than
+  SnakeYAML Engine 3.2 after warmup. This comparison measured elapsed time only.
+
+<details>
+<summary>November 30, 2026 · JSON, protobuf, CSV and YAML plans on Linux amd64</summary>
+
+Each suite used the same inputs for runtime and build-time plans. Plan
+creation and binding happened before timing. The four suites ran in sequence
+on one pinned CPU. Bars show the median of process medians and whiskers
+span the observed range. Java heap figures exclude native storage.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-plans-20261130/json-dark.svg">
@@ -308,41 +413,31 @@ The four cards compare engines on the same original fixtures. **Build-time plan*
   <img alt="CSV on Native Image: runtime and build-time typed plans, native index scan, FastCSV and Jackson CSV" src="docs/images/bench-plans-20261130/csv-light.svg">
 </picture>
 
-<details>
-<summary>YAML: TruffleData APIs compared</summary>
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-plans-20261130/yaml-dark.svg">
   <img alt="YAML on Native Image: runtime and build-time plans, tape, trees and snapshots on identical records" src="docs/images/bench-plans-20261130/yaml-light.svg">
 </picture>
 
+The number-heavy JSON case contains nested coordinate arrays outside the
+typed plan schema. The CSV string panels materialize every field as a string.
+
+[Values and ranges](docs/images/bench-plans-20261130/cards.md) ·
+[Raw measurements and reproduction](benchmarks/results/bench-plans-20261130/README.md) ·
+[Image and source hashes](docs/images/bench-plans-20261130/manifest.json)
+
 </details>
 
-Java heap figures exclude native storage. The JSON number-heavy case uses nested coordinate arrays, outside the current typed plan schema. CSV’s string panels measure all-string materialization. [Every plotted value](docs/images/bench-plans-20261130/cards.md) · [Raw measurements and reproduction](benchmarks/results/bench-plans-20261130/README.md) · [Image and source hashes](docs/images/bench-plans-20261130/manifest.json) · [Historical 0.12.0 capture](docs/COMPARISON_BENCHMARKS.md#release-0120-benchmark-cards)
-
 <details>
-<summary>0.10.0 paired SVM charts</summary>
+<summary>November 8, 2026 · Paired Native Image comparisons for 0.10.0</summary>
 
-The **0.10.0** charts use the completed November 8 paired SVM runs: three fresh
-processes per image/cell, Linux x86-64, O2, serial GC, and no PGO. The baseline is
-`9a1dcec`; each format's candidate was measured in its own preserved image.
-These are workload-specific results, not a new timing capture of the combined release.
-They predate final release fixes and packaging; exact measured sources and images
-are recorded with the charts.
-
-- Nested/repeated typed JSON ingest takes **9.5–15.5% less time**. Generic JSON
-  ingest is **2.2% slower**; its compiled reads remain faster than the measured tree libraries.
-- Protobuf full slab reads take **16.2% less interpreter time / 32.1% less peak time**,
-  while direct stock getters remain faster and some cold reads regress.
-- CSV retained-string construction improves **1.5–2.0% in aggregate time**.
-  Retained batches and reference consumers have different ownership contracts.
+Each candidate ran against `9a1dcec` on Linux x86-64 with three fresh
+processes per image and workload. The images used O2, serial GC and no PGO.
+The comparisons predate the final release fixes. Java heap figures
+exclude native storage.
 
 ![Generic JSON: ingestion, compiled reads, and Java allocation on the same fixture](docs/images/svm-tranche-20261108/comparison-json-generic.svg)
 
 ![Protobuf: warm reads versus direct stock and guest interop, with cold-read tradeoffs](docs/images/svm-tranche-20261108/comparison-protobuf.svg)
-
-<details>
-<summary>Typed JSON, CSV, and protobuf decode controls</summary>
 
 ![Typed JSON ingest gains and the flat/generic control regressions](docs/images/svm-tranche-20261108/comparison-json-typed.svg)
 
@@ -350,21 +445,19 @@ are recorded with the charts.
 
 ![Protobuf decode, resident consumption, and Java allocation with ownership differences](docs/images/svm-tranche-20261108/comparison-protobuf-controls.svg)
 
-</details>
-
-Whiskers retain every fork's range; they are not confidence intervals. Java heap
-figures exclude native storage. See the [current report and raw evidence](benchmarks/results/svm-tranche-20261108/README.md),
-[chart methodology and regeneration](docs/COMPARISON_BENCHMARKS.md#release-0100-paired-svm-charts),
-and [source/image/artifact hashes](docs/images/svm-tranche-20261108/comparison-manifest.json).
+[Raw evidence](benchmarks/results/svm-tranche-20261108/README.md) ·
+[Chart methodology](docs/COMPARISON_BENCHMARKS.md#release-0100-paired-svm-charts) ·
+[Source and image hashes](docs/images/svm-tranche-20261108/comparison-manifest.json)
 
 </details>
 
 <details>
-<summary>Historical 0.3.0–0.5.0 measurements</summary>
+<summary>TruffleData 0.3.0–0.5.0 · Generated getters, SQL decoders and protobuf</summary>
 
-The comparison suite measures **AOT, interpreter, peak guest JIT, and Java heap
-allocation** on SVM. It compares our generic and generated access APIs with protobuf
-Java, plus MySQL/Postgres INT4 decoder functions. All engines share one native executable.
+The 0.4.0 comparison at `c8ef96a` used a shared native executable. The
+88 cases include generated getters, generic access and MySQL and PostgreSQL
+integer decoders. SQL measurements cover the decoder functions only.
+Java heap counts exclude native memory and compiler threads.
 
 ![Generated getters: interpreter reads against stock protobuf](docs/images/generated-access/comparison-generated-interpreter.svg)
 
@@ -372,70 +465,32 @@ Java, plus MySQL/Postgres INT4 decoder functions. All engines share one native e
 
 ![Generated getters: ingestion Java heap allocation](docs/images/generated-access/comparison-generated-allocations.svg)
 
-<details>
-<summary>Generic API comparisons, including MySQL and PostgreSQL</summary>
-
 ![Generic interpreter reads](docs/images/generated-access/comparison-interpreter.svg)
 
 ![Generic peak JIT reads](docs/images/generated-access/comparison-peak.svg)
 
 ![Generic ingestion allocations](docs/images/generated-access/comparison-allocations.svg)
 
-</details>
+[Full results and methodology](docs/COMPARISON_BENCHMARKS.md) ·
+[Raw measurements](benchmarks/results/svm-comparison-c8ef96a/comparison.json) ·
+[Measurement run](https://github.com/elide-dev/truffledata/actions/runs/41776420028)
 
-Measured implementation **`c8ef96a`**, included in **0.4.0**, on Elide GraalVM
-`25.5.5-elide.24`. The 88-cell run uses three fresh timing processes and three separate
-allocation processes per cell. Bars show medians; whiskers show minimum/maximum process
-medians, not confidence intervals. Lower is better.
+The 0.5.0 protobuf comparison used shared runners. Generated scalar
+projection and Timestamp ProtoJSON were faster than stock. Nested
+ingestion and serialization were slower.
 
-- Buffa nested interpreted reads: **51.79 → 22.58 ns/row** with generated getters.
-- Owned generated scalar ingestion: **29.82 ns / 56 bytes**, versus stock **67.01 ns / 136 bytes**.
-- Buffa scalar ingestion: **232 Java heap bytes** through the generic API, **200** through generated getters; the 0.3.0 generic baseline used **320**.
-- Primitive-only SQL fixture ingestion: **128 bytes**, down from **160**.
+![0.5.0 protobuf parse/project peak](docs/images/independent-latest/comparison-projection-peak.svg)
 
-Stock remains faster in several binary paths. General nested Buffa messages still
-materialize rows and arrays. Java heap counts exclude native memory and compiler threads;
-SQL cases measure decoder functions, not servers or complete queries. Buffa binary input
-starts in unmanaged memory, and stock nested guest reads cross an explicit Truffle boundary.
-Large owned-byte ingestion was noisy. See the [full results and methodology](docs/COMPARISON_BENCHMARKS.md),
-[raw measurements](benchmarks/results/svm-comparison-c8ef96a/comparison.json), and
-[measurement run](https://github.com/elide-dev/truffledata/actions/runs/41776420028).
-Earlier runs remain available; these are workload-specific measurements, not performance guarantees.
+![0.5.0 protobuf binary serialization](docs/images/independent-latest/comparison-serialization.svg)
 
-### In development: independent protobuf runtime
-
-Development code separates the descriptor-free runtime from the optional protobuf-java
-bridge, adds a bounded descriptor-set compiler, and generates concrete scalar records,
-builders and codecs. Buffa scalar decoding uses fixed native results without allocating
-an index, and typed messages own their lifetimes directly.
-
-Release **0.5.0** adopts **Myna 0.8.0**, adds native SIMD Unicode support,
-and enforces detachment before scoped rows enter owned containers. Measured allocation
-improvements are **128 → 80 bytes** for static-row fixtures and **104 → 24 bytes** for
-compact scalar serialization (stock: **56 bytes**).
-
-In the latest repeat, generated scalar parse/project at peak measures **24.9 ns versus
-stock’s 115.1 ns**; Buffa Timestamp ProtoJSON measures **1.18 µs versus 10.26 µs**.
-Generated nested full ingestion is **3.40 µs versus 2.12 µs**, and serialization is
-**1.55 µs versus 1.19 µs**. Generic nested decoding remains behind at **14.54 µs**.
-Shared-runner timings vary substantially between runs; both reports and their ranges
-are retained. These changes ship in **0.5.0**. These shared-runner measurements predate the latest
-[dedicated-host profiles and paired optimization results](docs/COMPARISON_BENCHMARKS.md#reusing-the-native-buffa-index); they are not new release measurements.
-
-<details>
-<summary>Development measurements and remaining gaps</summary>
-
-![Current development parse/project peak](docs/images/independent-latest/comparison-projection-peak.svg)
-![Current development binary serialization](docs/images/independent-latest/comparison-serialization.svg)
-
-See the [current 120-cell run and caveats](docs/COMPARISON_BENCHMARKS.md#current-generated-graph-comparison)
-and the [independent runtime API and limits](docs/CONTRACTS.md#independent-protobuf-runtime-unreleased).
-Concrete generated binary decoders and serializers cover nested/repeated schemas when every
-reachable message has at most 64 fields. Editions, extensions and MessageSet remain unsupported.
+[120-case comparison](docs/COMPARISON_BENCHMARKS.md#current-generated-graph-comparison) ·
+[Dedicated-host profiles](docs/COMPARISON_BENCHMARKS.md#reusing-the-native-buffa-index) ·
+[Independent runtime API](docs/CONTRACTS.md#independent-protobuf-runtime-unreleased)
 
 </details>
 
-</details>
+[0.27.0 protobuf and JSON comparisons](benchmarks/results/perf-0.27.0/README.md) ·
+[0.12.0 benchmark cards](docs/COMPARISON_BENCHMARKS.md#release-0120-benchmark-cards)
 
 ## Protobuf and generated access
 
@@ -524,9 +579,8 @@ Missing fields raise the appropriate interop access error. `ExactNumber` preserv
 unsigned 64-bit integers and exact decimal values without silently rounding.
 
 LOBs, vendor-specific JDBC values, dates/times and arbitrary host objects require
-explicit adapter policies. Unsupported objects are rejected. RPC execution remains
-extension work; protobuf text/JSON parsing is supported, and general JSON
-([JSON backend](docs/JSON.md)) and CSV ([CSV backend](docs/CSV.md)) are in development.
+explicit adapter policies. Unsupported objects are rejected. See
+[RPC contracts](docs/RPC.md) for guest request and reply handling.
 
 ## Build and verify
 
@@ -560,6 +614,7 @@ arbitrary downstream guest code or every deployment configuration. See [Truffle 
 | Reference | What it covers |
 | --- | --- |
 | [Contracts and samples](docs/CONTRACTS.md) | Schemas, nullity, protobuf presence, generated access and integration examples |
+| [Build-time plans](docs/STATIC_PLANS.md) | Generated plans, reader setup and examples for rkyv, Cap’n Proto and KDL |
 | [Myna/Buffa](docs/BUFFA.md) | Native parsing, borrowed views, ownership, JVM and SVM setup |
 | [JSON](docs/JSON.md) | simdjson backend, ownership, number policy, interop and embedder export |
 | [YAML](docs/YAML.md) | Native YAML parsing, metadata, typed plans, sessions, streams and a schema-exact emitter |

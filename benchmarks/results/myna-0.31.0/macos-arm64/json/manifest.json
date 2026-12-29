@@ -1,0 +1,100 @@
+{
+  "revision": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe",
+  "sha256": {
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/images/json-comparison-macos": "dbf8f4196fc88c22a8df7f764dcb5b37944250edea683cee76348e39a1527e52",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/tools/bench/darwin_work.py": "7846e45a8fc57ddd2d0434c2f26b2df9012fc3524db0437aa8c8aec8a216b079",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 4,
+  "smoke": false,
+  "skipped": [
+    "simdjson-java"
+  ],
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-interop",
+        "simdjson-snapshot",
+        "simdjson-generic-java",
+        "simdjson-generic-projected",
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan",
+        "simdjson-generic-guest",
+        "simdjson-generic-projected-runtime",
+        "simdjson-generic-borrowed",
+        "simdjson-generic-prepared",
+        "simdjson-generic-prepared-borrowed",
+        "simdjson-session-java",
+        "simdjson-session-truffle"
+      ],
+      "rivals": [
+        "gson-tree",
+        "jackson-tree",
+        "fastjson2-tree",
+        "dsljson-map",
+        "jsoniter-any",
+        "jackson-stream"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-interop",
+        "simdjson-snapshot",
+        "simdjson-generic-java",
+        "simdjson-generic-projected",
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan",
+        "simdjson-generic-guest"
+      ],
+      "rivals": [
+        "gson-tree",
+        "jackson-tree",
+        "fastjson2-tree",
+        "dsljson-map",
+        "jsoniter-any"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-runtime-plan"
+      ]
+    }
+  ],
+  "started": 1798583731.0397499,
+  "load": [
+    1.265625,
+    2.4306640625,
+    3.7802734375
+  ]
+}
