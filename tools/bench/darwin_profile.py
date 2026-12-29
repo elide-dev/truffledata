@@ -19,6 +19,11 @@ from fixed_work import HTTP, Case, digest
 
 
 ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+SAMPLE_NS = 1_000_000_000
+
+
+class SamplingOverlap(ValueError):
+    """The sample includes time waiting at a fixed-work gate."""
 
 
 def compiled_roots(log):
@@ -38,7 +43,7 @@ def main_thread(report, pid, roots=()):
     if not main or int(main[1]) < 100:
         raise ValueError("Missing or short main-thread sample")
     if re.search(r"FixedWork[.:_]+(?:stop|command)| _*read(?:_nocancel)?  \(in libsystem_kernel", main[2]):
-        raise ValueError("Sampling overlapped a FIFO wait")
+        raise SamplingOverlap("Sampling overlapped a FIFO wait")
     # Indentation gives the call tree. Subtract each child's inclusive weight
     # from its parent to recover main-thread self samples only.
     stack, leaves = [], collections.Counter()
@@ -81,8 +86,7 @@ def gate(child, control, message):
     raise RuntimeError(f"Missing {message!r} for {child.args}, exit {child.poll()}")
 
 
-def profile(case, image, engine, iterations, directory):
-    directory.mkdir(parents=True)
+def capture(case, image, engine, iterations, directory):
     jfr, report = directory / "process.jfr", directory / "sample.txt"
     command = case.command(str(image), engine, iterations)
     command[1:1] = ["-XX:+PrintNMTStatistics",
@@ -126,9 +130,35 @@ def profile(case, image, engine, iterations, directory):
     if case.args and case.args[-1] in ("peak", "resident", "heap") and not any(
             r["tier"] == 2 for r in roots):
         raise ValueError(f"Missing compiled guest root in {log}")
-    return dict(command=command, record=rows[0], jfr_sha256=digest(jfr), log_sha256=digest(log),
-                compiled_roots=roots, sample_sha256=digest(report),
-                **main_thread(report.read_text(errors="replace"), child.pid, roots))
+    return child.pid, dict(command=command, record=rows[0], jfr_sha256=digest(jfr),
+                           log_sha256=digest(log), compiled_roots=roots, sample_sha256=digest(report))
+
+
+def profile(case, image, engine, iterations, directory):
+    directory.mkdir(parents=True)
+    # A faster replay can finish before the one-second sampler. Preserve the
+    # rejected evidence and recalibrate once using the validated replay time.
+    rejected = None
+    while True:
+        pid, row = capture(case, image, engine, iterations, directory)
+        report = (directory / "sample.txt").read_text(errors="replace")
+        try:
+            row.update(main_thread(report, pid, row["compiled_roots"]))
+        except SamplingOverlap:
+            elapsed = row["record"]["elapsed_ns"]
+            if rejected is not None or elapsed >= SAMPLE_NS:
+                raise
+            rejected = directory / "short-replay"
+            rejected.mkdir()
+            for name in ("sample.txt", "sample.log", "record.log", "process.jfr"):
+                (directory / name).rename(rejected / name)
+            (rejected / "rejected.json").write_text(json.dumps(row, indent=2) + "\n")
+            iterations = min(8 * iterations, math.ceil(2 * SAMPLE_NS * iterations / elapsed))
+            print(case.name, engine, "short replay, retrying", iterations, flush=True)
+            continue
+        if rejected is not None:
+            row["short_replay_sha256"] = digest(rejected / "rejected.json")
+        return row
 
 
 def profile_image(score_image, suite):
@@ -176,7 +206,7 @@ def main():
             if str(image) not in hashes:
                 hashes[str(image)] = digest(image)
             batch = 1 if case.suite == "http" or case.args[-1] == "plan-open" else 32
-            iterations = math.ceil(2_000_000_000 / (batch * statistics.median(timings)))
+            iterations = math.ceil(2 * SAMPLE_NS / (batch * statistics.median(timings)))
             print(group, label, iterations, flush=True)
             directory = out / group / label
             row = profile(case, image, engine, iterations, directory)

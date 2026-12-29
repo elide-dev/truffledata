@@ -444,10 +444,18 @@ python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --ou
   user-mode instructions only. Keep these series separate. Darwin
   `wait4` returns lifetime peak RSS in bytes, converted to KiB. The two
   RSS and physical footprint snapshots describe the boundaries. No core
-  is pinned. Raw performance-core counters are preserved.
+  is pinned. Raw performance-core counters are preserved. Inspect
+  `cycles / elapsed_ns` in process order. A sustained step can indicate
+  a change in scheduling or power state. Keep that capture separate and
+  repeat the whole comparison on a quiet host. A temporary
+  `caffeinate -disu` assertion can keep the Mac awake for the run.
 * The [profiler](../tools/bench/darwin_profile.py) records one second of
   main-thread stacks inside a longer loop on a separate symbol-bearing
   image. It keeps JFR, native memory reports and the full sample tree.
+  If a validated replay finishes in under one second and the sampler
+  catches the final wait, the profiler saves the rejected files under
+  `short-replay/` and retries once with more iterations. A second
+  overlap fails the capture. This leaves all score records untouched.
   Compilation logs resolve anonymous code addresses to Truffle roots
   within the same process. Individual inlined guest methods and Java
   source lines may be unavailable. Check `unknown_leaves` and use
