@@ -1,0 +1,219 @@
+{
+  "revision": "7f7df18e11ea8fc70c8d7dff26e6b4b5d12c5039+e7b5bb1887fd553c5c8079d1698fbfa76338b5ab23d02a7305b679016558ca50",
+  "sha256": {
+    "/dev/shm/td-single.y5dlt5ml/new/truffledata-consumer": "4f559622aff6551b9efa1c35fac73898646105ea492bdf66eee2eae9ea435ec4",
+    "/dev/shm/td-single.y5dlt5ml/before/truffledata-consumer": "4be045abfd38cba01ee60ff136a0688b537040f588eaff1cc19f91fe183642e2",
+    "/home/sam/workspace/truffledata-amd64.HaXuXdL3/pair-short/tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "/home/sam/workspace/truffledata-amd64.HaXuXdL3/pair-short/pair-short.py": "bd4fa672555606c9618f59c6cdb8389448f597ce13838d0c0d9d3ea12c1f407a"
+  },
+  "cpu": 12,
+  "kernel": "7.0.0-56-generic",
+  "hostname": "unclemax",
+  "cpuinfo": "processor\t: 12\nvendor_id\t: AuthenticAMD\ncpu family\t: 26\nmodel\t\t: 8\nmodel name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores\nstepping\t: 1\nmicrocode\t: 0xb008121\ncpu MHz\t\t: 5035.751\ncache size\t: 1024 KB\nphysical id\t: 0\nsiblings\t: 48\ncore id\t\t: 16\ncpu cores\t: 24\napicid\t\t: 32\ninitial apicid\t: 32\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 16\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good amd_lbr_v2 nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpuid_fault cpb cat_l3 cdp_l3 hw_pstate ssbd mba perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk avx_vnni avx512_bf16 clzero irperf xsaveerptr rdpru wbnoinvd amd_ppin cppc arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif x2avic v_spec_ctrl vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq la57 rdpid bus_lock_detect movdiri movdir64b overflow_recov succor smca fsrm avx512_vp2intersect flush_l1d debug_swap amd_lbr_pmc_freeze\nbugs\t\t: sysret_ss_attrs spectre_v1 spectre_v2 spec_store_bypass srso spectre_v2_user tsa vmscape tlbi\nbogomips\t: 8386.98\nTLB size\t: 192 4K pages\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 52 bits physical, 57 bits virtual\npower management: ts ttp tm hwpstate cpb eff_freq_ro [13] [14]",
+  "siblings": "12,36",
+  "governor": "performance",
+  "perf": "perf version 7.0.14",
+  "forks": 8,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "protobuf",
+      "name": "full-decode",
+      "args": [
+        "full",
+        "decode"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-static"
+      ],
+      "rivals": [
+        "generated-static-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-heap",
+      "args": [
+        "full",
+        "heap"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-peak",
+      "args": [
+        "full",
+        "peak"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "sparse-resident",
+      "args": [
+        "sparse",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 3860,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "sparse-heap",
+      "args": [
+        "sparse",
+        "heap"
+      ],
+      "iterations": 8192,
+      "checksum": 3860,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "holdout-sparse-resident",
+      "args": [
+        "holdout-sparse",
+        "resident"
+      ],
+      "iterations": 2048,
+      "checksum": 10371,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-resident",
+      "args": [
+        "large",
+        "resident"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-16-resident",
+      "args": [
+        "text-ascii-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2815,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-256-resident",
+      "args": [
+        "text-ascii-256",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 10495,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-16-resident",
+      "args": [
+        "text-utf8-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2559,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-varied-4096-resident",
+      "args": [
+        "text-varied-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    }
+  ],
+  "started": 1798580873.2342262,
+  "load": [
+    4.271484375,
+    3.95947265625,
+    2.73828125
+  ],
+  "baseline": "4855fd5a591b4ed1f1e73220832db36758061979"
+}

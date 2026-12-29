@@ -37,7 +37,10 @@ leaves and 111 JFR execution samples.
 
 The [singleton array trial](../single-pair/) was rejected. It saved
 32 Java bytes per row in the short ASCII group but increased peak RSS
-in ten of twelve groups.
+in ten of twelve groups. The [short ASCII word-check trial](../short-pair/)
+improved full reads but increased both time and RSS in the target group.
+Neither experiment is enabled. The PR retains the production code from
+`4855fd5a`.
 
 ## Evidence
 
@@ -46,6 +49,12 @@ before the rebase to their equivalents on `10b77eec`. Each commit's
 diff against its parent was checked for equality. The original manifests
 retain the source hashes used to build their images. Both the score and
 diagnostic binaries changed after rebuilding on main.
+
+The `signed_off` column gives the equivalent commits in the PR after
+adding DCO trailers. All 36 tree IDs match their respective rebased
+tree IDs. The measured `4855fd5a` tree is `9276143f` in the PR.
+The short ASCII trial used `7f7df18e` (now `bb6551d9`), which adds
+only measurement evidence.
 
 [Per-fork records](../rebase/samples.jsonl.gz), [RSS margins](margins.tsv),
 [profile coverage](../profile-coverage.tsv), [production RSS replays](../rebase/rss.json.gz)

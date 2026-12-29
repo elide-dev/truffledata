@@ -199,6 +199,7 @@ def check_mappings():
 TRIALS = {
     "compact-pair": ("ram1", "compact1"),
     "single-pair": ("rebase", None),
+    "short-pair": ("rebase", None),
 }
 
 
@@ -240,6 +241,8 @@ def check(directory):
     for name, sha in hashes.items():
         if name.endswith(("/pair.py", "/text-pair.py", "/mapped.py", "/repeats.py", "/pair-single.py")):
             assert digest(HERE / Path(name).name) == sha
+        elif name.endswith("/pair-short.py"):
+            assert hashlib.sha256(read(directory / "pair-short.py.gz")).hexdigest() == sha
         elif name.endswith(".py"):
             assert digest(ROOT / "tools/bench" / Path(name).name) == sha
     raw = read(directory / "samples.jsonl.gz")
@@ -348,7 +351,7 @@ if __name__ == "__main__":
         raise RuntimeError("Run with assertions enabled")
     for name in ("base", "pair", "tag", "text-pair", "mapped", "text", "ram1", "ram2",
                  "compact-pair", "compact1", "compact2", "disk", "transfer", "rebase",
-                 "ascii", "single-pair"):
+                 "ascii", "single-pair", "short-pair"):
         check(HERE / name)
     check_mappings()
     check_replicas("text", ("ram1", "ram2"), "margins.tsv")
