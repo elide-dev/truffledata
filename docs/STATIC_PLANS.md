@@ -248,9 +248,18 @@ character remains valid and a malformed sequence fails. For fields of at
 least 512 bytes with non-ASCII in the opening word, the decoder can
 recognize a short repeated block. It tries block sizes up to 64 bytes,
 makes at most one full shifted comparison, and requires an exact match
-before strictly validating and repeating the block. Other fields use
-the ordinary Java decoder. The cursor charges the actual UTF-16 length,
-including duplicate fields.
+before strictly validating and repeating the block.
+
+For long fields that pass the same size, prefix and budget checks but
+do not repeat, the Truffle module supplies an optional string converter.
+The decoder can fill an exact-size character array when each four-byte
+group encodes two UTF-16 units. A group can contain two two-byte scalars,
+ASCII next to a three-byte scalar in either order, or one supplementary
+scalar. The decoder validates every scalar before the converter creates
+an owned Java string through `TruffleString`. If the layout changes, the
+decoder retries the field with the JDK and may discard a temporary array.
+Without the Truffle provider these fields go straight to the JDK. The
+cursor charges the actual UTF-16 length, including duplicate fields.
 
 Graph decoders return single-byte varints after checking the current
 region limit. Longer varints still check overflow and invalidate the
