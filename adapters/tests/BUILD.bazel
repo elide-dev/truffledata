@@ -1,0 +1,76 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+MAIN = "dev.elide.truffledata.adapters.AdapterChecks"
+
+java_library(
+    name = "checks",
+    testonly = True,
+    srcs = ["AdapterChecks.java"],
+    deps = [
+        "//adapters:jackson",
+        "//adapters:kotlinx",
+        "//adapters:serialization",
+        "//adapters:snakeyaml",
+        "//json",
+        "//tape",
+        "@maven//:com_fasterxml_jackson_core_jackson_core",
+        "@maven//:com_fasterxml_jackson_core_jackson_databind",
+    ],
+)
+
+java_test(
+    name = "jvm",
+    main_class = MAIN,
+    use_testrunner = False,
+    runtime_deps = [
+        ":checks",
+        "//yaml:snakeyaml",
+    ],
+)
+
+native_image(
+    name = "native",
+    testonly = True,
+    cc_deps = [
+        "//json/native:svm",
+        "//yaml/native:svm",
+    ],
+    data = ["//adapters:macos-cc.sh"],
+    executable_name = "adapter_checks",
+    extra_args = [
+        "--features=dev.elide.truffledata.json.JsonInputFeature,dev.elide.truffledata.jackson.JacksonRecordsFeature",
+        "-Dtruffledata.jackson.records=" + MAIN + "$$Box",
+        "--parallelism=8",
+        "-march=compatibility",
+    ] + select({
+        "//bazel/platforms:macos_arm64": [
+            "-H:+UnlockExperimentalVMOptions",
+            "-H:CCompilerPath=$(execpath //adapters:macos-cc.sh)",
+            "-H:-UnlockExperimentalVMOptions",
+        ],
+        "//conditions:default": [],
+    }),
+    graalvm_sdk = select({
+        "//bazel/platforms:macos_arm64": "@graalvm_macos_aarch64//:gvm",
+        "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
+        "//conditions:default": "@graalvm_linux_amd64//:gvm",
+    }),
+    main_class = MAIN,
+    optimization_mode = "2",
+    tags = ["manual"],
+    deps = [
+        ":checks",
+        "//yaml:svm",
+    ],
+)
+
+sh_test(
+    name = "native_test",
+    size = "large",
+    srcs = ["native_test.sh"],
+    args = ["$(rootpath :native)"],
+    data = [":native"],
+    tags = ["manual"],
+)

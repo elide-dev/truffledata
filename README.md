@@ -121,6 +121,9 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-cells` | Myna's Truffle cells runtime, pulled in by the opt-in `*-cells` routes |
 | `truffledata-tape` | Shared values, sinks, snapshots and typed records for JSON, YAML and TOML, with the Myna value ABI |
 | `truffledata-tape-jvm` | JVM FFM tape reader, pulled in by the JSON JVM backend; keep it off native-image classpaths |
+| `truffledata-kotlinx` | Experimental [Kotlin serialization JSON format](docs/ADAPTERS.md#kotlin) for generated serializers |
+| `truffledata-jackson` | Experimental [Jackson 2 parser factory](docs/ADAPTERS.md#jackson-2) for strings and UTF-8 bytes |
+| `truffledata-snakeyaml` | Experimental [SnakeYAML-style load and dump](docs/ADAPTERS.md#snakeyaml-style-plain-data) for YAML 1.2 plain data |
 | `truffledata-json` | [Java JSON codec](docs/JSON.md#streaming-json-and-protojson), native simdjson sessions, messages, streams, typed plans and the static SVM backend |
 | `truffledata-json-jvm` | JVM FFM backend for JSON; keep it off native-image classpaths |
 | `truffledata-json-bindings` | Myna JSON bindings, pulled in by the JSON adapter |

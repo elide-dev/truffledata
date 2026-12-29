@@ -1,6 +1,6 @@
 # Maven publishing
 
-The current build packages forty-three libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
+The current build packages forty-six libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
 
 | Coordinate | Contents |
 | --- | --- |
@@ -24,6 +24,9 @@ The current build packages forty-three libraries and a dependency-management BOM
 | `dev.elide:truffledata-yaml-native:<version>` | Static SVM backend over the linked YAML archive (`YamlSvm`); depends on truffledata-yaml and truffledata-yaml-bindings. Add it only to native images that link the archive |
 | `dev.elide:truffledata-yaml-bindings:<version>` | Generated YAML ABI bindings |
 | `dev.elide:truffledata-yaml-java:<version>` | Pure-Java YAML kernel behind the same sessions (JVMs without `yaml_shared`, images without the archive); depends on truffledata-yaml |
+| `dev.elide:truffledata-kotlinx:<version>` | Experimental JSON StringFormat with Kotlin serialization core |
+| `dev.elide:truffledata-jackson:<version>` | Experimental JSON parser factory for Jackson core 2 |
+| `dev.elide:truffledata-snakeyaml:<version>` | Experimental plain-data YAML facade. Select a backend separately |
 | `dev.elide:truffledata-yaml-snakeyaml:<version>` | SnakeYAML Engine event source for the Java kernel; depends on truffledata-yaml-java and snakeyaml-engine |
 | `dev.elide:truffledata-yaml-jvm:<version>` | JVM FFM provider for YAML; keep it out of native-image classpaths |
 | `dev.elide:truffledata-yaml-cells:<version>` | Opt-in: the YAML decode path through Myna Truffle cells (`-Dtruffledata.yaml.cells=true`), with the generated cells; depends on truffledata-cells and truffledata-yaml, truffledata-yaml-bindings, truffledata-yaml-native, truffledata-yaml-jvm, truffledata-tape and truffledata-tape-jvm (one jar carries the route for both runtimes, so its POM also brings the JVM-only yaml-jvm and tape-jvm onto a native-image class path). Not needed with the flag off |
@@ -353,7 +356,7 @@ library. `//tools/release:arrow_consumer` checks the publication jars on the
 JVM. `//tools/release:arrow_native_test` links the same program to the published
 archive. Both exercise all five supported column types and batch lifetime.
 
-The publisher includes forty-three Java libraries and the BOM, plus Arrow,
+The publisher includes forty-six Java libraries and the BOM, plus Arrow,
 Buffa, gRPC, HTTP, JSON, YAML, CSV, rkyv and TOML native attachments. The [grpc-java](GRPC.md) and
 [HTTP](../http/) distributions include matching signed Rust crates on GitHub.
 

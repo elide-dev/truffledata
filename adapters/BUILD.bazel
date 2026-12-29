@@ -1,0 +1,47 @@
+load("@rules_java//java:defs.bzl", "java_import")
+load("//bazel:java.bzl", "data_java_library")
+
+java_import(
+    name = "serialization",
+    jars = [
+        "@cbor_test_core//file",
+        "@cbor_test_std//file",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+data_java_library(
+    name = "kotlinx",
+    srcs = ["kotlinx/TruffleJson.java"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":serialization",
+        "//json",
+    ],
+)
+
+data_java_library(
+    name = "jackson",
+    srcs = [
+        "jackson/JacksonRecordsFeature.java",
+        "jackson/TruffleJsonFactory.java",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//json",
+        "@maven//:com_fasterxml_jackson_core_jackson_core",
+        "@maven//:org_graalvm_sdk_nativeimage",
+    ],
+)
+
+data_java_library(
+    name = "snakeyaml",
+    srcs = ["snakeyaml/TruffleYaml.java"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//tape",
+        "//yaml",
+    ],
+)
+
+exports_files(["macos-cc.sh"])

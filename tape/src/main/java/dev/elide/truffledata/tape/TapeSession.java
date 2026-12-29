@@ -304,7 +304,7 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
   }
 
   /** Decodes {@code utf8} and applies {@code reader} to its root for the duration of the call. */
-  public final <R> R with(byte[] utf8, Function<TapeValue, R> reader) {
+  public final <R extends @Nullable Object> R with(byte[] utf8, Function<TapeValue, R> reader) {
     Objects.requireNonNull(reader);
     Backend<M> open = decodeInto(utf8, 0, utf8.length);
     TapeBorrow lent = lend(open, null);

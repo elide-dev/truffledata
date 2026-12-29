@@ -41,6 +41,7 @@ MYNA_TRUFFLE_METADATA = 'META-INF/native-image/dev.elide.myna/myna-truffle/'
 # Every default artifact (all but the cells runtime, the routes and the BOM) must carry neither cells nor the cells runtime.
 CELLS_FREE = tuple(m for m in MODULES if m not in CELLS_ROUTES and m not in ('cells', 'bom'))
 TRUFFLE_FREE = frozenset((
+    'jackson', 'kotlinx', 'snakeyaml',
     'core', 'cbor', 'tape', 'tape-jvm', 'json', 'json-bindings', 'json-jvm',
     'protobuf-runtime', 'protobuf-buffa-bindings',
     'yaml', 'yaml-bindings', 'yaml-native', 'yaml-jvm', 'yaml-java', 'yaml-snakeyaml',
@@ -56,7 +57,13 @@ class PublicationTest(unittest.TestCase):
         pom = next((base / 'core/dev/elide/truffledata-core').glob('*/*.pom'))
         version = pom.parent.name
         lock = json.loads(Path('maven_install.json').read_text())
-        locked_versions = {}
+        # The two Kotlin jars are pinned by http_file in MODULE.bazel.
+        locked_versions = {
+            'org.jetbrains.kotlin:kotlin-stdlib': '2.2.0',
+            'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm': '1.9.0',
+        }
+        for coordinate, pinned in locked_versions.items():
+            self.assertIn(f'/{coordinate.split(":")[1]}/{pinned}/', Path('MODULE.bazel').read_text())
         for entry in lock['artifacts']:
             coordinate, resolved = entry[0].rsplit(':', 1)
             self.assertNotIn(coordinate, locked_versions)
@@ -140,6 +147,14 @@ class PublicationTest(unittest.TestCase):
                 if module == 'yaml-jvm':
                     expected.update(('dev.elide:truffledata-yaml', 'dev.elide:truffledata-yaml-bindings', 'dev.elide:truffledata-tape-jvm'))
                 if module == 'yaml-java':
+                    expected.update(('dev.elide:truffledata-yaml', 'dev.elide:truffledata-tape'))
+                if module == 'jackson':
+                    expected.update(('dev.elide:truffledata-json', 'com.fasterxml.jackson.core:jackson-core',
+                                     'org.graalvm.sdk:nativeimage'))
+                if module == 'kotlinx':
+                    expected.update(('dev.elide:truffledata-json', 'org.jetbrains.kotlin:kotlin-stdlib',
+                                     'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm'))
+                if module == 'snakeyaml':
                     expected.update(('dev.elide:truffledata-yaml', 'dev.elide:truffledata-tape'))
                 if module == 'yaml-snakeyaml':
                     expected.update(('dev.elide:truffledata-yaml-java', 'org.snakeyaml:snakeyaml-engine'))

@@ -54,7 +54,7 @@ ACCESS_SOURCES = (
     # The format-neutral classes moved to //tape (YAML plan Task 4) and are listed below.
     f'json/src/main/java/dev/elide/truffledata/json/{name}.java' for name in (
         'DuplicateKeyPolicy', 'JsonCellsRoute', 'JsonCodec', 'JsonDecoder', 'JsonFormatOptions',
-        'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan', 'JsonStaticPlan',
+        'JsonInput', 'JsonInputFeature', 'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan', 'JsonStaticPlan',
         'JsonReader', 'JsonWriter', 'TapeJsonReader', 'TextJsonReader',
         'JsonSession', 'JsonStream', 'JsonStreamOptions', 'JsonSvm', 'SurrogatePolicy',
         # JvmSessionBackend was missing before Task 4 (test_coverage_contract failed on it).
@@ -280,6 +280,9 @@ SVM_ONLY_METHODS = {
     'csv/src/main/java/dev/elide/truffledata/csv/CsvIndexing.java': {
         'dev/elide/truffledata/csv/CsvIndexing::loadNative ()Ldev/elide/truffledata/csv/CsvIndexing$Provider;',
     },
+    # Hosted registration runs during the //adapters/tests:native_test image build.
+    **_json_methods('JsonInputFeature',
+        'JsonInputFeature::afterRegistration (Lorg/graalvm/nativeimage/hosted/Feature$AfterRegistrationAccess;)V'),
     # The opt-in cells route's flag holder (truffledata.json.cells). Its JVM half runs on this lane
     # (JvmScopedTest.cellsRouteIsOptInAndNeedsItsArtifact); the image's cells singleton exists only
     # in an image built with the flag and JsonCellsFeature (//json/cells/tests:native_test).
