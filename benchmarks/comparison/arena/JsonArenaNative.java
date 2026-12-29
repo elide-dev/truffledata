@@ -13,7 +13,6 @@ import org.graalvm.nativeimage.c.type.CCharPointer;
 import org.graalvm.word.Pointer;
 import org.graalvm.word.WordFactory;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 /** Compatibility check against the existing C++ ABI, which still builds its own lookup tables. */
 @NullMarked
@@ -24,22 +23,17 @@ final class JsonArenaNative extends JsonPlan.Backend {
     this.handle = handle;
   }
 
-  static JsonPlan open(
-      JsonSchemaSnapshot.Bytes frame, boolean validatePointer, @Nullable JsonArenaTemplate template) {
+  static JsonPlan open(JsonSchemaSnapshot.Bytes frame, boolean validatePointer) {
     JsonSvm.requireRuntime();
     Json.JsonPlan handle = UnmanagedMemory.calloc(Json.JsonPlan.SIZE);
     if (handle.isNull()) throw new OutOfMemoryError();
     try {
       try (var pin = PinnedObject.create(frame.backingArray())) {
         Pointer base = pin.addressOfArrayElement(frame.baseOffset());
-        if (template != null) {
-          template.bind(base, handle);
-        } else {
-          var view = validatePointer
-              ? JsonSchemaNativeSnapshot.fromPointer(base, frame.byteLength())
-              : frame;
-          bind(view, base, handle);
-        }
+        var view = validatePointer
+            ? JsonSchemaNativeSnapshot.fromPointer(base, frame.byteLength())
+            : frame;
+        bind(view, base, handle);
       }
       return new JsonPlan(MixedJsonPlan.PLAN.layout, new JsonArenaNative(handle));
     } catch (RuntimeException | Error failure) {

@@ -2181,39 +2181,7 @@ native_image(
     deps = [":unknown_comparison"],
 )
 
-# Isolated schema snapshot experiment. Keep generated views out of the comparison binaries.
-genrule(
-    name = "json_arena_sources",
-    testonly = True,
-    srcs = ["arena/json_plan.seam"],
-    outs = ["arena-gen/JsonSchema%s.java" % suffix for suffix in [
-        "Exception",
-        "NativeSnapshot",
-        "Snapshot",
-        "Writer",
-    ]],
-    cmd = """set -eu
-tmp=$$(mktemp -d)
-trap 'rm -rf "$$tmp"' EXIT
-$(location @myna//:generator) generate $(location arena/json_plan.seam) --out "$$tmp" --target x86_64-unknown-linux-gnu
-cp "$$tmp"/JsonSchema*.java $(RULEDIR)/arena-gen/
-""",
-    tags = ["manual"],
-    tools = ["@myna//:generator"],
-)
-
-java_library(
-    name = "json_arena_views",
-    testonly = True,
-    srcs = [":json_arena_sources"],
-    tags = ["manual"],
-    deps = [
-        "//bazel:myna_compiler_sdk",
-        "@maven//:org_graalvm_sdk_nativeimage",
-        "@maven//:org_graalvm_sdk_word",
-    ],
-)
-
+# Probe the intermediate representations separately from the interop comparison.
 data_java_library(
     name = "json_arena_probe",
     testonly = True,
@@ -2221,14 +2189,11 @@ data_java_library(
         "FixedWork.java",
         "arena/JsonArenaComparison.java",
         "arena/JsonArenaNative.java",
-        "arena/JsonArenaTemplate.java",
-        "arena/JsonPlanArena.java",
         "arena/JsonPlanArenaProbe.java",
         "package-info.java",
     ],
     tags = ["manual"],
     deps = [
-        ":json_arena_views",
         ":json_fixture",
         ":mixed_json_plan",
         "//core",

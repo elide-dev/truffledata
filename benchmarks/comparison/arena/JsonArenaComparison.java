@@ -12,9 +12,9 @@ public final class JsonArenaComparison {
 
   private static JsonPlan open(String engine) {
     return switch (engine) {
-      case "static" -> MixedJsonPlan.PLAN.bind();
+      case "static" -> JsonPlanArenaProbe.openStatic();
       case "arena" -> JsonPlanArenaProbe.open(false);
-      case "template" -> JsonPlanArenaProbe.openTemplate();
+      case "template" -> MixedJsonPlan.PLAN.bind();
       case "pointer" -> JsonPlanArenaProbe.open(true);
       default -> throw new IllegalArgumentException(engine);
     };

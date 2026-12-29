@@ -3,10 +3,8 @@ package dev.elide.truffledata.json;
 import dev.elide.truffledata.json.arena.JsonSchemaWriter;
 import dev.elide.truffledata.tape.TypedLayout;
 import java.util.Arrays;
-import org.jspecify.annotations.NullMarked;
 
 /** Freezes a trusted layout and JSON's key dispatch data. No document or native address is stored. */
-@NullMarked
 final class JsonPlanArena {
   private JsonPlanArena() {}
 

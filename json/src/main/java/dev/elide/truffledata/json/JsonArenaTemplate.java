@@ -7,13 +7,11 @@ import dev.elide.truffledata.tape.TypedLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import org.graalvm.nativeimage.StackValue;
-import org.graalvm.nativeimage.UnmanagedMemory;
+import org.graalvm.nativeimage.PinnedObject;
 import org.graalvm.word.Pointer;
-import org.graalvm.word.WordFactory;
-import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /** Lowers a validated Myna frame to the generated LP64 layout once, at image generation. */
-@NullMarked
 final class JsonArenaTemplate {
   private static final int STACK_BYTES = 1536;
   private static final int FIELD = Json.JsonScalarField.SIZE;
@@ -24,13 +22,33 @@ final class JsonArenaTemplate {
   private final int recordCount;
   private final int recordOffset;
   private final long[] words;
+  private final byte[] snapshot;
 
-  JsonArenaTemplate(JsonSchemaSnapshot frame) {
+  // Limit image-heap duplication and keep temporary descriptor storage bounded.
+  static @Nullable JsonArenaTemplate prepare(TypedLayout layout) {
+    long bytes = (long) FIELD * Math.max(1, layout.fieldCount) + (long) RECORD * layout.records.length;
+    if (bytes > STACK_BYTES) return null;
+    for (var key : layout.names) if (key.length > 32) return null;
+    byte[] snapshot;
+    try {
+      snapshot = JsonPlanArena.freeze(layout);
+    } catch (IllegalArgumentException invalidGraph) {
+      // Preserve the native bind-time error for recursive or too deep plans.
+      return null;
+    }
+    return new JsonArenaTemplate(snapshot);
+  }
+
+  private JsonArenaTemplate(byte[] snapshot) {
+    this.snapshot = snapshot;
+    var frame = JsonSchemaSnapshot.fromBytes(snapshot);
     fieldCount = frame.fieldPlanCount();
     recordCount = frame.recordPlanCount();
     recordOffset = Math.multiplyExact(FIELD, Math.max(1, fieldCount));
     int bytes = Math.addExact(recordOffset, Math.multiplyExact(RECORD, recordCount));
-    if ((FIELD | RECORD | NAME) % Long.BYTES != 0) throw new IllegalStateException("unaligned ABI");
+    if (bytes > STACK_BYTES || (FIELD | RECORD | NAME) % Long.BYTES != 0) {
+      throw new IllegalStateException("JSON descriptor template size or alignment");
+    }
     var out = ByteBuffer.allocate(bytes).order(ByteOrder.LITTLE_ENDIAN);
     var records = frame.recordPlanCursor();
     while (records.next()) {
@@ -62,30 +80,20 @@ final class JsonArenaTemplate {
     out.asLongBuffer().get(words);
   }
 
-  void bind(Pointer frame, Json.JsonPlan handle) {
-    int bytes = words.length * Long.BYTES;
-    if (bytes <= STACK_BYTES) {
-      write(StackValue.get(STACK_BYTES), frame, handle);
-    } else {
-      Pointer table = UnmanagedMemory.malloc(WordFactory.unsigned(bytes));
-      if (table.isNull()) throw new OutOfMemoryError();
-      try {
-        write(table, frame, handle);
-      } finally {
-        UnmanagedMemory.free(table);
+  void bind(Json.JsonPlan handle) {
+    Pointer table = StackValue.get(STACK_BYTES);
+    try (var pin = PinnedObject.create(snapshot)) {
+      Pointer frame = pin.addressOfArrayElement(0);
+      // Only this thread's temporary table holds native addresses. plan_create copies the keys.
+      for (int i = 0; i < words.length; i++) table.writeLong(i * Long.BYTES, words[i]);
+      for (int i = 0; i < fieldCount; i++) {
+        int at = FIELD * i + NAME;
+        table.writeLong(at, frame.rawValue() + words[at / Long.BYTES]);
       }
+      JsonSvm.checkStatus(
+          Json.plan_create(
+              (Json.JsonRecordPlan) table.add(recordOffset), recordCount,
+              (Json.JsonScalarField) table, fieldCount, TypedLayout.MAX_NAME_BYTES, handle));
     }
-  }
-
-  private void write(Pointer table, Pointer frame, Json.JsonPlan handle) {
-    for (int i = 0; i < words.length; i++) table.writeLong(i * Long.BYTES, words[i]);
-    for (int i = 0; i < fieldCount; i++) {
-      int at = FIELD * i + NAME;
-      table.writeLong(at, frame.rawValue() + words[at / Long.BYTES]);
-    }
-    JsonSvm.checkStatus(
-        Json.plan_create(
-            (Json.JsonRecordPlan) table.add(recordOffset), recordCount, (Json.JsonScalarField) table,
-            fieldCount, TypedLayout.MAX_NAME_BYTES, handle));
   }
 }
