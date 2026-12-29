@@ -47,6 +47,7 @@ public final class ConsumerComparison {
 
   public static void main(String[] args) throws Exception {
     if (args.length == 1 && args[0].equals("--smoke")) {
+      Corpus.verify();
       for (String engine : ENGINES)
         for (String mode : MODES)
           for (String stage : STAGES) {
@@ -70,7 +71,7 @@ public final class ConsumerComparison {
     }
     if (args.length != 4)
       throw new IllegalArgumentException(
-          "engine sparse|full|holdout|holdout-sparse|large|text-{ascii,utf8}-{16,256,4096} stage time|memory");
+          "engine sparse|full|holdout|holdout-sparse|large|text-{ascii,utf8}-{16,256,4096}|text-varied-4096 stage time|memory");
     run(args[0], args[1], args[2], args[3], false);
   }
 
@@ -411,66 +412,44 @@ public final class ConsumerComparison {
     }
   }
 
-  private static final class Fixture implements AutoCloseable {
-    final String engine, stage;
-    final byte[][] wires = new byte[ROWS][];
-    final @Nullable WireInput[] inputs;
-    final @Nullable SlabSession[] sessions = new SlabSession[ROWS];
-    final Object[] rows = new Object[ROWS];
-    final BuffaWire decoder;
-    final BuffaPlan nativePlan;
-    final @Nullable BuffaPlan selectedPlan;
-    final @Nullable Projection selection;
-    final ProtoPlan plan;
-    final ComparisonContracts.Access_google$protobuf$Type generated;
-    final ConsumerRoot root;
-    final OptimizedCallTarget target;
-    final long expected;
-    final @Nullable DecodeProbe probe;
-    final int probeKind;
-    int probeCapacity, probeTrims;
-    final int[] probeExtents = new int[ROWS];
-    long inputBytes,
-        indexBytes,
-        headerBytes,
-        slabBytes,
-        retainedSlabBytes,
-        copiedSlabInputBytes,
-        sessionArenaBytes,
-        retainedInputBytes;
-    int rotation;
+  // Produce wire bytes and the independent checksum once. Native Image initializes
+  // this holder at build time. Never retain a stock message or a decoded result.
+  // Each fixture copies the bytes to ordinary heap arrays before any decode.
+  private record Corpus(byte[][] wires, long expected) {
+    private static final java.util.Map<String, Corpus> PREPARED =
+        ImageInfo.inImageBuildtimeCode() ? prepare() : java.util.Map.of();
 
-    Fixture(String engine, String mode, String stage) throws Exception {
-      this.engine = engine;
-      this.stage = stage;
-      plan = engine.equals("generated-static") || typed(engine)
-          ? MessagePlan.PLAN
-          : ComparisonContracts.create(ComparisonLanguage.current(), Limits.DEFAULT, 16, 1 << 20)
-              .type("google.protobuf.Type");
-      generated = new ComparisonContracts.Access_google$protobuf$Type(plan);
-      // Native setup is excluded for every engine; keeping it identical also controls image
-      // reachability.
-      decoder = BuffaWire.open(BuffaWire.Mode.NATIVE, library());
-      nativePlan = decoder.compile(plan, 65536);
-      Projection wanted =
-          Projection.builder(plan)
-              .select("name", "oneofs", "source_context", "syntax")
-              .selectType("google.protobuf.SourceContext", "file_name")
-              .build();
-      if (engine.equals("slab-lazy") || engine.equals("slab-session-projected"))
-        wanted = wanted.lazyChildren();
-      selection = projectedEngine(engine) ? wanted : null;
-      selectedPlan = selection == null ? null : nativePlan.project(selection);
-      inputs = new WireInput[ROWS];
-      boolean full = !mode.endsWith("sparse");
-      root =
-          switch (engine) {
-            case "stock" -> new StockRoot(full);
-            case "generated-host" -> new GeneratedHostRoot(full);
-            case "generated-getters" -> new GeneratedRoot(full);
-            default -> new SharedRoot(full);
-          };
-      target = (OptimizedCallTarget) root.getCallTarget();
+    private static java.util.Map<String, Corpus> prepare() {
+      var inputs = new java.util.HashMap<String, Corpus>();
+      for (String mode : MODES) inputs.put(mode, create(mode));
+      for (String mode :
+          new String[] {
+            "text-ascii-16", "text-ascii-256", "text-ascii-4096",
+            "text-utf8-16", "text-utf8-256", "text-utf8-4096", "text-varied-4096"
+          })
+        inputs.put(mode, create(mode));
+      return java.util.Map.copyOf(inputs);
+    }
+
+    static Corpus forMode(String mode) {
+      if (!ImageInfo.inImageRuntimeCode()) return create(mode);
+      return java.util.Objects.requireNonNull(PREPARED.get(mode));
+    }
+
+    static void verify() {
+      if (!ImageInfo.inImageRuntimeCode()) return;
+      if (PREPARED.isEmpty()) throw new AssertionError("Missing image corpus");
+      PREPARED.forEach(
+          (mode, prepared) -> {
+            Corpus reference = create(mode);
+            if (reference.expected != prepared.expected
+                || !Arrays.deepEquals(reference.wires, prepared.wires))
+              throw new AssertionError("Image fixture mismatch for " + mode);
+          });
+    }
+
+    private static Corpus create(String mode) {
+      var wires = new byte[ROWS][];
       long sum = 0;
       int text = textBytes(mode);
       for (int i = 0; i < ROWS; i++) {
@@ -509,11 +488,87 @@ public final class ConsumerComparison {
         }
         Type value = b.build();
         wires[i] = value.toByteArray();
+        sum += ConsumerComparison.expected(value, !mode.endsWith("sparse"));
+      }
+      return new Corpus(wires, sum);
+    }
+  }
+
+  private static final class Fixture implements AutoCloseable {
+    final String engine, stage;
+    final byte[][] wires = new byte[ROWS][];
+    final @Nullable WireInput[] inputs;
+    final @Nullable SlabSession[] sessions = new SlabSession[ROWS];
+    final Object[] rows = new Object[ROWS];
+    final BuffaWire decoder;
+    final BuffaPlan nativePlan;
+    final @Nullable BuffaPlan selectedPlan;
+    final @Nullable Projection selection;
+    final ProtoPlan plan;
+    final ComparisonContracts.Access_google$protobuf$Type generated;
+    final ConsumerRoot root;
+    final OptimizedCallTarget target;
+    final long expected;
+    final @Nullable DecodeProbe probe;
+    final int probeKind;
+    int probeCapacity, probeTrims;
+    final int[] probeExtents = new int[ROWS];
+    long inputBytes,
+        indexBytes,
+        headerBytes,
+        slabBytes,
+        retainedSlabBytes,
+        copiedSlabInputBytes,
+        sessionArenaBytes,
+        retainedInputBytes;
+    int rotation;
+
+    Fixture(String engine, String mode, String stage) throws Exception {
+      this.engine = engine;
+      this.stage = stage;
+      // Stock does not bind a TruffleData schema. Reuse the image plan for its
+      // fixture bookkeeping so runtime binding cannot inflate stock peak RSS.
+      boolean prebound =
+          engine.equals("generated-static")
+              || typed(engine)
+              || engine.equals("stock")
+              || engine.equals("stock-interop");
+      plan =
+          prebound
+              ? MessagePlan.PLAN
+              : ComparisonContracts.create(ComparisonLanguage.current(), Limits.DEFAULT, 16, 1 << 20)
+                  .type("google.protobuf.Type");
+      generated = new ComparisonContracts.Access_google$protobuf$Type(plan);
+      // Native setup is excluded for every engine; keeping it identical also controls image
+      // reachability.
+      decoder = BuffaWire.open(BuffaWire.Mode.NATIVE, library());
+      nativePlan = decoder.compile(plan, 65536);
+      Projection wanted =
+          Projection.builder(plan)
+              .select("name", "oneofs", "source_context", "syntax")
+              .selectType("google.protobuf.SourceContext", "file_name")
+              .build();
+      if (engine.equals("slab-lazy") || engine.equals("slab-session-projected"))
+        wanted = wanted.lazyChildren();
+      selection = projectedEngine(engine) ? wanted : null;
+      selectedPlan = selection == null ? null : nativePlan.project(selection);
+      inputs = new WireInput[ROWS];
+      boolean full = !mode.endsWith("sparse");
+      root =
+          switch (engine) {
+            case "stock" -> new StockRoot(full);
+            case "generated-host" -> new GeneratedHostRoot(full);
+            case "generated-getters" -> new GeneratedRoot(full);
+            default -> new SharedRoot(full);
+          };
+      target = (OptimizedCallTarget) root.getCallTarget();
+      var corpus = Corpus.forMode(mode);
+      expected = corpus.expected();
+      for (int i = 0; i < ROWS; i++) {
+        wires[i] = corpus.wires()[i].clone();
         inputBytes += wires[i].length;
         inputs[i] = decoder.allocate(wires[i].length).put(wires[i]);
-        sum += expected(value, !mode.endsWith("sparse"));
       }
-      expected = sum;
       probeKind = DecodeProbe.KINDS.indexOf(engine.startsWith("probe-") ? engine.substring(6) : "");
       if (probe(engine)) {
         if (!ImageInfo.inImageCode()) throw new UnsupportedOperationException("SVM-only probe");
