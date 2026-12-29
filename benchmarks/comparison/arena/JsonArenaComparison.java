@@ -14,6 +14,7 @@ public final class JsonArenaComparison {
     return switch (engine) {
       case "static" -> MixedJsonPlan.PLAN.bind();
       case "arena" -> JsonPlanArenaProbe.open(false);
+      case "template" -> JsonPlanArenaProbe.openTemplate();
       case "pointer" -> JsonPlanArenaProbe.open(true);
       default -> throw new IllegalArgumentException(engine);
     };
@@ -28,7 +29,7 @@ public final class JsonArenaComparison {
   }
 
   public static void checkMixed() {
-    for (String engine : new String[] {"static", "arena", "pointer"}) {
+    for (String engine : new String[] {"static", "arena", "pointer", "template"}) {
       for (int i = 0; i < 2; i++) {
         TypedRecord row;
         try (var plan = open(engine)) {

@@ -24,11 +24,17 @@ public final class JsonPlanArenaProbe {
 
   private static final JsonSchemaSnapshot.Bytes VALIDATED = JsonSchemaSnapshot.fromBytes(MIXED);
 
+  private static final JsonArenaTemplate TEMPLATE = new JsonArenaTemplate(VALIDATED);
+
   private JsonPlanArenaProbe() {}
 
   /** Only expose plans built from the private, image-initialized mixed fixture. */
   public static JsonPlan open(boolean validatePointer) {
-    return JsonArenaNative.open(VALIDATED, validatePointer);
+    return JsonArenaNative.open(VALIDATED, validatePointer, null);
+  }
+
+  public static JsonPlan openTemplate() {
+    return JsonArenaNative.open(VALIDATED, false, TEMPLATE);
   }
 
   public static void main(String[] args) {
