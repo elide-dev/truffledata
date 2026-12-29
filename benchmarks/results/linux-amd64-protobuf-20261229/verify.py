@@ -25,38 +25,71 @@ def score_hash(manifest):
     return sha
 
 
-def check_replicas():
-    reference = json.loads(read(HERE / "text/manifest.json"))
-    profile = json.loads(read(HERE / "text/profiles.json.gz"))
+def check_replicas(origin, copies, report):
+    reference = json.loads(read(HERE / origin / "manifest.json"))
+    profile = json.loads(read(HERE / origin / "profiles.json.gz"))
+    expected = {
+        "truffledata-consumer": score_hash(reference),
+        "consumer-fixed-profile": next(iter(profile["binary_sha256"].values())),
+    }
     paths = set()
     records = []
-    for name in ("text", "ram1", "ram2"):
+    replicas = []
+    for name in (origin, *copies):
         directory = HERE / name
         manifest = json.loads(read(directory / "manifest.json"))
         raw = read(directory / "samples.jsonl.gz").splitlines()
-        records.extend([[name, *map(str, row)] for row in margins(manifest, map(json.loads, raw))])
-        if name == "text":
-            continue
+        rows = list(margins(manifest, map(json.loads, raw)))
+        records.extend([[name, *map(str, row)] for row in rows])
+        print(name, sum(row[7] for row in rows), "RSS wins, median range",
+              statistics.median(row[4] - row[2] for row in rows), "KiB, smallest lead",
+              min(row[5] for row in rows), "KiB")
         for key in ("hostname", "kernel", "cpu", "governor", "revision", "forks", "cases"):
             assert manifest[key] == reference[key]
-        assert (directory / "fs").read_text().strip() == "tmpfs"
-        hashes = {path: sha for sha, path in
-                  (line.split() for line in (directory / "score.sha256").read_text().splitlines())}
-        assert hashes["images/truffledata-consumer"] == score_hash(manifest) == score_hash(reference)
-        assert hashes["images/consumer-fixed-profile"] == next(iter(profile["binary_sha256"].values()))
-        for driver in ("fixed_work.py", "fixed_profile.py"):
-            assert hashes["tools/bench/" + driver] == digest(ROOT / "tools/bench" / driver)
         data = json.loads(read(directory / "profiles.json.gz"))
         binary, = data["binary_sha256"]
-        assert data["binary_sha256"][binary] == hashes["images/consumer-fixed-profile"]
+        assert data["binary_sha256"][binary] == expected["consumer-fixed-profile"]
         parent = Path(binary).parent
+        assert manifest["sha256"][str(parent / "truffledata-consumer")] == expected["truffledata-consumer"]
+        if name == origin:
+            assert parent.parent != Path("/dev/shm")
+            if origin == "disk":
+                assert (directory / "fs").read_text().strip() == "ext2/ext3"
+            continue
+        replicas.append(rows)
         assert parent.parent == Path("/dev/shm")
-        assert str(parent / "truffledata-consumer") in manifest["sha256"]
+        if origin == "text":
+            assert (directory / "fs").read_text().strip() == "tmpfs"
+            hashes = {path: sha for sha, path in
+                      (line.split() for line in (directory / "score.sha256").read_text().splitlines())}
+            for image, sha in expected.items():
+                assert hashes["images/" + image] == sha
+            for driver in ("fixed_work.py", "fixed_profile.py"):
+                assert hashes["tools/bench/" + driver] == digest(ROOT / "tools/bench" / driver)
+        else:
+            assert json.loads(read(directory / "staging.json")) == {
+                "filesystem": "tmpfs", "images": str(parent), "sha256": expected}
         paths.add(parent)
-    assert len(paths) == 2
-    with (HERE / "rss/margins.tsv").open() as stream:
+    assert len(paths) == len(copies)
+    with (HERE / "rss" / report).open() as stream:
         assert list(csv.reader(stream, delimiter="\t"))[1:] == records
-    print("Independent image copies and RSS margins verified")
+    differences = [abs(a[3] - b[3]) for a, b in zip(*replicas, strict=True)]
+    print(origin, "independent copies and RSS margins verified, absolute shifts in reader medians",
+          statistics.median(differences), "KiB typical,", max(differences), "KiB maximum")
+
+
+def check_trial_allocations(directory, cases):
+    allocations = json.loads(read(directory / "allocations.json.gz"))
+    assert allocations.keys() == {meta["name"] for meta in cases}
+    for meta in cases:
+        case = Case(**meta)
+        group = allocations[case.name]
+        assert list(group) == list(case.order(0))
+        for label, item in group.items():
+            assert item["engine"] == label.removesuffix("-before")
+            assert (item["mode"], item["stage"]) == tuple(case.args)
+            assert (item["runtime"], item["rows"], item["checksum"]) == ("svm", 32, case.checksum)
+            assert len(item["java_bytes_per_row"]) == 3 and min(item["java_bytes_per_row"]) >= 0
 
 
 def check_diagnostics():
@@ -124,11 +157,15 @@ def check(directory):
     cases = json.loads(read(expected))["cases"]
     paired = "baseline" in manifest
     if paired:
-        assert len(manifest["cases"]) == 10
+        assert len(manifest["cases"]) == (12 if directory.name == "compact-pair" else 10)
         cases = [c for c in cases if c["name"] in {r["name"] for r in manifest["cases"]}]
         for case in cases:
             case["rivals"] = [case["candidates"][0] + "-before"]
-        before, after = ("base", "tag") if directory.name == "pair" else ("tag", "text")
+        if directory.name == "compact-pair":
+            before, after = "ram1", "compact1"
+            check_trial_allocations(directory, cases)
+        else:
+            before, after = ("base", "tag") if directory.name == "pair" else ("tag", "text")
         baseline = json.loads(read(HERE / before / "manifest.json"))
         confirmation = json.loads(read(HERE / after / "manifest.json"))
         assert manifest["baseline"] == baseline["revision"]
@@ -137,7 +174,7 @@ def check(directory):
     assert manifest["cases"] == cases
     hashes = manifest["sha256"]
     for name, sha in hashes.items():
-        if name.endswith(("/pair.py", "/text-pair.py", "/mapped.py")):
+        if name.endswith(("/pair.py", "/text-pair.py", "/mapped.py", "/repeats.py")):
             assert digest(HERE / Path(name).name) == sha
         elif name.endswith(".py"):
             assert digest(ROOT / "tools/bench" / Path(name).name) == sha
@@ -168,7 +205,7 @@ def check(directory):
                 scores[engine] = row
             rounds.append(scores)
         summary[case.name] = summarize(case, rounds)
-    assert next(rows, None) is None and len(cells) == (20 if paired else 40)
+    assert next(rows, None) is None and len(cells) == (2 * len(cases) if paired else 40)
     assert json.loads(read(directory / "summary.json.gz")) == summary
     for filename, writer in [("scoreboard.tsv", scoreboard), ("winners.tsv", winners)]:
         result = io.StringIO()
@@ -193,10 +230,12 @@ def check_profiles(directory, manifest, raw, cells):
     previous = directory / "fixed_profile.py.gz"
     driver = hashlib.sha256(read(previous)).hexdigest() if previous.exists() else data["harness_sha256"]
     assert rss["harness_sha256"] == driver
-    assert allocations["harness_sha256"] == digest(HERE / "allocation.py")
+    replay = "rss/alloc-replay.py" if directory.name in ("compact1", "compact2") else "allocation.py"
+    assert allocations["harness_sha256"] == digest(HERE / replay)
     assert rss["binary_sha256"] == {k: v for k, v in manifest["sha256"].items() if not k.endswith(".py")}
     assert [allocations["binary_sha256"]] == list(rss["binary_sha256"].values())
-    images = ROOT / "images" / ("text" if directory.name in ("ram1", "ram2") else directory.name)
+    aliases = {"ram1": "text", "ram2": "text", "compact1": "disk", "compact2": "disk"}
+    images = ROOT / "images" / aliases.get(directory.name, directory.name)
     if images.exists():
         for binary, sha in (rss["binary_sha256"] | data["binary_sha256"]).items():
             assert digest(images / Path(binary).name) == sha
@@ -243,8 +282,10 @@ def check_profiles(directory, manifest, raw, cells):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
-    for name in ("base", "pair", "tag", "text-pair", "mapped", "text", "ram1", "ram2"):
+    for name in ("base", "pair", "tag", "text-pair", "mapped", "text", "ram1", "ram2",
+                 "compact-pair", "compact1", "compact2", "disk"):
         check(HERE / name)
     check_mappings()
-    check_replicas()
+    check_replicas("text", ("ram1", "ram2"), "margins.tsv")
+    check_replicas("disk", ("compact1", "compact2"), "compact.tsv")
     check_diagnostics()
