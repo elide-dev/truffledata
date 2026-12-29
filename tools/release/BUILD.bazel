@@ -36,6 +36,9 @@ TRUFFLE_FREE_MODULES = [
     "yaml-jvm",
     "yaml-java",
     "yaml-snakeyaml",
+    "jackson",
+    "kotlinx",
+    "snakeyaml",
     "csv",
     "csv-bindings",
     "csv-native",
@@ -82,6 +85,9 @@ MODULES = [
     "yaml-jvm",
     "yaml-java",
     "yaml-snakeyaml",
+    "jackson",
+    "kotlinx",
+    "snakeyaml",
     "yaml-cells",
     "csv",
     "csv-bindings",
@@ -107,6 +113,9 @@ MODULES = [
 
 # Publication libraries that are not the module's own //<module> target.
 LIBRARIES = {
+    "jackson": "//adapters:jackson",
+    "kotlinx": "//adapters:kotlinx",
+    "snakeyaml": "//adapters:snakeyaml",
     "kdl": ":kdl_library",
     "rkyv-bindings": "//rkyv:bindings",
     "toml-bindings": "//toml:bindings",
@@ -648,6 +657,17 @@ test_suite(
         "dev.elide:truffledata-yaml-java:{version}",
         "org.snakeyaml:snakeyaml-engine:3.2",
     ] if module == "yaml-snakeyaml" else []) + ([
+        "dev.elide:truffledata-yaml:{version}",
+        "dev.elide:truffledata-tape:{version}",
+    ] if module == "snakeyaml" else []) + ([
+        "dev.elide:truffledata-json:{version}",
+        "com.fasterxml.jackson.core:jackson-core:2.23.1",
+        "org.graalvm.sdk:nativeimage:25.7.0-elide.16",
+    ] if module == "jackson" else []) + ([
+        "dev.elide:truffledata-json:{version}",
+        "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.9.0",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.2.0",
+    ] if module == "kotlinx" else []) + ([
         "dev.elide:truffledata-csv:{version}",
         "dev.elide:truffledata-csv-bindings:{version}",
     ] if module in [
@@ -841,6 +861,16 @@ sh_test(
         ":yaml-java_import",
         "@maven//:org_snakeyaml_snakeyaml_engine",
     ] if module == "yaml-snakeyaml" else []) + ([
+        ":yaml_import",
+        ":tape_import",
+    ] if module == "snakeyaml" else []) + ([
+        ":json_import",
+        "@maven//:com_fasterxml_jackson_core_jackson_core",
+        "@maven//:org_graalvm_sdk_nativeimage",
+    ] if module == "jackson" else []) + ([
+        ":json_import",
+        "//adapters:serialization",
+    ] if module == "kotlinx" else []) + ([
         ":csv-bindings_import",
         ":csv_import",
     ] if module in [

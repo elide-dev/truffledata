@@ -101,6 +101,27 @@ public abstract class JsonReader {
     take(Token.NULL);
   }
 
+  /** Consume exactly one value, including nested containers, without building a tree. */
+  public final void skipValue() {
+    int depth = 0;
+    do {
+      Token token = peek();
+      switch (token) {
+        case BEGIN_ARRAY, BEGIN_OBJECT -> depth++;
+        case END_ARRAY, END_OBJECT -> {
+          if (depth == 0) throw new IllegalArgumentException("Expected a value");
+          depth--;
+        }
+        case NAME -> {
+          if (depth == 0) throw new IllegalArgumentException("Expected a value");
+        }
+        case END_DOCUMENT -> throw new IllegalArgumentException("Expected a value");
+        default -> {}
+      }
+      consume(token);
+    } while (depth != 0);
+  }
+
   public final void finish() {
     require(Token.END_DOCUMENT);
   }

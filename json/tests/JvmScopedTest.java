@@ -15,7 +15,10 @@ import dev.elide.truffledata.ExactNumber;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Missing;
 import dev.elide.truffledata.Schema;
+import dev.elide.truffledata.json.JsonCodec;
 import dev.elide.truffledata.json.JsonDecoder;
+import dev.elide.truffledata.json.JsonInput;
+import dev.elide.truffledata.json.JsonReader;
 import dev.elide.truffledata.json.JsonJvm;
 import dev.elide.truffledata.json.JsonMessage;
 import dev.elide.truffledata.json.JsonPlan;
@@ -55,6 +58,30 @@ final class JvmScopedTest {
 
   static byte[] utf8(String source) {
     return source.getBytes(StandardCharsets.UTF_8);
+  }
+
+  @Test
+  void adapterCursorsRespectSlicesAndBorrowLifetime() {
+    assertFalse(JsonInput.usesStaticBackend());
+    byte[] bytes = utf8("[{},[1],true]");
+    try (var input = JsonInput.open(bytes, 4, 3)) {
+      input.reader().skipValue();
+      input.reader().finish();
+    }
+    try (var session = JsonJvm.openSession(library(), dev.elide.truffledata.json.JsonLimits.DEFAULT)) {
+      JsonReader expired = JsonCodec.withReader(session, bytes, reader -> {
+        reader.skipValue();
+        reader.finish();
+        return reader;
+      });
+      assertThrows(IllegalStateException.class, expired::peek);
+      try (var input = JsonInput.open(session, bytes, 4, 3)) {
+        input.reader().beginArray();
+        assertEquals("1", input.reader().nextNumber());
+        input.reader().endArray();
+        input.reader().finish();
+      }
+    }
   }
 
   @Test

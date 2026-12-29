@@ -37,7 +37,7 @@ public final class JsonCodec {
   public static @Nullable Object readTree(byte[] utf8, JsonFormatOptions options) {
     Objects.requireNonNull(utf8);
     Objects.requireNonNull(options);
-    return readTree(decodeUtf8Strict(utf8), options);
+    return readTree(decodeUtf8Strict(ByteBuffer.wrap(utf8)), options);
   }
 
   /** Decodes a JSON text string under {@code options}. */
@@ -56,6 +56,17 @@ public final class JsonCodec {
    */
   public static JsonReader reader(String json) {
     return new TextJsonReader(Objects.requireNonNull(json), STREAM_OPTIONS);
+  }
+
+  /** Strict UTF-8 cursor for callers without a native session. */
+  public static JsonReader reader(byte[] utf8, int offset, int length) {
+    return reader(decodeUtf8Strict(ByteBuffer.wrap(utf8, offset, length)));
+  }
+
+  /** Borrow a cursor over the reusable native arena. No view may escape the callback. */
+  public static <T> T withReader(
+      JsonSession session, byte[] utf8, java.util.function.Function<JsonReader, T> action) {
+    return session.with(utf8, root -> action.apply(new TapeJsonReader(root)));
   }
 
   private static final JsonFormatOptions STREAM_OPTIONS = JsonFormatOptions.STRICT.withMaxDepth(1024);
@@ -125,13 +136,13 @@ public final class JsonCodec {
     return formatTape(value, options).getBytes(StandardCharsets.UTF_8);
   }
 
-  private static String decodeUtf8Strict(byte[] utf8) {
+  private static String decodeUtf8Strict(ByteBuffer utf8) {
     try {
       return StandardCharsets.UTF_8
           .newDecoder()
           .onMalformedInput(CodingErrorAction.REPORT)
           .onUnmappableCharacter(CodingErrorAction.REPORT)
-          .decode(ByteBuffer.wrap(utf8))
+          .decode(utf8)
           .toString();
     } catch (CharacterCodingException malformed) {
       throw new IllegalArgumentException("Invalid UTF-8 in JSON input", malformed);
