@@ -215,6 +215,22 @@ and nested links. Accessors recognize a shared type by identity and check
 other definitions structurally. Nested contracts still require validation.
 Regenerate the Java contracts to pick up definition sharing.
 
+When the schema is known, bind the generated accessor once and read the
+owned record through its public getters. For example, the [consumer
+comparison](../benchmarks/comparison/ConsumerComparison.java) binds
+`google.protobuf.Type` this way.
+
+```java
+var reader = new ComparisonContracts.Access_google$protobuf$Type(MessagePlan.PLAN);
+var row = reader.decode(wire);
+int fieldCount = row.get_fields().size();
+```
+
+The build-time plan saves binding work. The choice between generated
+getters and the shared guest access API affects the read itself. The
+[ARM64 results](../benchmarks/results/arm64-protobuf-20261229/) measure
+both with the same plan.
+
 For small message types the generator can decode a root or a repeated
 length-delimited child straight into a record. A singular child still needs
 merge storage because later occurrences can add fields. The cursor charges

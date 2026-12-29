@@ -1,0 +1,135 @@
+{
+  "revision": "339398c33ddc3fd1159dd3dc844f51818be66b37+0f958d8f359b8f785b06161cf37c2c6407f87aec3303704c50ded58cd672eeab",
+  "sha256": {
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/wide/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/wide/images/truffledata-consumer-macos": "99791307a9ca42a46ce560a27349317e6ee9dffbdf6bd89b59761c76a7a08457",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/wide/images/truffledata-consumer-macos-before": "56349a093c5b79975b24dcea7005db1ef406a2a835916edbb17996fa5fa5c384",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/wide/tools/bench/darwin_work.py": "a1e2a28146b1386e97406d5e23b0d307018a005902c36004bc7324bc91631cd4",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/wide/tools/bench/fixed_work.py": "263d3de37a87f94b5c35816a1997aa45f88d48829e7320086acfc0ed277449c8"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 4,
+  "smoke": false,
+  "skipped": [],
+  "cases": [
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-static",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "sparse-resident",
+      "args": [
+        "sparse",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 3860,
+      "candidates": [
+        "generated-static",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "holdout-sparse-resident",
+      "args": [
+        "holdout-sparse",
+        "resident"
+      ],
+      "iterations": 2048,
+      "checksum": 10371,
+      "candidates": [
+        "generated-static",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-resident",
+      "args": [
+        "large",
+        "resident"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "generated-static",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-256-resident",
+      "args": [
+        "text-ascii-256",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 10495,
+      "candidates": [
+        "generated-static",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-16-resident",
+      "args": [
+        "text-utf8-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2559,
+      "candidates": [
+        "generated-static",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "stock"
+      ]
+    }
+  ],
+  "started": 1798571978.57184,
+  "load": [
+    1.40771484375,
+    1.25390625,
+    1.19482421875
+  ]
+}

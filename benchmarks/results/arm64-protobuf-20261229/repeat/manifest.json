@@ -1,0 +1,65 @@
+{
+  "revision": "339398c33ddc3fd1159dd3dc844f51818be66b37+21e037816d4becf1676ff062f5d407259d08d3fa988bc5529dd781567f126ff9",
+  "sha256": {
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/repeat/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/repeat/images/truffledata-consumer-macos": "3103500b9541e8d4dd02740a76fd4e5db2e6ddc695d4e5f36624a79d8a8d72a7",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/repeat/images/truffledata-consumer-macos-before": "50a0e867b77cd6bce2e27eeaa956dcfa48e39e58b08150270e69e9461c1aa445",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/repeat/tools/bench/darwin_work.py": "1385ea68d5d54f6f39cff0d4da3640de6b962ab889250797a665f5b1a0b9c886",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/repeat/tools/bench/fixed_work.py": "cf2961094c6590bba58cd21eb0376a261a89a5d4f88ab90a36669740046661c7"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 6,
+  "smoke": false,
+  "skipped": [],
+  "cases": [
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-4096-resident",
+      "args": [
+        "text-ascii-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 133375,
+      "candidates": [
+        "generated-host",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-host-before",
+        "generated-getters-before",
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-4096-resident",
+      "args": [
+        "text-utf8-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host",
+        "generated-getters"
+      ],
+      "rivals": [
+        "generated-host-before",
+        "generated-getters-before",
+        "stock"
+      ]
+    }
+  ],
+  "started": 1798572647.5338602,
+  "load": [
+    0.85400390625,
+    1.0849609375,
+    1.13134765625
+  ]
+}
