@@ -702,6 +702,71 @@ class GeneratedGraphTest {
   }
 
   @Test
+  void generatedMixedWidthsValidateEachScalarAndCountTheActualTail() {
+    var plan = model().type(PREFIX + "Sample");
+    // Each group has widths 1, 3, 4. Vary the values on both sides of scalar boundaries.
+    var groups = new StringBuilder();
+    for (int i = 0; i < 128; i++) {
+      groups.append((char) i);
+      groups.appendCodePoint((i % 2 == 0 ? 0xd700 : 0x800) + i);
+      groups.appendCodePoint((i % 2 == 0 ? 0x10ff00 : 0x10000) + i);
+    }
+    // Eight bytes can also hold five UTF-16 units. A partial group may end the field.
+    for (String tail : List.of("", "😀éab", "λ中")) {
+      String text = groups.toString() + tail;
+      byte[] payload = text.getBytes(StandardCharsets.UTF_8);
+      byte[] wire = concat(varint(payload.length), payload);
+      assertEquals(text, new GeneratedInput(plan, wire).string());
+      assertEquals(text, new GeneratedGraphInput(plan, wire).string());
+      long bytes = 2L * text.length();
+      var exact = model(new Limits(1024, 256, 262144, bytes), 8, 2048).type(plan.name());
+      var shortPlan = model(new Limits(1024, 256, 262144, bytes - 1), 8, 2048).type(plan.name());
+      assertEquals(text, new GeneratedGraphInput(exact, wire).string());
+      assertThrows(ContractViolation.class, () -> new GeneratedInput(shortPlan, wire).string());
+    }
+    // Keep every lead and continuation mask intact. Corrupt only the second byte of
+    // ED, F4, E0 and F0 inside the run to encode a surrogate, overflow or overlong scalar.
+    byte[] payload = groups.toString().getBytes(StandardCharsets.UTF_8);
+    byte[] size = varint(payload.length);
+    for (int[] change : new int[][] {{2, 0xa0}, {5, 0x90}, {10, 0x9f}, {13, 0x8f}}) {
+      byte[] wire = concat(size, payload);
+      wire[size.length + 96 * 8 + change[0]] = (byte) change[1];
+      assertThrows(ContractViolation.class, () -> new GeneratedInput(plan, wire).string());
+      assertThrows(ContractViolation.class, () -> new GeneratedGraphInput(plan, wire).string());
+    }
+  }
+
+  @Test
+  void longTextHandlesAllFourByteLayoutsAndLateChanges() {
+    var plan = model().type(PREFIX + "Sample");
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < 64; i++) {
+      text.append((char) (0x80 + i)).append((char) (0x7ff - i));
+      text.append((char) (0x800 + i)).append((char) i);
+      text.append((char) (127 - i)).append('\ufffd');
+      text.appendCodePoint(0x10ffff - i);
+    }
+    // Preserve a valid suffix even when an interior group changes the UTF-16 count.
+    for (String middle : List.of("", "abcd", "éab", "aéé中", "é中中")) {
+      String value = text.substring(0, 480) + middle + text.substring(480);
+      byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+      byte[] wire = concat(varint(bytes.length), bytes);
+      assertEquals(value, new GeneratedGraphInput(plan, wire).string());
+      String decoded = new GeneratedInput(plan, wire).string();
+      Arrays.fill(wire, (byte) 0);
+      assertEquals(value, decoded);
+    }
+    byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
+    for (int offset : new int[] {0, 2, 4, 9, 12}) {
+      byte[] bad = bytes.clone();
+      bad[16 * 60 + offset] = (byte) (offset < 4 ? 0xc1 : 0xff);
+      byte[] wire = concat(varint(bad.length), bad);
+      assertThrows(ContractViolation.class, () -> new GeneratedGraphInput(plan, wire).string());
+      assertThrows(ContractViolation.class, () -> new GeneratedInput(plan, wire).string());
+    }
+  }
+
+  @Test
   void generatedLongTextPreservesScalarsAndRejectsMalformedFinalWords() {
     var plan = model().type(PREFIX + "Sample");
     for (int base = 0; base <= Character.MAX_CODE_POINT; base += 1024) {
