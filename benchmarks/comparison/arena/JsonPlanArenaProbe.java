@@ -147,7 +147,9 @@ public final class JsonPlanArenaProbe {
         if (key.length <= 32 && field.name().chars().noneMatch(c -> c < 32 || c == '"' || c == '\\')) {
           clean |= 1L << i;
           if (key.length > 0) {
-            int bucket = key[0] & 255;
+            int bucket =
+                (31 * Byte.toUnsignedInt(key[0]) + (key.length > 1 ? Byte.toUnsignedInt(key[1]) : 34))
+                    % 256;
             matches[bucket]++;
             ordinals[bucket] = i;
           }

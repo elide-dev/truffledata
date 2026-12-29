@@ -17,6 +17,12 @@ namespace truffledata::json {
 using tape::scalar_kind;
 using tape::scalar_field;
 using tape::record_plan;
+// Mix two raw bytes so names with the same first byte can still hit the cache.
+// A one-byte name is followed by its closing quote. A hit still needs an exact match.
+inline constexpr uint8_t key_prefix(uint8_t first, uint8_t second) {
+  return static_cast<uint8_t>(31u * first + second);
+}
+
 // The schema itself supplies immutable template positions. No result or caller buffer is retained.
 class typed_plan final {
   // Cached key dispatch handles the common case. Small records can scan on a miss.
@@ -24,36 +30,35 @@ class typed_plan final {
   tape::typed_plan plan_;
   std::vector<tape::key_shape_cache::key> keys_;
   bool scalar_ = true;
-  uint8_t first_byte_[256];
+  uint8_t prefix_[256];
   struct record_keys {
     std::vector<tape::key_shape_cache::key> keys;
-    uint8_t first_byte[256];
+    uint8_t prefix[256];
   };
   std::vector<record_keys> children_;
   static void prepare_keys(const record_plan& record,
-                           std::vector<tape::key_shape_cache::key>& keys, uint8_t* first_byte) {
-    std::memset(first_byte, 0xff, 256);
+                           std::vector<tape::key_shape_cache::key>& keys, uint8_t* prefix) {
+    std::memset(prefix, 0xff, 256);
     keys.resize(record.size());
     for (size_t i = 0; i < keys.size(); ++i) {
       const auto& name = record.field(i).name;
       if (name.size() <= 32) keys[i].set(name, 0);
       else keys[i].clean = 0;
       if (keys[i].clean && !name.empty()) {
-        auto& bucket = first_byte[static_cast<uint8_t>(name[0])];
+        auto& bucket = prefix[key_prefix(name[0], name.size() > 1 ? name[1] : '"')];
         bucket = bucket == 0xff ? static_cast<uint8_t>(i) : 0xfe;
       }
     }
   }
   void prepare() {
-    std::memset(first_byte_, 0xff, sizeof first_byte_);
     for (size_t i = 0; i < plan_.size(); ++i) {
       const auto& f = plan_.field(i);
       if (f.repeated || f.kind == scalar_kind::record) scalar_ = false;
     }
-    prepare_keys(plan_.root(), keys_, first_byte_);
+    prepare_keys(plan_.root(), keys_, prefix_);
     children_.resize(plan_.record_count() - 1);
     for (size_t i = 1; i < plan_.record_count(); ++i)
-      prepare_keys(plan_.record(i), children_[i - 1].keys, children_[i - 1].first_byte);
+      prepare_keys(plan_.record(i), children_[i - 1].keys, children_[i - 1].prefix);
   }
  public:
   explicit typed_plan(std::vector<std::vector<scalar_field>> records)
@@ -71,12 +76,12 @@ class typed_plan final {
   const scalar_field& field(size_t i) const { return plan_.field(i); }
   bool scalar() const { return scalar_; }
   const tape::key_shape_cache::key& key(size_t i) const { return keys_[i]; }
-  uint8_t first_byte(uint8_t byte) const { return first_byte_[byte]; }
+  uint8_t prefix(uint8_t byte) const { return prefix_[byte]; }
   const tape::key_shape_cache::key* keys(size_t record) const {
     return record ? children_[record - 1].keys.data() : keys_.data();
   }
-  const uint8_t* first_bytes(size_t record) const {
-    return record ? children_[record - 1].first_byte : first_byte_;
+  const uint8_t* prefixes(size_t record) const {
+    return record ? children_[record - 1].prefix : prefix_;
   }
 };
 using tape::max_plan_depth;
@@ -114,7 +119,7 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
       const record_plan* schema;
       const scalar_field* selected;
       const tape::key_shape_cache::key* keys;
-      const uint8_t* first_bytes;
+      const uint8_t* prefixes;
       size_t slot, parent_slot, first, count, used;
     };
     // A valid plan has <=32 record levels, with at most one array per record hop.
@@ -285,7 +290,7 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
         if (!fresh.array) {
           fresh.schema = &plan_.record(fresh.plan);
           fresh.selected = nullptr;
-          fresh.keys = plan_.keys(fresh.plan); fresh.first_bytes = plan_.first_bytes(fresh.plan);
+          fresh.keys = plan_.keys(fresh.plan); fresh.prefixes = plan_.prefixes(fresh.plan);
           fresh.present = fresh.nulls = 0; fresh.field = fresh.expected = 0;
           fresh.slot = fresh.base;
         }
@@ -342,9 +347,12 @@ class typed_document final : private tape::typed_slots<scalar_slot, record_entry
         if (!state_.frames[state_.depth - 1].schema->size()) return UINT32_MAX;
       } else if (!plan_.size()) return UINT32_MAX;
       if (matches(next)) return key_at(next).length;
+      if (available < 2) return UINT32_MAX;
+      const uint8_t* text = input() + offset;
+      uint8_t probe = key_prefix(text[0], text[1]);
       uint8_t bucket;
-      if constexpr (Nested) bucket = state_.frames[state_.depth - 1].first_bytes[input()[offset]];
-      else bucket = plan_.first_byte(input()[offset]);
+      if constexpr (Nested) bucket = state_.frames[state_.depth - 1].prefixes[probe];
+      else bucket = plan_.prefix(probe);
       if (bucket < 64 && bucket != next && matches(bucket)) return key_at(bucket).length;
       return UINT32_MAX;
     }

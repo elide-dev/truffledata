@@ -28,7 +28,8 @@ final class JsonPlanArena {
         if (cleanKey(key)) {
           clean |= 1L << i;
           if (key.length != 0) {
-            int bucket = Byte.toUnsignedInt(key[0]);
+            int second = key.length == 1 ? '"' : key[1];
+            int bucket = (31 * key[0] + second) & 255;
             dispatch[bucket] = dispatch[bucket] == (byte) 0xff ? (byte) i : (byte) 0xfe;
           }
         }

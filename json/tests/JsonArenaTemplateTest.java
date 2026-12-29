@@ -18,7 +18,7 @@ public final class JsonArenaTemplateTest {
   void preparesOnlySmallPlansAndPreservesRawKeys() {
     var plan = new JsonStaticPlan(
         Schema.of(Field.requiredLong(""), Field.string("é", true, true),
-            Field.requiredLong("a"), Field.requiredLong("ab"), Field.requiredLong("a\n")),
+            Field.requiredLong("ab"), Field.requiredLong("abc"), Field.requiredLong("a\n")),
         Map.of());
     assertNull(plan.template);
     assertNotNull(JsonArenaTemplate.prepare(plan.layout));
@@ -27,7 +27,7 @@ public final class JsonArenaTemplateTest {
     assertArrayEquals("é".getBytes(StandardCharsets.UTF_8), snapshot.fieldPlan_key(1));
     assertEquals(0b11101L, snapshot.recordPlan_requiredMask(0));
     assertEquals(0b01111L, snapshot.recordPlan_cleanMask(0));
-    assertEquals(254, Byte.toUnsignedInt(snapshot.recordPlan_dispatch(0)['a']));
+    assertEquals(254, Byte.toUnsignedInt(snapshot.recordPlan_dispatch(0)[(31 * 'a' + 'b') % 256]));
     assertNotNull(JsonArenaTemplate.prepare(new JsonStaticPlan(Schema.of(), Map.of()).layout));
 
     var fields = new Field[18];

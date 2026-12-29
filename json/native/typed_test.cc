@@ -36,6 +36,21 @@ const scalar_slot& field_slot(const typed_document& d, size_t entry, size_t fiel
 }
 
 void field_lookup() {
+  // Matching the first two raw bytes is only a hint. Test single-byte keys,
+  // prefix collisions, reordered members, escaped spelling and short input.
+  typed_plan lookup(std::vector<scalar_field>{{"a", scalar_kind::int64},
+      {"aa", scalar_kind::int64}, {"abb", scalar_kind::int64}, {"abc", scalar_kind::int64}});
+  typed_document reversed(lookup, R"({"abc":4,"abb":3,"aa":2,"a":1})");
+  typed_document escaped(lookup, R"({"aa":2,"abc":4,"\u0061":1,"abb":3})");
+  for (size_t i = 0; i < 4; ++i) {
+    check(reversed.slot(i).bits == i + 1);
+    check(escaped.slot(i).bits == i + 1);
+  }
+  rejects([&] { typed_document unknown(lookup, R"({"abd":4,"abb":3,"aa":2,"a":1})"); });
+  rejects([&] { typed_document truncated(lookup, R"({"a)"); });
+  rejects([&] { typed_document truncated(lookup, R"({")"); });
+
+
   // Exercise the same exact-name contract on both sides of the small-record cutoff.
   for (size_t count : {16u, 17u}) {
     std::vector<scalar_field> fields{

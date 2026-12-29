@@ -28,6 +28,7 @@ table RecordPlan snapshot=JsonSchema
   field clean_mask type=u64
   field first_field type=u32
   field field_count type=u32
+  # Bucket (31 * first + second) mod 256. Use a closing quote after a one-byte key.
   # Ordinal 0..63, 0xfe for a collision, 0xff for no fast match.
   field dispatch type=bytes max=256
 end
