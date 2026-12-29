@@ -209,6 +209,12 @@ AbstractRow row = projection.borrow(frame);
 
 Use `proto_contract_library` to compile the proto sources. In `static_plan_library` set `format = "protobuf"`, `schema` to the generated contracts class, `message_name` to the fully qualified protobuf message name, and `deps` to the generated contracts target. The holder constructs a descriptor-free `ProtoPlan` with the generated decoder factories and a null language. Its structural limits are `Limits.DEFAULT`. Override `max_depth` and `max_wire_bytes` to set decoding budgets (defaults of 64 levels and 64 MiB).
 
+Generated contracts share their immutable type definitions across models.
+Each `create(...)` call still builds a new model with its own limits, storage
+and nested links. Accessors recognize a shared type by identity and check
+other definitions structurally. Nested contracts still require validation.
+Regenerate the Java contracts to pick up definition sharing.
+
 The three schema examples and the JVM and SVM consumer checks are in [tests/staticplans](../tests/staticplans/BUILD.bazel).
 
 [Paired Native Image timings and allocation measurements](../benchmarks/results/static-plans-20261130/README.md) cover sparse and dense rkyv reads and single-segment Cap’n Proto reads.

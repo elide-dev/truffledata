@@ -118,6 +118,22 @@ class GeneratedGraphTest {
   }
 
   @Test
+  void generatedModelsShareOnlyImmutableDefinitions() {
+    var standard = model().type(PREFIX + "Sample");
+    var restricted = model(Limits.DEFAULT, 1, 1).type(PREFIX + "Sample");
+    assertSame(standard.definition(), restricted.definition());
+    assertNotSame(standard, restricted);
+    assertEquals(32, standard.maxDepth());
+    assertEquals(1, restricted.maxDepth());
+    byte[] wire = {8, 1};
+    var reader = new TruffleDataContracts.Access_truffledata$lossless$Sample(standard);
+    var limited = new TruffleDataContracts.Access_truffledata$lossless$Sample(restricted);
+    var row = reader.decode(wire);
+    assertThrows(ContractViolation.class, () -> limited.decode(wire));
+    assertThrows(ContractViolation.class, () -> restricted.get(row, 0));
+  }
+
+  @Test
   void generatedGraphBindingChecksReachableContractsBeforeDecoding() {
     var root = model().type(PREFIX + "Sample");
     Map<String, ProtoPlan.Type> definitions = new LinkedHashMap<>();
