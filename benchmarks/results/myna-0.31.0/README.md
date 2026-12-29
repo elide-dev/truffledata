@@ -2,6 +2,10 @@
 
 [TruffleData `ee3687c9`](https://github.com/elide-dev/truffledata/commit/ee3687c9363600cb3457d06d4da6a08fd6ed00fe)
 used the [Myna 0.31.0 release commit](https://github.com/elide-dev/myna/commit/976b049acd8d6cf4455ba26c37de65c3072d3ee2).
+The signed [0.31.0 source archive](https://github.com/elide-dev/myna/releases/download/v0.31.0/myna-source-0.31.0.tar.gz)
+matches the measured source tree across all 762 files and their executable bits.
+Its SHA-256 is `3b55030c35cf8d57ddbb3acb1a489cd9ebd3beb77929e222b04eeec5d0152802`.
+
 This was one short confirmation run per host. It measures the updated stack
 against the controls below. A [separate version check](version-check/)
 compared Myna 0.31.0 with 0.30.0 and found no consistent speedup.
