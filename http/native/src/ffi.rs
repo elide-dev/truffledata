@@ -64,14 +64,19 @@ pub unsafe extern "C" fn td_http_index_v1(
         h.minor as u32,
         h.keep_alive as u32,
         status as u32,
-        a.start,
-        a.end,
-        b.start,
-        b.end,
+        u32::from(a.start),
+        u32::from(a.end),
+        u32::from(b.start),
+        u32::from(b.end),
         h.fields.len() as u32,
     ]);
     for (dst, (n, v)) in index[8..].as_chunks_mut::<4>().0.iter_mut().zip(h.fields) {
-        dst.copy_from_slice(&[n.start, n.end, v.start, v.end]);
+        dst.copy_from_slice(&[
+            u32::from(n.start),
+            u32::from(n.end),
+            u32::from(v.start),
+            u32::from(v.end),
+        ]);
     }
     h.bytes.len() as i32
 }

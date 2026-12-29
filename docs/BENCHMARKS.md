@@ -410,10 +410,11 @@ python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --ou
   --tiers --cell full-peak=generated-static,stock
 ```
 
-* `--sweep` runs 4 and 8 inline fields against the original 2 and
-  httparse. On the intact response, each image supplies its own httparse
-  control. `--split` compares the original JSON reader with a conversion
-  library per expression at limits 1 and 3. The manifest records unavailable
+* HTTP uses the four-slot image by default. `--sweep` runs `batch-4` and
+  `batch-8` against `batch-2` and `httparse-4`. On the intact response,
+  each image supplies its own httparse control.
+* `--split` compares the original JSON reader with a conversion library
+  per expression at limits 1 and 3. The manifest records unavailable
   simdjson-java vector support. `--scale` multiplies work equally per group.
 * The [helper](../tools/bench/darwin_counters.c) reads task-wide
   `proc_pid_rusage` instructions and cycles at the two FIFO gates.

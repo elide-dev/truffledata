@@ -17,19 +17,19 @@ from fixed_work import HTTP, ROOT, digest, matrix, run_cases
 
 def resolve(images, suite, label):
     if suite == "http":
-        for slots in ("4", "8"):
+        for slots in ("2", "4", "8"):
             if label in ("batch-" + slots, "httparse-" + slots):
                 return images / ("http-" + slots), label[:-2]
-        return images / "http-2", label
+        return images / "http-4", label
     return images / {"json": "json-comparison-macos", "protobuf": "truffledata-consumer-macos"}[suite], label
 
 
 def variants(case, sweep, split, vector):
     if sweep and case.suite == "http" and case.name != "data-9":
         # Control for changes to executable layout on the close response.
-        rivals = ("batch", "httparse")
+        rivals = ("batch-2", "httparse-4")
         if case.name == "response-106":
-            rivals += ("httparse-4", "httparse-8")
+            rivals += ("httparse-2", "httparse-8")
         return replace(case, candidates=("batch-4", "batch-8"), rivals=rivals)
     if case.name in ("json-generic-ingest", "json-generic-peak"):
         rivals = tuple(r for r in case.rivals if r != "simdjson-java" or vector)
@@ -113,7 +113,7 @@ def main():
         for label in case.order(0):
             files.add(resolve(images, case.suite, label)[0])
     if any(c.suite == "http" for c in cases):
-        for slots in ("2", "4", "8") if args.sweep else ("2",):
+        for slots in ("2", "4", "8") if args.sweep else ("4",):
             check = images / ("head-probe-" + slots)
             subprocess.run([check, "--prepare"], cwd=HTTP, check=True)
             files.add(check)

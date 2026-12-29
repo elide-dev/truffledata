@@ -65,9 +65,11 @@ prefixes. It excludes transport I/O and the Java snapshot API.
 ## Compare inline header capacities
 
 After extracting the Bemo sources, stage three copies of the HTTP benchmark.
-The two-slot control uses the production source unchanged. The other copies
+The four-slot image uses the production source unchanged. The other copies
 change only the inline field count of `Parser` and `Head` together. The source
-digests in `sources.json` include the extracted comparables.
+digests in `sources.json` include the extracted comparables. All three copies
+use 16-bit offsets. To test against the previous two-slot parser with 32-bit
+offsets, build that image from `fd133ce8`.
 
 ```sh
 out=$(mktemp -d)
@@ -80,8 +82,8 @@ done
 Use the same toolchain and build flags for each capacity. Each `--prepare`
 checks the corpus before scoring. Run the three `static-only` probes with
 identical inputs and counts in rotating, reversed pairs. Compare `batch`
-with the two-slot `batch` control on all 18 HTTP/1 cases, including fragmented
-heads and the short GET. Include `httparse` from each matching image on
+from the four-slot image with the two-slot control on all 18 HTTP/1 cases,
+including fragmented heads and the short GET. Include `httparse` from each matching image on
 `response-106`. This comparison includes each parser's header storage and
 destruction costs. Use `target/profile/http-fixed-profile` only for diagnostic
 replays. DATA headers do not use this storage.
