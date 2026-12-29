@@ -145,8 +145,10 @@ def main():
     cases = {c["name"]: Case(**c) for c in manifest["cases"]}
     scores = args.scores / "samples.jsonl"
     times = collections.defaultdict(list)
+    binaries = collections.defaultdict(set)
     for line in scores.read_text().splitlines():
         row = json.loads(line)
+        binaries[row["group"], row["engine"]].add(Path(row["command"][0]).name)
         times[row["group"], row["engine"]].append(row["elapsed_ns"] / row["count"])
     out = args.output.resolve()
     out.mkdir(parents=True)
@@ -159,10 +161,15 @@ def main():
             if label not in case.candidates + case.rivals or len(timings) != manifest["forks"]:
                 parser.error(f"Unknown or incomplete cell {group}={label}")
             score_image, engine = resolve(args.images, case.suite, label)
+            if binaries[group, label] != {score_image.name}:
+                parser.error(f"Score image changed for {group}={label}. Use the runner from the capture.")
             if case.suite == "http":
                 image = score_image.with_name(score_image.name + "-profile")
+            elif case.suite == "protobuf":
+                image = args.images / ("consumer-macos-profile-before" if label.endswith("-before")
+                                       else "consumer-macos-profile")
             else:
-                image = args.images / ("json-macos-profile" if case.suite == "json" else "consumer-macos-profile")
+                image = args.images / "json-macos-profile"
             image = image.resolve()
             if str(image) not in hashes:
                 hashes[str(image)] = digest(image)

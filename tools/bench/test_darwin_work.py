@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 from darwin_profile import compiled_roots, main_thread
-from darwin_work import counters, resolve, variants
+from darwin_work import counters, pair_generated, resolve, variants
 from fixed_work import matrix
 
 
@@ -37,6 +37,23 @@ class DarwinWorkTest(unittest.TestCase):
                 self.assertIn(engine + "-split1" if base == "interop" else engine, case.candidates)
                 self.assertIn(engine + "-split3", case.candidates)
             self.assertEqual(variants(c, False, False, True), c)
+
+    def test_generated_before_and_after(self):
+        for case in matrix():
+            if case.suite != "protobuf":
+                with self.assertRaises(ValueError):
+                    pair_generated(case)
+                continue
+            paired = pair_generated(case)
+            self.assertEqual(paired.order(0)[::-1], paired.order(1))
+            self.assertEqual("stock" in paired.rivals, "stock" in case.rivals)
+            for engine in paired.candidates:
+                label = engine + "-before"
+                self.assertIn(label, paired.rivals)
+                before, name = resolve(Path("images"), case.suite, label)
+                after, current = resolve(Path("images"), case.suite, engine)
+                self.assertEqual((name, current), (engine, engine))
+                self.assertEqual(before.name, after.name + "-before")
 
     def test_counters(self):
         data = dict(instructions=500, cycles=123, peak_rss_kib=10, rss_before_kib=8, rss_after_kib=9,

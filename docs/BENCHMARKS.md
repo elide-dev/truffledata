@@ -416,6 +416,13 @@ python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --ou
 * `--split` compares the original JSON reader with a conversion library
   per expression at limits 1 and 3. The manifest records unavailable
   simdjson-java vector support. `--scale` multiplies work equally per group.
+* To compare generated protobuf code across revisions, save the baseline
+  images as `images/truffledata-consumer-macos-before` and
+  `images/consumer-macos-profile-before` before rebuilding. Run
+  `run_apple_bench --pair-generated --case full-plan-open --case full-resident --case full-peak --forks 12 --output runs/binding`.
+  The `-before` suffix selects the baseline image in scores and diagnostic
+  replays. Compare each engine to its own baseline in `summary.json`.
+  The scoreboard picks the strongest rival in each metric.
 * The [helper](../tools/bench/darwin_counters.c) reads task-wide
   `proc_pid_rusage` instructions and cycles at the two FIFO gates.
   They include system work and a small handshake cost. Linux counts
