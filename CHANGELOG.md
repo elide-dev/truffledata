@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.33.0](https://github.com/elide-dev/truffledata/compare/v0.32.0...v0.33.0) (2026-12-29)
+
+
+### Features
+
+* **grpc:** ship streaming guest services and native message framing ([#238](https://github.com/elide-dev/truffledata/issues/238)) ([7568448](https://github.com/elide-dev/truffledata/commit/7568448ab6de28e2d56187fbeb5e169a4d3b95ec))
+
+
+### Bug Fixes
+
+* **release:** build the signed commit when main advances before dispatch ([#235](https://github.com/elide-dev/truffledata/issues/235)) ([221cbf8](https://github.com/elide-dev/truffledata/commit/221cbf89b0b7cf4eca06791c324011efc5c16139))
+
+
+### Performance Improvements
+
+* **build:** use the prebuilt protobuf compiler for contracts and fixtures ([#233](https://github.com/elide-dev/truffledata/issues/233)) ([32b4613](https://github.com/elide-dev/truffledata/commit/32b46132b6bfeb9d7ff44128606b130bb1a2f025))
+* **ci:** reuse extracted repositories from BuildBuddy ([#232](https://github.com/elide-dev/truffledata/issues/232)) ([84e81bf](https://github.com/elide-dev/truffledata/commit/84e81bf8144ebe9d08b042a4834eef4150bb3954))
+
 ## [0.32.0](https://github.com/elide-dev/truffledata/compare/v0.31.0...v0.32.0) (2026-12-28)
 
 
