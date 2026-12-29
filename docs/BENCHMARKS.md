@@ -335,6 +335,11 @@ Copy `json-fixed-profile` and `consumer-fixed-profile` into the images
 directory alongside the original score executables. Use the same source
 revision and host. Put GraalVM's `jfr` on PATH or pass its absolute path.
 Each `--cell` lists a scored group and the engines to inspect together.
+Use `--all-cells` in place of the `--cell` selections to profile every
+reader and control in the score manifest. It calibrates each profile
+independently, so a slower control can collect useful samples without
+running as many iterations as a faster reader. Both modes keep the
+original score counts for RSS snapshots and hardware counter replays.
 Use a fresh directory per invocation.
 
 ```sh

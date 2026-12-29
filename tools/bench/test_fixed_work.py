@@ -1,12 +1,13 @@
 import io
+import json
 import subprocess
 import tempfile
 import unittest
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
-from fixed_profile import leaf_name, read_memory, run_window
+from fixed_profile import leaf_name, main as profile_main, profile_plan, read_memory, run_window
 from fixed_work import METRICS, counters, matrix, scoreboard, select_cases, summarize, winners
 
 
@@ -144,6 +145,62 @@ class FixedWorkTest(unittest.TestCase):
             checked.return_value = subprocess.CompletedProcess([], 0, stdout, stats.replace("100.00", "50.00"))
             with self.assertRaises(ValueError):
                 run_window(*args)
+
+    def test_all_profiles_calibrate_independently_and_rss_keeps_score_counts(self):
+        cases = select_cases(matrix(), protobuf_confirmation=True)
+        manifest = dict(cases=[asdict(c) for c in cases], forks=4)
+        records = [dict(group=c.name, case=c.name, engine=e, fork=f, checksum=c.checksum,
+                        count=c.iterations * (1 if c.args[-1] == "plan-open" else 32),
+                        elapsed_ns=100_000_000 if e in c.candidates else 600_000_000)
+                   for c in cases for f in range(4) for e in c.order(f)]
+        scored = [(c, e, c.iterations) for c in cases for e in c.order(0)]
+        self.assertEqual(len(scored), 40)
+        self.assertEqual(profile_plan(manifest, records, None, rss_only=True), scored)
+        self.assertEqual(profile_plan(manifest, records, None),
+                         [(c, e, n * (5 if e in c.candidates else 1)) for c, e, n in scored])
+        grouped = profile_plan(manifest, records, ["full-peak=generated-host,stock",
+                                                   "full-peak=stock-interop"])
+        self.assertEqual([(e, n // c.iterations) for c, e, n in grouped],
+                         [("generated-host", 5), ("stock", 5), ("stock-interop", 1)])
+
+    def test_selected_profiles_require_unique_cells_and_complete_forks(self):
+        case = next(c for c in matrix() if c.name == "full-plan-open")
+        manifest = dict(cases=[asdict(case)], forks=4)
+        records = [dict(group=case.name, case=case.name, engine=e, fork=f, checksum=case.checksum,
+                        count=case.iterations, elapsed_ns=100_000_000)
+                   for f in range(4) for e in case.order(f)]
+        pick = "full-plan-open=generated-static"
+        for cells in ([pick, pick], [pick + ",generated-static"], ["unknown=stock"],
+                      ["full-plan-open=stock"], ["full-plan-open"]):
+            with self.assertRaises(ValueError):
+                profile_plan(manifest, records, cells)
+        for invalid in (records[1:], records[1:] + [records[-1]], records + records[:1],
+                        [dict(records[0], fork=4)] + records[1:],
+                        [dict(records[0], checksum=-1)] + records[1:]):
+            with self.assertRaises(ValueError):
+                profile_plan(manifest, invalid, [pick])
+            with self.assertRaises(ValueError):
+                profile_plan(manifest, invalid, None, rss_only=True)
+
+    def test_profile_cli_requires_one_selection_and_a_completed_score_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            argv = ["fixed_profile.py", "--images", folder, "--scores", folder, "--output", folder]
+            for opts, smoke, complete, error in (
+                    ([], False, True, "required"),
+                    (["--all-cells", "--cell", "full-peak=stock"], False, True, "not allowed"),
+                    (["--all-cells"], True, True, "complete scored run"),
+                    (["--all-cells", "--rss-only"], False, False, "complete scored run")):
+                (root / "manifest.json").write_text(json.dumps(dict(smoke=smoke)))
+                if complete:
+                    (root / "complete.json").write_text("{}")
+                else:
+                    (root / "complete.json").unlink()
+                with patch("sys.argv", argv + opts), patch("sys.stderr", new_callable=io.StringIO) as err:
+                    with self.assertRaises(SystemExit) as exit:
+                        profile_main()
+                    self.assertEqual(exit.exception.code, 2)
+                    self.assertIn(error, err.getvalue())
 
     def test_paired_ratios_and_hardest_rival_per_metric(self):
         case = next(c for c in matrix() if c.name == "data-9")

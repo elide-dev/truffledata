@@ -154,6 +154,62 @@ def profile(case, engine, image, iterations, directory, args):
                 top_leaves=leaves.most_common(10), counters_per_item=counters)
 
 
+def profile_plan(manifest, records, cells, rss_only=False):
+    """Validate every selected fork before starting any diagnostic process."""
+    cases = {c["name"]: Case(**c) for c in manifest["cases"]}
+    if not cases or len(cases) != len(manifest["cases"]):
+        raise ValueError("Missing or duplicate score groups")
+    if cells is None:
+        # Calibrate each reader independently. A slow interop control can take
+        # orders of magnitude longer than a typed read of the same retained row.
+        selections = [(c.name, [engine]) for c in cases.values() for engine in c.order(0)]
+    else:
+        selections = []
+        for cell in cells:
+            group, _, names = cell.partition("=")
+            selections.append((group, names.split(",")))
+
+    elapsed = {}
+    for group, engines in selections:
+        for engine in engines:
+            if group not in cases or engine not in cases[group].order(0):
+                raise ValueError(f"Unknown cell {group}={engine}")
+            if (group, engine) in elapsed:
+                raise ValueError(f"Duplicate cell {group}={engine}")
+            elapsed[group, engine] = {}
+
+    forks = manifest["forks"]
+    if not elapsed or forks < 1:
+        raise ValueError("No scored cells")
+    for record in records:
+        group, engine = record["group"], record["engine"]
+        if (group, engine) not in elapsed:
+            if cells is None:
+                raise ValueError(f"Unexpected score for {group}={engine}")
+            continue
+        times = elapsed[group, engine]
+        fork = record["fork"]
+        if type(fork) is not int or not 0 <= fork < forks or fork in times:
+            raise ValueError(f"Invalid or duplicate fork {fork} for {group}={engine}")
+        case = cases[group]
+        case.validate(record, engine, case.iterations)
+        times[fork] = record["elapsed_ns"]
+    for (group, engine), times in elapsed.items():
+        if len(times) != forks:
+            raise ValueError(f"Incomplete scores for {group}={engine}")
+
+    plan = []
+    for group, engines in selections:
+        case = cases[group]
+        iterations = case.iterations
+        if not rss_only:
+            # Explicitly grouped readers retain the same amount of work.
+            fastest = min(statistics.median(elapsed[group, e].values()) for e in engines)
+            iterations *= math.ceil(500_000_000 / fastest)
+        plan.extend((case, engine, iterations) for engine in engines)
+    return plan
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scores", required=True, type=Path)
@@ -162,34 +218,32 @@ def main():
     parser.add_argument("--perf", default="perf")
     parser.add_argument("--jfr", default="jfr")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--cell", action="append", required=True, metavar="GROUP=ENGINE,ENGINE")
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--cell", action="append", metavar="GROUP=ENGINE,ENGINE")
+    selection.add_argument("--all-cells", action="store_true",
+                           help="profile every scored reader with independent calibration")
     args = parser.parse_args()
     manifest = json.loads((args.scores / "manifest.json").read_text())
-    if manifest["smoke"] or not (args.scores / "complete.json").exists():
+    if manifest["smoke"] or not (args.scores / "complete.json").is_file():
         parser.error("Choose a complete scored run")
     if manifest["hostname"] != os.uname().nodename:
         parser.error("Profile on the original host")
+    with (args.scores / "samples.jsonl").open() as scores:
+        try:
+            plan = profile_plan(manifest, map(json.loads, scores), args.cell, args.rss_only)
+        except ValueError as error:
+            parser.error(str(error))
     os.sched_setaffinity(0, {manifest["cpu"]})
-    cases = {c["name"]: Case(**c) for c in manifest["cases"]}
     images = {"json": args.images / "json-fixed-profile", "protobuf": args.images / "consumer-fixed-profile",
               "http": HTTP / "target/profile/http-fixed-profile"}
     if args.rss_only:
         images = {"json": args.images / "json-comparison-v3", "protobuf": args.images / "truffledata-consumer",
                   "http": HTTP / "static-only"}
-    elapsed = collections.defaultdict(list)
-    for line in (args.scores / "samples.jsonl").read_text().splitlines():
-        sample = json.loads(line)
-        elapsed[sample["group"], sample["engine"]].append(sample["elapsed_ns"])
     out = args.output.resolve()
     out.mkdir(parents=True)
     results = {}
     binaries = {}
-    for selection in args.cell:
-        group, names = selection.split("=", 1)
-        case = cases[group]
-        engines = names.split(",")
-        if not set(engines).issubset(case.candidates + case.rivals):
-            parser.error(f"Unknown engine in {selection}")
+    for case, engine, iterations in plan:
         image = images[case.suite].resolve()
         if str(image) not in binaries:
             binaries[str(image)] = digest(image)
@@ -198,21 +252,15 @@ def main():
             if case.suite == "http":
                 validator = HTTP / "target/release/head-probe" if args.rss_only else image.parent / "release/head-probe"
                 checked([validator, "--prepare"], HTTP, os.environ)
-        # Target at least half a second of samples even on the fastest engine.
-        fastest = min(statistics.median(elapsed[group, e]) for e in engines)
-        iterations = case.iterations * math.ceil(500_000_000 / fastest)
+        print(case.name, engine, iterations, flush=True)
+        directory = out / case.name / engine
         if args.rss_only:
-            iterations = case.iterations
-        for engine in engines:
-            print(group, engine, iterations, flush=True)
-            directory = out / group / engine
-            if args.rss_only:
-                directory.mkdir(parents=True)
-                row = memory_window(case, image, engine)
-            else:
-                row = profile(case, engine, image, iterations, directory, args)
-            (directory / "diagnostics.json").write_text(json.dumps(row, indent=2) + "\n")
-            results.setdefault(group, {})[engine] = row
+            directory.mkdir(parents=True)
+            row = memory_window(case, image, engine)
+        else:
+            row = profile(case, engine, image, iterations, directory, args)
+        (directory / "diagnostics.json").write_text(json.dumps(row, indent=2) + "\n")
+        results.setdefault(case.name, {})[engine] = row
     if binaries != {name: digest(Path(name)) for name in binaries}:
         raise ValueError("Profile image changed during capture")
     report = dict(diagnostic_only=True, revision=manifest["revision"], cpu=manifest["cpu"],
