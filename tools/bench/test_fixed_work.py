@@ -7,7 +7,8 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
-from fixed_profile import kernel_samples, leaf_name, main as profile_main, profile_plan, read_memory, run_window
+from fixed_profile import (MissingGuestFrame, kernel_samples, leaf_name, main as profile_main,
+                           profile, profile_plan, read_memory, run_window)
 from fixed_work import METRICS, counters, matrix, scoreboard, select_cases, summarize, winners
 
 
@@ -140,6 +141,34 @@ class FixedWorkTest(unittest.TestCase):
         status = "VmRSS: 12 kB\nVmHWM: 20 kB\nRssAnon: 4 kB\nRssFile: 8 kB\nRssShmem: 0 kB\n"
         with patch.object(Path, "read_text", return_value=status):
             self.assertEqual(read_memory(42)["VmHWM"], 20)
+
+    def test_missing_guest_frame_requires_injected_code_and_one_longer_recording(self):
+        case = next(c for c in matrix() if c.name == "text-varied-4096-resident")
+        with tempfile.TemporaryDirectory() as tmp, patch("fixed_profile.profile_once") as capture:
+            path = Path(tmp)
+
+            def sample(folder):
+                return profile(case, "generated-host", Path("image"), 4096, path / folder, None)
+
+            def miss(case, engine, image, iterations, directory, args):
+                (directory / "jitdump").mkdir()
+                (directory / "jitdump/jitted-1.so").touch()
+                (directory / "perf.data").write_bytes(b"first")
+                raise MissingGuestFrame()
+
+            capture.side_effect = MissingGuestFrame()
+            with self.assertRaises(MissingGuestFrame):
+                sample("no-injection")
+            capture.assert_called_once()
+            capture.reset_mock()
+            capture.side_effect = miss
+            with self.assertRaises(MissingGuestFrame):
+                sample("both-missed")
+            self.assertEqual([call.args[3] for call in capture.call_args_list], [4096, 32768])
+            self.assertEqual((path / "both-missed/missing-guest/perf.data").read_bytes(), b"first")
+            capture.reset_mock()
+            capture.side_effect = lambda *args: miss(*args) if args[3] == 4096 else {"guest_frames": 3}
+            self.assertEqual(sample("retry"), {"guest_frames": 3, "missing_guest_iterations": 4096})
 
     def test_diagnostic_event_groups(self):
         case = next(c for c in matrix() if c.name == "response-106")

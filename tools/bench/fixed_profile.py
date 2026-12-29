@@ -120,8 +120,31 @@ def kernel_samples(flat):
     return sum(int(n) for n in re.findall(r"^\s*[\d.]+%\s+(\d+)\s+.*?\s\[k\]\s", flat, re.M))
 
 
+class MissingGuestFrame(ValueError):
+    """A compiled guest was expected but absent from the sampled stacks."""
+
+
 def profile(case, engine, image, iterations, directory, args):
     directory.mkdir(parents=True)
+    try:
+        return profile_once(case, engine, image, iterations, directory, args)
+    except MissingGuestFrame:
+        # Host decoding can dominate a short recording. Only retry when perf
+        # actually injected JIT code. Keep the original recording for inspection.
+        if not any(directory.glob("jitdump/jitted-*.so")):
+            raise
+        rejected = directory / "missing-guest"
+        rejected.mkdir()
+        for path in list(directory.iterdir()):
+            if path != rejected:
+                path.rename(rejected / path.name)
+        print(case.name, engine, "retrying guest sampling", iterations * 8, flush=True)
+        row = profile_once(case, engine, image, iterations * 8, directory, args)
+        row["missing_guest_iterations"] = iterations
+        return row
+
+
+def profile_once(case, engine, image, iterations, directory, args):
     record = run_window(case, image, engine, iterations, directory, args.perf)
     env = dict(os.environ, LC_ALL="C")
     data = "perf.data"
@@ -149,7 +172,7 @@ def profile(case, engine, image, iterations, directory, args):
     if len(stacks) < 100 or unknown > len(stacks) * 0.05 or not any(len(s) > 2 for s in stacks):
         raise ValueError(f"Insufficient stack visibility in {directory}: {len(stacks)} samples, {unknown} unknown")
     if case.args and case.args[-1] in ("peak", "resident", "heap") and not guest:
-        raise ValueError(f"No compiled guest frames in {directory}")
+        raise MissingGuestFrame(f"No compiled guest frames in {directory}")
     jfr = checked([args.jfr, "summary", "process.jfr"], directory, env).stdout
     (directory / "jfr.txt").write_text(jfr)
     if not re.search(r"jdk.NativeMemoryUsagePeak\s+[1-9]", jfr):
