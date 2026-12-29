@@ -118,14 +118,19 @@ public final class GeneratedGraphInput {
   }
 
   public long varint() {
-    long value = 0;
-    for (int shift = 0; shift < 64; shift += 7) {
+    if (position == limit) throw invalid("Truncated varint");
+    int first = source[position++];
+    return first >= 0 ? first : varintTail(first & 127);
+  }
+
+  private long varintTail(long value) {
+    for (int shift = 7; shift < 64; shift += 7) {
       if (position == limit) throw invalid("Truncated varint");
       int next = source[position++] & 255;
       if (shift == 63 && (next & 254) != 0) throw invalid("Varint overflow");
       value |= (long) (next & 127) << shift;
       if ((next & 128) == 0) {
-        if (shift != 0 && next == 0) discardEncodedSize();
+        if (next == 0) discardEncodedSize();
         return value;
       }
     }
