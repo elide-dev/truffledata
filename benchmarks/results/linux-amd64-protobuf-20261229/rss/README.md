@@ -1,5 +1,10 @@
 # Linux amd64 protobuf RSS consistency
 
+**All 19 groups won on paired medians in all four captures at
+`306248ff`.** Across two disk files and two tmpfs copies, the selected
+readers won 608/608 wall-time and instruction comparisons and 607/608
+peak RSS comparisons. The single miss occurred on a fresh disk transfer.
+
 ## Short repeated fields at `306248ff`
 
 The [decoder change](../compact-pair/) delays list allocation until a
@@ -17,6 +22,7 @@ fresh processes and 152 paired comparisons on each metric.
 | Image location | Time wins | Instruction wins | RSS wins | Median RSS range | Smallest lead |
 |---|---:|---:|---:|---:|---:|
 | [Disk, local copy](../disk/scoreboard.tsv) | 152/152 | 152/152 | 152/152 | 328 KiB | 488 KiB |
+| [Disk, fresh transfer](../transfer/scoreboard.tsv) | 152/152 | 152/152 | 151/152 | 776 KiB | −308 KiB |
 | [tmpfs 1](../compact1/scoreboard.tsv) | 152/152 | 152/152 | 152/152 | 96 KiB | 536 KiB |
 | [tmpfs 2](../compact2/scoreboard.tsv) | 152/152 | 152/152 | 152/152 | 100 KiB | 492 KiB |
 
@@ -29,23 +35,51 @@ from 608 KiB on varied 4 KiB text to 248 KiB on large decode.
 These are observations on one host. File placement, GC and code layout
 can all change an individual margin.
 
-The local disk copy was made about six minutes before launch. Relative
-to the original disk capture, full-resident loop-exit file RSS dropped
-from 51,228 to 38,400 KiB and anonymous RSS rose from 49,716 to 49,804
-KiB. The 12.5 MiB file difference dwarfs the 58 KiB median peak saving
-in the paired trial. Assigning that drop to the decoder would vastly
-overstate the production benefit.
+### The remaining miss
+
+For the [fresh transfer](../transfer/samples.jsonl.gz), the score binary
+was sent with `rsync` immediately before preflight and smoke, matching
+the original disk workflow. RSS wins rose from 146 to 151 and the
+typical range fell from 980 to 776 KiB. All five groups with previous
+misses cleared all eight pairs. In `text-ascii-16-resident` the last
+pair combined TruffleData's highest peak (103,248 KiB) with stock's
+lowest (102,940 KiB). The median lead in that group was 768 KiB.
+The other three captures won every fork in that group.
+
+The separate short-ASCII production replay measured 51,204 KiB of
+anonymous RSS for the reader and 51,248 for stock at loop exit. The
+corresponding file RSS values were 50,932 and 51,924 KiB. This leaves
+little anonymous memory advantage. The snapshot comes from a different
+process, so it cannot establish the exact cause of that fork's loss.
+
+### File placement and peak RSS
+
+The local disk copy was made about six minutes before launch. It and
+the fresh transfer were byte-identical. Their full-resident production
+replays differed by 4 KiB of anonymous RSS and 13,012 KiB of file RSS.
+The paired decoder trial saved 58 KiB of peak RSS in that workload.
+The table separates the scored whole-process peak from the independent
+loop-exit measurements. All values are KiB.
+
+| Full-resident generated reader | Scored median peak | Loop exit | Anonymous | File | Shared |
+|---|---:|---:|---:|---:|---:|
+| Previous transfer | 103,824 | 100,944 | 49,716 | 51,228 | 0 |
+| Local copy | 90,944 | 88,204 | 49,804 | 38,400 | 0 |
+| Fresh transfer | 103,296 | 101,220 | 49,808 | 51,412 | 0 |
+| tmpfs 1 | 90,616 | 88,136 | 49,804 | 2,680 | 35,652 |
+| tmpfs 2 | 90,606 | 88,128 | 49,808 | 2,680 | 35,640 |
 
 ### Capture details
 
 [The runner](../../../../tools/bench/protobuf_rss.py) staged two pairs
 of files. Both score runs finished before profiling began. The
-[staging receipts](../compact1/staging.json) and [second receipt](../compact2/staging.json)
+[first](../compact1/staging.json) and [second](../compact2/staging.json) staging receipts
 record the independent paths and matching production and diagnostic
 hashes. [Java allocations](alloc-replay.py) were replayed on a third
 byte-identical score file after the temporary files were removed.
-The ordinary [disk comparison](../disk/manifest.json) followed on
-the same CPU using the original fixed-work and profiling commands.
+The [local disk copy](../disk/manifest.json) and [fresh transfer](../transfer/manifest.json)
+followed on the same CPU using the original fixed-work and profiling
+commands. Their score and diagnostic image hashes match both tmpfs runs.
 
 The [combined CPU trace](compact-coupling.txt.gz) covers both tmpfs
 runs and their profiles. CPU 36 averaged 99.98% idle over 167 samples.
@@ -54,6 +88,13 @@ and 7,618 JFR execution samples. The profiler extended the stock sparse
 holdout recording on both copies and the generated varied-text recording
 on the first copy to capture compiled guest frames. The original short
 recordings are in the raw archive. No scores were retried.
+
+CPU 36 was idle in all 39 local-copy and 38 fresh-transfer samples.
+Across all four `306248ff` runs the [160 profiles](../profile-coverage.tsv)
+contain 101,323 perf samples, zero unresolved leaves, 13,912 JFR
+execution samples and native memory peak events for every reader.
+There were 152 separate allocation replays. Plan opening has no
+per-row allocation probe.
 
 ## Same executable, different mappings
 

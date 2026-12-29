@@ -1,8 +1,11 @@
 # Linux amd64 protobuf, December 29, 2026
 
 [The RSS follow-up](rss/) measures the short repeated-field decoder
-at `306248ff` on disk and two independent tmpfs copies. It separates
-[paired decoder changes](compact-pair/) from file mapping effects.
+at `306248ff` on two disk files and two independent tmpfs copies.
+Wall time and instructions won 608/608 comparisons each. The one
+RSS miss in 608 comparisons was a 308 KiB gap for short ASCII after
+a fresh transfer. The [paired decoder trial](compact-pair/) measures
+the code change separately from file placement.
 
 ## Original disk comparison
 
