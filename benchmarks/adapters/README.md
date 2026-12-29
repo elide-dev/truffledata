@@ -1,6 +1,6 @@
 # Runtime adapter comparisons
 
-These are paired codec measurements using generated inputs modeled on [Elide runtime at c4098d0a33](https://github.com/elide-dev/runtime/tree/c4098d0a33d13607d73707d30730bf589e57912c). They exclude file access, ZIP handling, downstream indexing, dependency resolution and startup. See the [first capture](../results/adapters-20261229/README.md) for raw measurements and limitations.
+These are paired codec measurements using generated inputs modeled on [Elide runtime at c4098d0a33](https://github.com/elide-dev/runtime/tree/c4098d0a33d13607d73707d30730bf589e57912c). They exclude file access, ZIP handling, downstream indexing, dependency resolution and startup. See the [optimized capture](../results/adapters-20261229-optimized/README.md) and the [first capture](../results/adapters-20261229/README.md) for raw measurements and limitations.
 
 ## Migration candidates
 
@@ -25,3 +25,5 @@ python3 benchmarks/adapters/run.py --summary build/adapter-bench/samples.csv
 Without `--built`, the script builds local release jars and static archives through Bazelisk. It checks the Kotlin plugin and peer library hashes against pinned values or maven_install.json, using the local Maven cache or Maven Central. Use `--built` only while bazel-bin still points at those local outputs. The harness runs the generated Kotlin consumer on the JVM, then compares both implementations on the JVM and Native Image. Each pair checks equal outputs outside timing. A mismatch fails the run.
 
 Both implementations share a process and the same input per case. The harness reuses mappers and generated serializers, writes each completed result to a volatile reference and checks time every eight operations. Each process warms each side for four 60 ms windows, then measures eight pairs of 80 ms windows. First position alternates by round and fork. Three fresh processes per runtime yield 24 pairs per case. Native Image uses O2, compatibility target and no PGO. JSON byte inputs select JsonInputFeature. YAML uses the static backend on Native Image and the Java kernel backed by Engine on JVM.
+
+Each case repeats the same workload. Kotlin writes can reuse verified punctuation and field names. Jackson can reuse field names and, on the static UTF-8 path, a layout learned from a native parse. Each operation still consumes the input and produces new values. These timings include steady-state matches and exclude first-use learning. They do not predict the cost of switching schemas, changing map keys or reading an entire Elide project.
