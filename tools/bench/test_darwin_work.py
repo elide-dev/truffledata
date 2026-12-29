@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 import unittest
 
-from darwin_profile import compiled_roots, main_thread
-from darwin_work import counters, pair_generated, resolve, variants
+from darwin_profile import compiled_roots, main_thread, profile_image
+from darwin_work import counters, pair_engines, pair_generated, resolve, variants
 from fixed_work import matrix
 
 
@@ -54,6 +54,21 @@ class DarwinWorkTest(unittest.TestCase):
                 after, current = resolve(Path("images"), case.suite, engine)
                 self.assertEqual((name, current), (engine, engine))
                 self.assertEqual(before.name, after.name + "-before")
+
+    def test_same_engine_pairs(self):
+        for case in matrix():
+            engine = case.candidates[0]
+            paired = pair_engines(case, [engine])
+            self.assertEqual(paired.rivals, (engine + "-before",) + case.rivals)
+            image, name = resolve(Path("images"), case.suite, engine)
+            before, old = resolve(Path("images"), case.suite, paired.rivals[0])
+            self.assertEqual(old, name)
+            self.assertEqual(before.name, image.name + "-before")
+            self.assertEqual(profile_image(before, case.suite).name,
+                             profile_image(image, case.suite).name + "-before")
+            for invalid in ([], ["unavailable"], [engine, engine]):
+                with self.assertRaises(ValueError):
+                    pair_engines(case, invalid)
 
     def test_counters(self):
         data = dict(instructions=500, cycles=123, peak_rss_kib=10, rss_before_kib=8, rss_after_kib=9,

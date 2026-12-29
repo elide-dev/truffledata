@@ -16,13 +16,14 @@ from fixed_work import HTTP, ROOT, digest, matrix, run_cases
 
 
 def resolve(images, suite, label):
+    if label.endswith("-before"):
+        image, engine = resolve(images, suite, label.removesuffix("-before"))
+        return image.with_name(image.name + "-before"), engine
     if suite == "http":
         for slots in ("2", "4", "8"):
             if label in ("batch-" + slots, "httparse-" + slots):
                 return images / ("http-" + slots), label[:-2]
         return images / "http-4", label
-    if suite == "protobuf" and label.endswith("-before"):
-        return images / "truffledata-consumer-macos-before", label.removesuffix("-before")
     return images / {"json": "json-comparison-macos", "protobuf": "truffledata-consumer-macos"}[suite], label
 
 
@@ -46,6 +47,15 @@ def variants(case, sweep, split, vector):
             return replace(case, candidates=alternatives + extra, rivals=controls + rivals)
         return replace(case, rivals=rivals)
     return case
+
+
+def pair_engines(case, engines):
+    """Run named candidates in both images, preserving the workload's existing rivals."""
+    engines = tuple(engines)
+    if not engines or len(set(engines)) != len(engines) or not set(engines) <= set(case.candidates):
+        raise ValueError(f"Choose distinct candidates from {case.candidates} for {case.name}")
+    controls = tuple(engine + "-before" for engine in engines)
+    return replace(case, candidates=engines, rivals=controls + case.rivals)
 
 
 def pair_generated(case):
@@ -102,8 +112,11 @@ def main():
     group.add_argument("--case", action="append", choices=[c.name for c in matrix()])
     parser.add_argument("--sweep", action="store_true", help="pair HTTP inline capacities 4 and 8 against 2")
     parser.add_argument("--split", action="store_true", help="compare JSON conversion cache controls")
-    parser.add_argument("--pair-generated", action="store_true",
-                        help="pair generated protobuf readers with truffledata-consumer-macos-before")
+    pairing = parser.add_mutually_exclusive_group()
+    pairing.add_argument("--pair-generated", action="store_true",
+                         help="pair generated protobuf readers with truffledata-consumer-macos-before")
+    pairing.add_argument("--pair-engine", action="append",
+                         help="compare this candidate against its -before image (repeatable)")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--forks", type=int, default=8)
     parser.add_argument("--scale", type=int, default=1, help="multiply all work counts equally")
@@ -127,12 +140,20 @@ def main():
             result.check_returncode()
     cases = [variants(replace(c, iterations=c.iterations * args.scale), args.sweep, args.split,
                       not skipped) for c in cases]
+    if args.pair_engine:
+        if args.sweep or args.split:
+            parser.error("Pair the same benchmark across revisions without --sweep or --split")
+        try:
+            cases = [pair_engines(c, args.pair_engine) for c in cases]
+        except ValueError as error:
+            parser.error(str(error))
     files = {images / "darwin_counters", Path(__file__).resolve(), Path(fixed_work.__file__).resolve()}
     for case in cases:
         for label in case.order(0):
             files.add(resolve(images, case.suite, label)[0])
     if any(c.suite == "http" for c in cases):
-        for slots in ("2", "4", "8") if args.sweep else ("4",):
+        capacities = ("2", "4", "8") if args.sweep else ("4",)
+        for slots in capacities + (("4-before",) if args.pair_engine else ()):
             check = images / ("head-probe-" + slots)
             subprocess.run([check, "--prepare"], cwd=HTTP, check=True)
             files.add(check)

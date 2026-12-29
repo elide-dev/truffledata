@@ -423,6 +423,14 @@ python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --ou
   The `-before` suffix selects the baseline image in scores and diagnostic
   replays. Compare each engine to its own baseline in `summary.json`.
   The scoreboard picks the strongest rival in each metric.
+* For a same-engine pair, suffix the older score and profile image names
+  with `-before`. For HTTP, include `head-probe-4-before` so both builds
+  validate the corpus. Repeat `--pair-engine` to select multiple candidates
+  common to every requested case. For example, run
+  `run_apple_bench --pair-engine batch --case response-106 --output runs/response`.
+  The ordinary external rivals run on the current image. Use identical
+  fixtures and toolchains across revisions, including the same
+  `--planned-reader-version` for the planned JSON wrappers.
 * The [helper](../tools/bench/darwin_counters.c) reads task-wide
   `proc_pid_rusage` instructions and cycles at the two FIFO gates.
   They include system work and a small handshake cost. Linux counts
