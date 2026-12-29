@@ -2,11 +2,17 @@ package dev.elide.truffledata.protobuf;
 
 import dev.elide.truffledata.*;
 import java.io.ByteArrayOutputStream;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 
 /** Bounded cursor for generated codecs. It never escapes into the decoded message. */
 public final class GeneratedInput {
+  private static final VarHandle WORD =
+      MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.nativeOrder());
+  private static final long HIGH_BITS = 0x8080808080808080L;
   private static final byte[] EMPTY = new byte[0];
   private final byte[] source;
   private final ProtoPlan plan;
@@ -87,14 +93,37 @@ public final class GeneratedInput {
 
   public String string() {
     int length = length();
-    chargeBytes(2L * utf16Length(source, position, length));
-    String value = new String(source, position, length, StandardCharsets.UTF_8);
+    int units = utf16Length(source, position, length);
+    chargeBytes(2L * units);
+    String value = validatedString(source, position, length, units);
     position += length;
     return value;
   }
 
+  // Every non-ASCII scalar uses fewer UTF-16 units than UTF-8 bytes. After validation
+  // and budget accounting, the ASCII case can copy directly without a second scan.
+  static String validatedString(byte[] source, int start, int count, int units) {
+    return new String(
+        source, start, count, units == count ? StandardCharsets.ISO_8859_1 : StandardCharsets.UTF_8);
+  }
+
   static int utf16Length(byte[] source, int start, int count) {
-    int cursor = start, end = start + count, units = 0;
+    int cursor = start, end = start + count;
+    // Unaligned plain loads stay inside this field. Resume strict decoding at the
+    // first block with a high bit so a split multi-byte sequence is never skipped.
+    while (cursor <= end - 32) {
+      long bits =
+          (long) WORD.get(source, cursor)
+              | (long) WORD.get(source, cursor + 8)
+              | (long) WORD.get(source, cursor + 16)
+              | (long) WORD.get(source, cursor + 24);
+      if ((bits & HIGH_BITS) != 0) break;
+      cursor += 32;
+    }
+    while (cursor <= end - 8 && ((long) WORD.get(source, cursor) & HIGH_BITS) == 0) {
+      cursor += 8;
+    }
+    int units = cursor - start;
     while (cursor < end) {
       int first = source[cursor++] & 255;
       if (first < 128) {
