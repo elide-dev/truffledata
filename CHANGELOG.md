@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.0.0](https://github.com/elide-dev/truffledata/compare/v0.33.0...v1.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **truffle:** separate Truffle-free wire and plan modules from truffledata-truffle
+
+### Features
+
+* **json,protobuf:** drop Gson, add host/editor JsonCodec, subtree JsonPlan, and proto2 extend folding ([82ffe6e](https://github.com/elide-dev/truffledata/commit/82ffe6e6b30da4a134eb12134b986f177e5aee53))
+* package HTTP and share JSON codecs with ProtoJSON ([#242](https://github.com/elide-dev/truffledata/issues/242)) ([7958e4f](https://github.com/elide-dev/truffledata/commit/7958e4fd4417c303574a17e399cbca8975b5cea6))
+* **truffle:** separate Truffle-free wire and plan modules from truffledata-truffle ([d9c1ba8](https://github.com/elide-dev/truffledata/commit/d9c1ba8d3cfebebd4b9d50e8c049023c82683e04))
+
+
+### Bug Fixes
+
+* **samples:** project guest ProtoRow views in gRPC HealthRows and StreamingRows ([29cca06](https://github.com/elide-dev/truffledata/commit/29cca064acb20a2251fc846923af2e66518bbd0b))
+* **truffle,protobuf:** preserve Native Image blocklist and PE graph bounds across split modules ([7afebcd](https://github.com/elide-dev/truffledata/commit/7afebcd63ce993ab84b44dacaa18a73c1d0d373b))
+* **truffle,tape,buffa:** restore SVM boundaries, PE specialization, and coverage contract ([011cfe6](https://github.com/elide-dev/truffledata/commit/011cfe6a11ef20b10ebb23b5815764fe9efacc51))
+* **truffle:** resolve export Javadoc and complete the Bemo sample classpath ([bc59d06](https://github.com/elide-dev/truffledata/commit/bc59d062554f5445a8af8c151fa50a9cf832441f))
+
+
+### Performance Improvements
+
+* **truffle,core,bench:** eliminate native-aot regressions across split row, interop, and batch ingest paths ([1101961](https://github.com/elide-dev/truffledata/commit/11019611be81e05836df59c4a5f3704c1cfcca80))
+
 ## [0.33.0](https://github.com/elide-dev/truffledata/compare/v0.32.0...v0.33.0) (2026-12-29)
 
 
