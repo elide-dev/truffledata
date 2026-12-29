@@ -6,6 +6,8 @@ import org.jspecify.annotations.Nullable;
 public interface RowStorage {
   Object get(int ordinal);
 
+  boolean hasValue(int ordinal);
+
   long getLong(int ordinal);
 
   double getDouble(int ordinal);

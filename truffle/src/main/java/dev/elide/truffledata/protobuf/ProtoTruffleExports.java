@@ -53,6 +53,54 @@ public final class ProtoTruffleExports {
     return type == SlabBytes.class;
   }
 
+  public static int slabArraySize(OwnedArray raw) {
+    return CompilerDirectives.castExact(raw, SlabArray.class).size();
+  }
+
+  public static int slabBytesSize(OwnedArray raw) {
+    return CompilerDirectives.castExact(raw, SlabBytes.class).size();
+  }
+
+  public static Object readSlabBytes(OwnedArray raw, int index) {
+    return CompilerDirectives.castExact(raw, SlabBytes.class).get(index);
+  }
+
+  public static final class SlabBoundary implements SlabMessage.Boundary {
+    public SlabBoundary() {}
+
+    @Override
+    @TruffleBoundary
+    public SlabRow createRow(
+        SlabMessage owner, int type, int record, boolean expanded, int handle) {
+      return owner.createRowDirect(type, record, expanded, handle);
+    }
+
+    @Override
+    @TruffleBoundary
+    public String createText(SlabMessage owner, int header, int handle) {
+      return owner.createTextDirect(header, handle);
+    }
+
+    @Override
+    @TruffleBoundary
+    public OwnedArray createBlob(SlabMessage owner, int header, int handle) {
+      return owner.createBlobDirect(header, handle);
+    }
+
+    @Override
+    @TruffleBoundary
+    public OwnedArray createArray(
+        SlabMessage owner, int type, int ordinal, int list, boolean expanded) {
+      return owner.createArrayDirect(type, ordinal, list, expanded);
+    }
+
+    @Override
+    @TruffleBoundary
+    public Object createUnsigned(SlabMessage owner, int at, long bits) {
+      return owner.createUnsignedDirect(at, bits);
+    }
+  }
+
   @TruffleBoundary
   private static Object readSlabArraySlow(SlabArray array, int index) {
     return array.get(index);

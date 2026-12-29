@@ -298,7 +298,7 @@ public final class YamlComparison {
           counting.sum = 0;
           export.execute((TapeValue) rows[i], counting);
           sum += counting.sum;
-        } else sum += reader.read(TruffleTape.guest((TapeValue) rows[i]));
+        } else sum += reader.read(rows[i]);
       }
       return sum | (CompilerDirectives.inCompiledCode() ? COMPILED : 0);
     }
@@ -319,11 +319,13 @@ public final class YamlComparison {
       var messages = new ArrayList<YamlMessage>();
       try {
         Object[] rows = new Object[ROWS];
+        Object[] guestRows = new Object[ROWS];
         long checksum = 0, walk = 0;
         for (int i = 0; i < ROWS; i++) {
           var message = session.decode(YamlFixture.document(i));
           messages.add(message);
           rows[i] = message.root();
+          guestRows[i] = TruffleTape.guest(message.root());
           checksum += JsonFixture.checksum(i);
           walk += JsonFixture.walkChecksum(i);
         }
@@ -357,16 +359,17 @@ public final class YamlComparison {
             ImageInfo.inImageCode() ? "svm" : "jvm",
             Arrays.toString(sinkBytes));
         for (String mode : List.of("truffledata-yaml-interop", "truffledata-yaml-export")) {
+          Object[] modeRows = mode.equals("truffledata-yaml-export") ? rows : guestRows;
           var root = new GenericReads(mode);
           var target = (OptimizedCallTarget) root.getCallTarget();
           long expected = mode.equals("truffledata-yaml-export") ? walk : checksum;
           for (int attempt = 0; attempt < 8 && !target.isValidLastTier(); attempt++) {
             for (int i = 0; i < 1024; i++)
-              check(((Long) target.call((Object) rows)) & ~COMPILED, expected);
+              check(((Long) target.call((Object) modeRows)) & ~COMPILED, expected);
             target.compile(true);
             target.waitForCompilation();
           }
-          check((Long) target.call((Object) rows), expected | COMPILED);
+          check((Long) target.call((Object) modeRows), expected | COMPILED);
           if (!target.isValidLastTier() || NodeUtil.countNodes(root) > 192)
             throw new AssertionError("Compiled YAML tier/AST gate");
           var bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
@@ -375,7 +378,7 @@ public final class YamlComparison {
           for (int sample = 0; sample < 3; sample++) {
             long before = bean.getThreadAllocatedBytes(Thread.currentThread().threadId());
             for (int i = 0; i < 1024; i++)
-              check((Long) target.call((Object) rows), expected | COMPILED);
+              check((Long) target.call((Object) modeRows), expected | COMPILED);
             bytes[sample] =
                 (bean.getThreadAllocatedBytes(Thread.currentThread().threadId()) - before)
                     / (double) (1024 * ROWS);
@@ -389,7 +392,7 @@ public final class YamlComparison {
               Arrays.toString(bytes));
           messages.get(0).close();
           try {
-            target.call((Object) rows);
+            target.call((Object) modeRows);
             throw new AssertionError("Closed retained YAML accepted");
           } catch (IllegalStateException expectedClosed) {
           }
@@ -399,6 +402,7 @@ public final class YamlComparison {
           var replacement = session.decode(YamlFixture.document(0));
           messages.set(0, replacement);
           rows[0] = replacement.root();
+          guestRows[0] = TruffleTape.guest(replacement.root());
         }
       } finally {
         for (var message : messages) message.close();

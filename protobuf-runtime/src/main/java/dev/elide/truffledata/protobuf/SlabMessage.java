@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.ServiceLoader;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -351,14 +352,38 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return row(type, record, false);
   }
 
+  /** Optional Truffle compilation-boundary hook for slab cache-miss materialization. */
+  public interface Boundary {
+    SlabRow createRow(SlabMessage owner, int type, int record, boolean expanded, int handle);
+
+    String createText(SlabMessage owner, int header, int handle);
+
+    OwnedArray createBlob(SlabMessage owner, int header, int handle);
+
+    OwnedArray createArray(
+        SlabMessage owner, int type, int ordinal, int list, boolean expanded);
+
+    Object createUnsigned(SlabMessage owner, int at, long bits);
+  }
+
+  // Intentional build-time ServiceLoader lookup: resolves the closed-world truffledata-truffle
+  // compilation-boundary provider into a static final constant so Graal PE folds BOUNDARY != null.
+  @SuppressWarnings("TruffleHostValueInImageHeap")
+  private static final @Nullable Boundary BOUNDARY =
+      ServiceLoader.load(Boundary.class, SlabMessage.class.getClassLoader())
+          .findFirst()
+          .orElse(null);
+
   SlabRow row(int type, int record, boolean expanded) {
     int handle =
         record < 0 ? getInt(bytes, (record & ~LAZY_CHILD) + 8) : handle(bytes, record);
     if (cached(handle) instanceof SlabRow row) return row;
-    return createRow(type, record, expanded, handle);
+    return BOUNDARY != null
+        ? BOUNDARY.createRow(this, type, record, expanded, handle)
+        : createRowDirect(type, record, expanded, handle);
   }
 
-  private synchronized SlabRow createRow(int type, int record, boolean expanded, int handle) {
+  synchronized SlabRow createRowDirect(int type, int record, boolean expanded, int handle) {
     if (record < 0) return realize(type, record & ~LAZY_CHILD, handle);
     Object[] values = cache();
     if (values[handle] instanceof SlabRow row) return row;
@@ -373,10 +398,12 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   String text(int header) {
     int handle = stringHandle(bytes, header);
     if (cached(handle) instanceof String text) return text;
-    return createText(header, handle);
+    return BOUNDARY != null
+        ? BOUNDARY.createText(this, header, handle)
+        : createTextDirect(header, handle);
   }
 
-  private synchronized String createText(int header, int handle) {
+  synchronized String createTextDirect(int header, int handle) {
     Object[] values = cache();
     if (values[handle] instanceof String text) return text;
     String text =
@@ -392,10 +419,12 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
   SlabBytes blob(int header) {
     int handle = stringHandle(bytes, header);
     if (cached(handle) instanceof SlabBytes array) return array;
-    return createBlob(header, handle);
+    return BOUNDARY != null
+        ? (SlabBytes) BOUNDARY.createBlob(this, header, handle)
+        : createBlobDirect(header, handle);
   }
 
-  private synchronized SlabBytes createBlob(int header, int handle) {
+  synchronized SlabBytes createBlobDirect(int header, int handle) {
     Object[] values = cache();
     if (values[handle] instanceof SlabBytes array) return array;
     SlabBytes array = new SlabBytes(this, header);
@@ -462,10 +491,12 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
 
   SlabArray array(int type, int ordinal, int list, boolean expanded) {
     if (view(listKey(list, expanded)) instanceof SlabArray found) return found;
-    return createArray(type, ordinal, list, expanded);
+    return BOUNDARY != null
+        ? (SlabArray) BOUNDARY.createArray(this, type, ordinal, list, expanded)
+        : createArrayDirect(type, ordinal, list, expanded);
   }
 
-  private synchronized SlabArray createArray(int type, int ordinal, int list, boolean expanded) {
+  synchronized SlabArray createArrayDirect(int type, int ordinal, int list, boolean expanded) {
     long key = listKey(list, expanded);
     if (view(key) instanceof SlabArray found) return found;
     SlabArray result = new SlabArray(this, type, ordinal, list, expanded);
@@ -473,7 +504,15 @@ public class SlabMessage extends SlabRow implements ProtoMessage {
     return result;
   }
 
-  synchronized Object unsigned(int at, long bits) {
+  Object unsigned(int at, long bits) {
+    Object result = view(-(long) at);
+    if (result != null) return result;
+    return BOUNDARY != null
+        ? BOUNDARY.createUnsigned(this, at, bits)
+        : createUnsignedDirect(at, bits);
+  }
+
+  synchronized Object createUnsignedDirect(int at, long bits) {
     Object result = view(-(long) at);
     if (result == null) {
       result = SlabRow.unsigned(bits);

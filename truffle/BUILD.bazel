@@ -33,6 +33,10 @@ data_java_library(
         "src/main/java/dev/elide/truffledata/truffle/TruffleTape.java",
         "src/main/java/dev/elide/truffledata/truffle/package-info.java",
     ],
+    resource_strip_prefix = "truffle/src/main/resources",
+    resources = [
+        "src/main/resources/META-INF/services/dev.elide.truffledata.protobuf.SlabMessage$Boundary",
+    ],
     deps = [
         "//core",
         "//protobuf-runtime",

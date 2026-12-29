@@ -207,13 +207,15 @@ public final class ProtoPlan {
   public interface StorageLayout {
     AbstractRow create(Object[] values);
 
-    Object get(AbstractRow storage, int ordinal);
+    Object get(Object storage, int ordinal);
 
-    long getLong(AbstractRow storage, int ordinal);
+    long getLong(Object storage, int ordinal);
 
-    double getDouble(AbstractRow storage, int ordinal);
+    double getDouble(Object storage, int ordinal);
 
-    boolean getBoolean(AbstractRow storage, int ordinal);
+    boolean getBoolean(Object storage, int ordinal);
+
+    int durableArraySize(Object value);
   }
 
   /** Factory binding custom row storage per schema in a model. */
@@ -614,7 +616,7 @@ public final class ProtoPlan {
   public Object get(ProtoAccess row, int ordinal) {
     if (row.plan() != this) throw new ContractViolation("Generated plan mismatch");
     if (row instanceof ProtoRow owned && !compactScalars)
-      return directValue((AbstractRow) owned.storage, ordinal);
+      return directValue(owned.storage, ordinal);
     return row.get(ordinal);
   }
 
@@ -625,58 +627,68 @@ public final class ProtoPlan {
         Objects.checkIndex(ordinal, fields.length);
         return owned.scalarUnchecked(ordinal);
       }
-      return directLong((AbstractRow) owned.storage, ordinal);
+      return directLong(owned.storage, ordinal);
     }
     return row.getLong(ordinal);
   }
 
   public double getDouble(ProtoAccess row, int ordinal) {
     if (row.plan() != this) throw new ContractViolation("Generated plan mismatch");
-    if (row instanceof ProtoRow owned && !compactScalars) {
-      AbstractRow stored = (AbstractRow) owned.storage;
-      return layout != null
-          ? layout.getDouble(stored, ordinal)
-          : ((RowStorage) stored).getDouble(ordinal);
+    if (row instanceof ProtoRow owned) {
+      if (!compactScalars) {
+        Object stored = owned.storage;
+        return layout != null
+            ? layout.getDouble(stored, ordinal)
+            : ((RowStorage) stored).getDouble(ordinal);
+      }
+      Object value = owned.get(ordinal);
+      if (value instanceof Double number) return number;
+      throw new ContractViolation("Expected FLOAT64");
     }
-    Object value = get(row, ordinal);
-    if (value instanceof Double number) return number;
-    throw new ContractViolation("Expected FLOAT64");
+    return row.getDouble(ordinal);
   }
 
   public boolean getBoolean(ProtoAccess row, int ordinal) {
     if (row.plan() != this) throw new ContractViolation("Generated plan mismatch");
-    if (row instanceof ProtoRow owned && !compactScalars) {
-      AbstractRow stored = (AbstractRow) owned.storage;
-      return layout != null
-          ? layout.getBoolean(stored, ordinal)
-          : ((RowStorage) stored).getBoolean(ordinal);
+    if (row instanceof ProtoRow owned) {
+      if (!compactScalars) {
+        Object stored = owned.storage;
+        return layout != null
+            ? layout.getBoolean(stored, ordinal)
+            : ((RowStorage) stored).getBoolean(ordinal);
+      }
+      Object value = owned.get(ordinal);
+      if (value instanceof Boolean flag) return flag;
+      throw new ContractViolation("Expected BOOLEAN");
     }
-    Object value = get(row, ordinal);
-    if (value instanceof Boolean flag) return flag;
-    throw new ContractViolation("Expected BOOLEAN");
+    return row.getBoolean(ordinal);
   }
 
   public int getSize(ProtoAccess row, int ordinal) {
     if (row instanceof ProtoRow) {
       Object value = get(row, ordinal);
       if (value instanceof DataArray array) return array.size();
-      return durableArraySize(value);
+      return layout != null ? layout.durableArraySize(value) : durableArraySize(value);
     }
     if (row.plan() != this) throw new ContractViolation("Generated plan mismatch");
     return row.getSize(ordinal);
   }
 
-  private static int durableArraySize(Object value) {
+  public static int durableArraySize(Object value) {
     if (value instanceof OwnedArray array) return array.size();
     throw new ContractViolation("Expected array");
   }
 
-  Object directValue(AbstractRow storage, int ordinal) {
+  @Nullable StorageLayout storageLayout() {
+    return layout;
+  }
+
+  Object directValue(Object storage, int ordinal) {
     if (layout != null) return layout.get(storage, ordinal);
     return ((RowStorage) storage).get(ordinal);
   }
 
-  long directLong(AbstractRow storage, int ordinal) {
+  long directLong(Object storage, int ordinal) {
     if (layout != null) return layout.getLong(storage, ordinal);
     return ((RowStorage) storage).getLong(ordinal);
   }

@@ -2,7 +2,6 @@ package dev.elide.truffledata.truffle;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.TruffleLanguage;
-import dev.elide.truffledata.AbstractRow;
 import dev.elide.truffledata.Limits;
 import dev.elide.truffledata.StaticLayout;
 import dev.elide.truffledata.protobuf.ProtoDescriptors;
@@ -15,37 +14,10 @@ import org.jspecify.annotations.Nullable;
 public final class TruffleProto {
   private TruffleProto() {}
 
-  private record StaticStorage(StaticLayout layout) implements ProtoPlan.StorageLayout {
-    @Override
-    public AbstractRow create(Object[] values) {
-      return layout.create(values);
-    }
-
-    @Override
-    public Object get(AbstractRow storage, int ordinal) {
-      return layout.get((StaticLayout.Record) storage, ordinal);
-    }
-
-    @Override
-    public long getLong(AbstractRow storage, int ordinal) {
-      return layout.getLong((StaticLayout.Record) storage, ordinal);
-    }
-
-    @Override
-    public double getDouble(AbstractRow storage, int ordinal) {
-      return layout.getDouble((StaticLayout.Record) storage, ordinal);
-    }
-
-    @Override
-    public boolean getBoolean(AbstractRow storage, int ordinal) {
-      return layout.getBoolean((StaticLayout.Record) storage, ordinal);
-    }
-  }
-
   /** Storage factory backed by {@link StaticLayout} when {@code language} is non-null, else null. */
   public static ProtoPlan.@Nullable StorageFactory storage(@Nullable TruffleLanguage<?> language) {
     if (language == null) return null;
-    return (schema, limits) -> new StaticStorage(new StaticLayout(language, schema, limits));
+    return (schema, limits) -> new StaticLayout(language, schema, limits);
   }
 
   @TruffleBoundary

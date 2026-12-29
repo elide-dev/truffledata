@@ -217,13 +217,27 @@ public final class GuestViews {
       return true;
     }
 
+    @TruffleBoundary
+    private static int ownedSizeSlow(OwnedArray array) {
+      return array.size();
+    }
+
+    static int ownedSize(OwnedArray exact, Class<? extends OwnedArray> cachedClass) {
+      if (cachedClass == DataArray.class) return ((DataArray) exact).size();
+      if (ProtoTruffleExports.isSlabBytes(cachedClass))
+        return ProtoTruffleExports.slabBytesSize(exact);
+      if (ProtoTruffleExports.isSlabArray(cachedClass))
+        return ProtoTruffleExports.slabArraySize(exact);
+      return ownedSizeSlow(exact);
+    }
+
     @ExportMessage
     static final class GetArraySize {
       @Specialization(guards = "arrayClass(receiver) == cachedClass", limit = "3")
       static long cached(
           GuestOwnedArray receiver,
           @Cached("arrayClass(receiver)") Class<? extends OwnedArray> cachedClass) {
-        return CompilerDirectives.castExact(receiver.array, cachedClass).size();
+        return ownedSize(CompilerDirectives.castExact(receiver.array, cachedClass), cachedClass);
       }
 
       @Specialization(replaces = "cached")
@@ -240,7 +254,8 @@ public final class GuestViews {
           GuestOwnedArray receiver,
           long index,
           @Cached("arrayClass(receiver)") Class<? extends OwnedArray> cachedClass) {
-        int size = CompilerDirectives.castExact(receiver.array, cachedClass).size();
+        int size =
+            ownedSize(CompilerDirectives.castExact(receiver.array, cachedClass), cachedClass);
         return index >= 0 && index < size;
       }
 
@@ -266,13 +281,13 @@ public final class GuestViews {
           @Cached ProjectNode project)
           throws InvalidArrayIndexException {
         OwnedArray exact = CompilerDirectives.castExact(receiver.array, cachedClass);
-        int size = exact.size();
+        int size = ownedSize(exact, cachedClass);
         if (index < 0 || index >= size) throw InvalidArrayIndexException.create(index);
         if (cachedClass == DataArray.class) {
           return project.execute(((DataArray) exact).get((int) index));
         }
         if (ProtoTruffleExports.isSlabBytes(cachedClass)) {
-          return exact.get((int) index);
+          return ProtoTruffleExports.readSlabBytes(exact, (int) index);
         }
         if (ProtoTruffleExports.isSlabArray(cachedClass)) {
           return project.execute(ProtoTruffleExports.readSlabArray(exact, (int) index));

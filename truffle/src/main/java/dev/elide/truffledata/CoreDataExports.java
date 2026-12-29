@@ -437,7 +437,9 @@ final class CoreDataExports {
           int field,
           @Cached("rowClass(row)") Class<? extends AbstractRow> cachedClass) {
         AbstractRow exact = CompilerDirectives.castExact(row, cachedClass);
-        return isRowStorage(cachedClass) ? exact.hasValue(field) : hasSlow(exact, field);
+        return isRowStorage(cachedClass)
+            ? ((RowStorage) exact).hasValue(field)
+            : hasSlow(exact, field);
       }
 
       @Specialization(replaces = "cached")
