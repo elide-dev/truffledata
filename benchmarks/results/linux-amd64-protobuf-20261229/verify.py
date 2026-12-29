@@ -25,7 +25,7 @@ def score_hash(manifest):
     return sha
 
 
-def check_replicas(origin, copies, report):
+def check_replicas(origin, copies, report, deployments=()):
     reference = json.loads(read(HERE / origin / "manifest.json"))
     profile = json.loads(read(HERE / origin / "profiles.json.gz"))
     expected = {
@@ -35,7 +35,7 @@ def check_replicas(origin, copies, report):
     paths = set()
     records = []
     replicas = []
-    for name in (origin, *copies):
+    for name in (origin, *deployments, *copies):
         directory = HERE / name
         manifest = json.loads(read(directory / "manifest.json"))
         raw = read(directory / "samples.jsonl.gz").splitlines()
@@ -51,10 +51,15 @@ def check_replicas(origin, copies, report):
         assert data["binary_sha256"][binary] == expected["consumer-fixed-profile"]
         parent = Path(binary).parent
         assert manifest["sha256"][str(parent / "truffledata-consumer")] == expected["truffledata-consumer"]
-        if name == origin:
+        if name not in copies:
             assert parent.parent != Path("/dev/shm")
             if origin == "disk":
                 assert (directory / "fs").read_text().strip() == "ext2/ext3"
+                assert (directory / "score.sha256").read_text().splitlines() == [
+                    expected["truffledata-consumer"] + "  images/truffledata-consumer",
+                    digest(ROOT / "tools/bench/fixed_work.py") + "  tools/bench/fixed_work.py",
+                ]
+                assert parent.parent.name == name
             continue
         replicas.append(rows)
         assert parent.parent == Path("/dev/shm")
@@ -234,7 +239,7 @@ def check_profiles(directory, manifest, raw, cells):
     assert allocations["harness_sha256"] == digest(HERE / replay)
     assert rss["binary_sha256"] == {k: v for k, v in manifest["sha256"].items() if not k.endswith(".py")}
     assert [allocations["binary_sha256"]] == list(rss["binary_sha256"].values())
-    aliases = {"ram1": "text", "ram2": "text", "compact1": "disk", "compact2": "disk"}
+    aliases = {"ram1": "text", "ram2": "text", "compact1": "disk", "compact2": "disk", "transfer": "disk"}
     images = ROOT / "images" / aliases.get(directory.name, directory.name)
     if images.exists():
         for binary, sha in (rss["binary_sha256"] | data["binary_sha256"]).items():
@@ -283,9 +288,9 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
     for name in ("base", "pair", "tag", "text-pair", "mapped", "text", "ram1", "ram2",
-                 "compact-pair", "compact1", "compact2", "disk"):
+                 "compact-pair", "compact1", "compact2", "disk", "transfer"):
         check(HERE / name)
     check_mappings()
     check_replicas("text", ("ram1", "ram2"), "margins.tsv")
-    check_replicas("disk", ("compact1", "compact2"), "compact.tsv")
+    check_replicas("disk", ("compact1", "compact2"), "compact.tsv", deployments=("transfer",))
     check_diagnostics()
