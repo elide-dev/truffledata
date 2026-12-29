@@ -3,7 +3,8 @@
 [TruffleData `ee3687c9`](https://github.com/elide-dev/truffledata/commit/ee3687c9363600cb3457d06d4da6a08fd6ed00fe)
 used the [Myna 0.31.0 release commit](https://github.com/elide-dev/myna/commit/976b049acd8d6cf4455ba26c37de65c3072d3ee2).
 This was one short confirmation run per host. It measures the updated stack
-against the controls below. There was no paired run against Myna 0.30.0.
+against the controls below. A [separate version check](version-check/)
+compared Myna 0.31.0 with 0.30.0 and found no consistent speedup.
 The HTTP parser uses its own Rust implementation and has no Myna dependency.
 
 | Host | Protobuf | JSON | HTTP/1 | Scored processes | Chart data |
