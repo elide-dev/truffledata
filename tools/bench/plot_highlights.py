@@ -1,0 +1,203 @@
+r"""Render paired Native Image comparisons from the fixed-work harnesses.
+
+  python3 tools/bench/plot_highlights.py benchmarks/results/myna-0.31.0 \
+    docs/images/myna-0.31.0 --measured 2026-12-29 --label 'Myna 0.31.0'
+
+Each platform has separate protobuf, json and http captures. Validate the full
+process stream and recompute every score before choosing the displayed rows.
+"""
+import argparse
+import calendar
+import csv
+import datetime
+import gzip
+import json
+import math
+import os
+from pathlib import Path
+
+from cards import Card, Panel, Row, render
+from fixed_work import Case, METRICS, matrix, summarize
+
+
+PLATFORMS = {'linux-amd64': 'Linux amd64', 'macos-arm64': 'macOS arm64'}
+CASES = {c.name: c for c in matrix()}
+LABELS = {
+    'stock': 'protobuf-java', 'httparse': 'httparse', 'generated-owned': 'Runtime',
+    'simdjson-generic-runtime-plan': 'Runtime',
+    'gson-tree': 'Gson tree', 'jackson-tree': 'Jackson tree', 'fastjson2-tree': 'fastjson2 tree',
+    'dsljson-map': 'DSL-JSON map', 'jsoniter-any': 'jsoniter Any', 'jackson-stream': 'Jackson stream',
+    'simdjson-java': 'simdjson-java',
+}
+FOOTER = ('Bars show process medians. Whiskers span the observed range. Badges use median paired ratios. '
+          'Peak RSS includes startup and warmup.')
+
+
+def validate(manifest, records, summary):
+    """Replay the harness order to reject a missing, duplicated or mismatched process."""
+    forks = manifest['forks']
+    if manifest['smoke'] or forks < 4 or forks % 2:
+        raise ValueError('Expected an even number of scored forks, at least four')
+    samples = iter(records)
+    groups = {}
+    for meta in manifest['cases']:
+        case = Case(**meta)
+        expected = CASES[case.name]
+        if (case.name in groups or case.suite != expected.suite or tuple(case.args) != expected.args
+                or case.checksum != expected.checksum or case.iterations <= 0):
+            raise ValueError(f'Unexpected workload definition for {case.name}')
+        rounds = []
+        for fork in range(forks):
+            row = {}
+            for engine in case.order(fork):
+                s = next(samples, None)
+                if (engine in row or not s or (s['suite'], s['group'], s['fork'], s['engine'])
+                        != (case.suite, case.name, fork, engine)):
+                    raise ValueError(f'Expected {case.name}/{fork}/{engine}')
+                case.validate(s, engine, case.iterations)
+                if (any(not math.isfinite(s[k]) or s[k] <= 0 for k in METRICS)
+                        or s['ns_per_item'] != s['elapsed_ns'] / s['count']
+                        or s['instructions_per_item'] != s['instructions'] / s['count']):
+                    raise ValueError(f'Invalid counters for {case.name}/{fork}/{engine}')
+                row[engine] = s
+            rounds.append(row)
+        if summarize(case, rounds) != summary[case.name]:
+            raise ValueError(f'Summary disagrees with raw samples for {case.name}')
+        groups[case.name] = rounds
+    if next(samples, None) is not None or groups.keys() != summary.keys():
+        raise ValueError('Unexpected samples or groups')
+    return groups
+
+
+def badge(metric, score):
+    ratio = score['td_over_rival']
+    low, high = score['paired_range']
+    tone = 'good' if high < 1 else 'bad' if low > 1 else 'neutral'
+    if metric == 'ns_per_item':
+        factor = f'{max(ratio, 1 / ratio):.2f}'
+        if factor == '1.00':
+            return '1.00× time', 'neutral'
+        return factor + ('× faster' if ratio < 1 else '× slower'), tone
+    change = f'{abs(1 - ratio):.1%}'
+    if change == '0.0%':
+        return '0.0% difference', 'neutral'
+    if metric == 'peak_rss_kib':
+        return change + (' lower' if ratio < 1 else ' higher') + ' peak RSS', tone
+    return change + (' fewer' if ratio < 1 else ' more') + ' instructions', tone
+
+
+def bar(values, label, ours, metric, median):
+    scale = 1024 if metric == 'peak_rss_kib' else 1
+    mid = median / scale
+    digits = 2 if scale > 1 or mid < 100 else 1 if mid < 1000 and metric == 'ns_per_item' else 0
+    return Row(label, mid, min(values) / scale, max(values) / scale, ours, f'{mid:,.{digits}f}')
+
+
+class Capture:
+    def __init__(self, path):
+        self.manifest = json.loads((path / 'manifest.json').read_text())
+        if not (path / 'complete.json').is_file():
+            raise ValueError(f'Incomplete capture in {path}')
+        with gzip.open(path / 'summary.json.gz') as stream:
+            self.summary = json.load(stream)
+        with gzip.open(path / 'samples.jsonl.gz') as stream:
+            self.groups = validate(self.manifest, map(json.loads, stream), self.summary)
+        self.measurements = []
+
+    def panels(self, group, title, engine, label, item):
+        # The fastest measured original control by median elapsed time stays
+        # fixed for all three metrics. Exclude any same-reader revision pairs.
+        controls = self.summary[group][engine]
+        rivals = [name for name in CASES[group].rivals if name in controls]
+        rival = min(rivals, key=lambda name: controls[name]['ns_per_item']['rival'])
+        rounds = self.groups[group]
+        panels = []
+        for metric, name, unit in (
+            ('ns_per_item', 'Time', 'ns per ' + item),
+            ('instructions_per_item', 'Instructions', 'instructions per ' + item),
+            ('peak_rss_kib', 'Peak RSS', 'MiB per process'),
+        ):
+            score = controls[rival][metric]
+            rows = [bar([r[engine][metric] for r in rounds], label, True, metric, score['td']),
+                    bar([r[rival][metric] for r in rounds], LABELS[rival], group.endswith('-plan-open'),
+                        metric, score['rival'])]
+            chip = badge(metric, score)
+            panels.append(Panel(f'{title} · {name}' if title else name, unit, rows, chip=chip))
+            self.measurements.append(dict(
+                revision=self.manifest['revision'], workload=group, metric=metric, paired_forks=len(rounds),
+                reader=engine, control=rival, reader_median=score['td'], control_median=score['rival'],
+                paired_median_ratio=score['td_over_rival'], paired_min=score['paired_range'][0],
+                paired_max=score['paired_range'][1], display=chip[0]))
+        return panels
+
+
+def cards(pb, http, js):
+    yield pb, Card(
+        'protobuf', 'Protobuf', 'Decoding 4 KiB of UTF-8',
+        'Read a google.protobuf.Type message from resident input and consume the result through typed getters. '
+        'Both implementations make one host call per message.',
+        pb.panels('text-utf8-4096-resident', 'Repeated text', 'generated-host', 'TruffleData', 'message') +
+        pb.panels('text-varied-4096-resident', 'Varied text', 'generated-host', 'TruffleData', 'message'),
+        ['The first input repeats an eight-byte block. Varied Unicode exercises the general decoder. '
+         'The generated reader uses a schema-specific contract.', FOOTER], columns=3)
+    yield http, Card(
+        'http', 'HTTP/1', 'The cost of parsing a fragmented response',
+        'Parse the same 1,821-byte response head in one piece or in progressively smaller chunks. '
+        'The measurement excludes networking and body processing.',
+        http.panels('large-1821', 'Intact head', 'batch', 'TruffleData', 'response head') +
+        http.panels('large-32', '32-byte chunks', 'batch', 'TruffleData', 'response head') +
+        http.panels('large-8', '8-byte chunks', 'batch', 'TruffleData', 'response head'),
+        ['TruffleData resumes parsing. The httparse driver starts again on each longer prefix. '
+         'Both receive the same bytes in the same sequence.', FOOTER], columns=3)
+    yield js, Card(
+        'json', 'JSON', 'JSON projection at ingest and on repeated reads',
+        'Compare a typed projection with the fastest measured external reader by median time for each workload. '
+        'Each row uses the same rival for all three metrics.',
+        js.panels('json-generic-ingest', 'Ingest and read', 'simdjson-generic-projected', 'TD projection', 'document') +
+        js.panels('json-generic-peak', 'Retained reads', 'simdjson-generic-projected', 'TD projection', 'document'),
+        ['Ingest includes parsing. Retained reads use a compiled loop over previously prepared documents. '
+         'The typed reader resolves field locations once from a schema.', FOOTER], columns=3)
+    yield pb, Card(
+        'planning', 'TruffleData plans', 'Moving plan construction to build time',
+        'Open a TruffleData plan, then decode and read one record. Compare a generated plan with '
+        'a plan constructed at runtime for the same schema.',
+        pb.panels('full-plan-open', 'Protobuf', 'generated-static', 'Build-time', 'operation') +
+        js.panels('json-generic-plan-open', 'JSON', 'simdjson-generic-static', 'Build-time', 'operation'),
+        ['Protobuf uses a full google.protobuf.Type message. JSON uses one mixed document with a warm guest reader. '
+         'Build-time generation occurs before measurement.', FOOTER], columns=3)
+
+
+def render_platform(results, output, platform, measured, label):
+    captures = [Capture(results / platform / suite) for suite in ('protobuf', 'http', 'json')]
+    manifests = [capture.manifest for capture in captures]
+    cpu_key = 'model name' if platform == 'linux-amd64' else 'machdep.cpu.brand_string'
+    models = [line.split(':', 1)[1].strip() for m in manifests
+              for line in m['cpuinfo'].splitlines() if line.startswith(cpu_key)]
+    if (len(models) != len(manifests) or len(set(models)) != 1
+            or len({(m['hostname'], m['revision'], m.get('cpu'), m['forks']) for m in manifests}) != 1):
+        raise ValueError(f'Inconsistent platform, CPU, host, revision or fork count for {platform}')
+    folder = output / platform
+    folder.mkdir(parents=True, exist_ok=True)
+    for capture, card in cards(*captures):
+        card.eyebrow += '   /   ' + PLATFORMS[platform]
+        card.source = (f'Native Image  ·  {label}  ·  {PLATFORMS[platform]}  ·  {models[0]}  ·  '
+                       f'{capture.manifest["forks"]} paired forks per case  ·  {measured}')
+        for theme in ('light', 'dark'):
+            (folder / f'{card.slug}-{theme}.svg').write_text(render(card, theme))
+    with (folder / 'measurements.tsv').open('w') as stream:
+        writer = csv.DictWriter(stream, fieldnames=captures[0].measurements[0], delimiter='\t', lineterminator='\n')
+        writer.writeheader()
+        for capture in captures:
+            writer.writerows(capture.measurements)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('results', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--measured', required=True, type=datetime.date.fromisoformat)
+    parser.add_argument('--label', required=True)
+    args = parser.parse_args()
+    os.environ['SOURCE_DATE_EPOCH'] = str(calendar.timegm(args.measured.timetuple()))
+    for platform in PLATFORMS:
+        render_platform(args.results, args.output, platform, args.measured, args.label)
