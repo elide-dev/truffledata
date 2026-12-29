@@ -1,5 +1,10 @@
 # Linux amd64 protobuf, December 29, 2026
 
+[The post-rebase measurements](rebased/) cover the rebuilt images on
+`10b77eec`, including the last 16-byte ASCII comparison. The
+[revision map](rebased/commits.tsv) connects earlier evidence to the
+rebased branch.
+
 [The RSS follow-up](rss/) measures the short repeated-field decoder
 at `306248ff` on two disk files and two independent tmpfs copies.
 Wall time and instructions won 608/608 comparisons each. The one
