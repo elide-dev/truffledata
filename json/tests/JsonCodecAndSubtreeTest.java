@@ -161,6 +161,9 @@ class JsonCodecAndSubtreeTest {
     // Default STRICT byte helpers and option/enum value methods.
     byte[] compact = JsonCodec.writeBytes(Map.of("ok", true));
     assertEquals(Map.of("ok", Boolean.TRUE), JsonCodec.readTree(compact));
+    for (var token : JsonReader.Token.values()) {
+      assertSame(token, JsonReader.Token.valueOf(token.name()));
+    }
     assertEquals(2, DuplicateKeyPolicy.values().length);
     assertEquals(DuplicateKeyPolicy.REJECT, DuplicateKeyPolicy.valueOf("REJECT"));
     assertEquals(2, SurrogatePolicy.values().length);

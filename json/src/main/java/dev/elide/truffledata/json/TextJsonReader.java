@@ -5,15 +5,20 @@ import org.jspecify.annotations.Nullable;
 
 /** String input for the tree and streaming APIs. Only the current scalar is materialized. */
 final class TextJsonReader extends JsonReader {
-  private enum State {
-    ROOT, DONE, FIRST_KEY, KEY, VALUE, FIRST_ITEM, ITEM
-  }
+  // One byte per open container. The root starts at zero in a fresh stack.
+  private static final byte ROOT = 0;
+  private static final byte DONE = 1;
+  private static final byte FIRST_KEY = 2;
+  private static final byte KEY = 3;
+  private static final byte VALUE = 4;
+  private static final byte FIRST_ITEM = 5;
+  private static final byte ITEM = 6;
 
   private final String src;
   private final int len;
   private final JsonFormatOptions options;
   private int pos;
-  private State[] stack = new State[16];
+  private byte[] stack = new byte[16];
   private int depth;
   private @Nullable Token token;
   private String text = "";
@@ -23,7 +28,6 @@ final class TextJsonReader extends JsonReader {
     this.src = src;
     this.len = src.length();
     this.options = options;
-    stack[0] = State.ROOT;
   }
 
   @Override
@@ -37,7 +41,7 @@ final class TextJsonReader extends JsonReader {
     switch (expected) {
       case BEGIN_ARRAY, BEGIN_OBJECT -> {
         if (++depth == stack.length) stack = Arrays.copyOf(stack, depth * 2);
-        stack[depth] = expected == Token.BEGIN_ARRAY ? State.FIRST_ITEM : State.FIRST_KEY;
+        stack[depth] = expected == Token.BEGIN_ARRAY ? FIRST_ITEM : FIRST_KEY;
       }
       case END_ARRAY, END_OBJECT -> depth--;
       default -> {}
@@ -63,7 +67,7 @@ final class TextJsonReader extends JsonReader {
 
   private Token scan() {
     skipWhitespace();
-    State state = stack[depth];
+    byte state = stack[depth];
     switch (state) {
       case DONE -> {
         if (pos != len) throw fail("Trailing JSON content");
@@ -71,7 +75,7 @@ final class TextJsonReader extends JsonReader {
       }
       case FIRST_KEY, KEY -> {
         if (match('}')) return Token.END_OBJECT;
-        if (state == State.KEY) {
+        if (state == KEY) {
           if (!match(',')) throw fail("Expected ',' or '}'");
           skipWhitespace();
         }
@@ -79,19 +83,20 @@ final class TextJsonReader extends JsonReader {
         text = readString();
         skipWhitespace();
         if (!match(':')) throw fail("Expected ':' after JSON object key");
-        stack[depth] = State.VALUE;
+        stack[depth] = VALUE;
         return Token.NAME;
       }
       case FIRST_ITEM, ITEM -> {
         if (match(']')) return Token.END_ARRAY;
-        if (state == State.ITEM) {
+        if (state == ITEM) {
           if (!match(',')) throw fail("Expected ',' or ']'");
           skipWhitespace();
         }
-        stack[depth] = State.ITEM;
+        stack[depth] = ITEM;
       }
-      case ROOT -> stack[depth] = State.DONE;
-      case VALUE -> stack[depth] = State.KEY;
+      case ROOT -> stack[depth] = DONE;
+      case VALUE -> stack[depth] = KEY;
+      default -> throw new AssertionError(state);
     }
     if (pos == len) throw fail("Unexpected end of JSON input");
     return switch (src.charAt(pos)) {

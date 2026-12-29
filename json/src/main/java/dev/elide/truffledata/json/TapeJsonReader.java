@@ -8,14 +8,31 @@ import org.jspecify.annotations.Nullable;
 
 /** Forward traversal of a borrowed tape subtree, with one iterator per open container. */
 final class TapeJsonReader extends JsonReader {
-  private sealed interface Frame {
-    @Nullable Frame parent();
+  private abstract static sealed class Frame {
+    final @Nullable Frame parent;
+
+    Frame(@Nullable Frame parent) {
+      this.parent = parent;
+    }
   }
 
-  private record ArrayFrame(@Nullable Frame parent, Iterator<TapeValue> elements) implements Frame {}
+  private static final class ArrayFrame extends Frame {
+    final Iterator<TapeValue> elements;
 
-  private record ObjectFrame(
-      @Nullable Frame parent, Iterator<Map.Entry<TapeValue, TapeValue>> members) implements Frame {}
+    ArrayFrame(@Nullable Frame parent, TapeValue array) {
+      super(parent);
+      elements = array.elements().iterator();
+    }
+  }
+
+  private static final class ObjectFrame extends Frame {
+    final Iterator<Map.Entry<TapeValue, TapeValue>> members;
+
+    ObjectFrame(@Nullable Frame parent, TapeValue object) {
+      super(parent);
+      members = object.members().iterator();
+    }
+  }
 
   private @Nullable Frame frame;
   private TapeValue current;
@@ -48,9 +65,9 @@ final class TapeJsonReader extends JsonReader {
   @Override
   void consume(Token expected) {
     switch (expected) {
-      case BEGIN_OBJECT -> frame = new ObjectFrame(frame, current.members().iterator());
-      case BEGIN_ARRAY -> frame = new ArrayFrame(frame, current.elements().iterator());
-      case END_OBJECT, END_ARRAY -> frame = Objects.requireNonNull(frame).parent();
+      case BEGIN_OBJECT -> frame = new ObjectFrame(frame, current);
+      case BEGIN_ARRAY -> frame = new ArrayFrame(frame, current);
+      case END_OBJECT, END_ARRAY -> frame = Objects.requireNonNull(frame).parent;
       case NAME -> {
         current = Objects.requireNonNull(memberValue);
         memberValue = null;
@@ -62,16 +79,16 @@ final class TapeJsonReader extends JsonReader {
     switch (frame) {
       case null -> token = Token.END_DOCUMENT;
       case ArrayFrame array -> {
-        if (array.elements().hasNext()) {
-          current = array.elements().next();
+        if (array.elements.hasNext()) {
+          current = array.elements.next();
           token = valueToken(current);
         } else {
           token = Token.END_ARRAY;
         }
       }
       case ObjectFrame object -> {
-        if (object.members().hasNext()) {
-          var member = object.members().next();
+        if (object.members.hasNext()) {
+          var member = object.members.next();
           current = member.getKey();
           memberValue = member.getValue();
           token = Token.NAME;
