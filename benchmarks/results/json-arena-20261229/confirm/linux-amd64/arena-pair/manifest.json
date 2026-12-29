@@ -1,0 +1,55 @@
+{
+  "revision": "2cdd94ca9eb53e91c64ee4caa132cdfccf27fd84",
+  "before": "ee03063f7e568edf0a7f07f2adf8c1911ac547a4",
+  "sha256": {
+    "arena_pair.py": "af14362536c89151f2f80fef1d869de760451ee93bf4a408f292de3d970cb8d0",
+    "tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "images/json-comparison-v3": "09995f13088f3b198fb559674267680dd277f6b435fa6a6305f79c1ff1ab748d",
+    "after/json-comparison-v3": "9362ab05c5c540f3db6303c0d66d9a1d0090a713e919648eaeb5bceb3ca8a12c"
+  },
+  "kernel": "7.0.0-56-generic",
+  "cpuinfo": "model name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores",
+  "cpu": 12,
+  "forks": 8,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 131072,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before"
+      ]
+    }
+  ],
+  "started": 1798587414.1447134,
+  "load": [
+    0.2744140625,
+    0.22314453125,
+    0.361328125
+  ],
+  "original_samples_sha256": "391996289a2656146ab500c0c6df88bf08def1f540cf0d119823f3b8d899f037",
+  "samples_sha256": "6acda9601885f5420d074fe461ba71436a95b293a8b24298e60b1bab9ca6f343"
+}

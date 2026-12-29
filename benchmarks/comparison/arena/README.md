@@ -6,11 +6,11 @@ The mixed fixture opens a static JSON plan and decodes one document. In the
 an already-bound plan avoids those calls. This experiment targets the cost
 when a fresh thread-confined binding is needed.
 
-The [Myna declaration](json_plan.seam) stores a closed record graph, field
+The [Myna declaration](../../../json/native/json_plan.seam) stores a closed record graph, field
 contracts, UTF-8 keys, required and clean masks and 256 dispatch buckets
 per record. The mixed schema takes 1,264 bytes. Row zero is the root.
-The writer checks graph depth and cycles. Only the private, image-built
-fixture is bound. Myna's structural checks alone cannot establish the JSON
+The writer checks graph depth and cycles. The compatibility probe binds
+its private, image-built fixture. Myna's structural checks alone cannot establish the JSON
 contracts for arbitrary input. A future native consumer would have to use
 bounded key loads or explicitly pad the key data for vector loads.
 
@@ -55,5 +55,9 @@ process. Each change is the median of the four ratios against static.
 The already-open case does less work and only measures the cost of reuse.
 In [separate diagnostic replays](bridge/profiles.json), the arena field cursor
 spent 50 of 853 samples retrieving its row. Per-open pointer validation
-spent another 131 samples checking columns in the pointer run. Move both
-operations to image generation before considering a production path.
+spent another 131 samples checking columns in the pointer run.
+The [follow-up measurements](../../results/json-arena-20261229/)
+cover the production binder, which prepares descriptor words during
+image generation. The `static` control in this probe still uses the
+original unmanaged descriptors. The `template` mode follows the current
+production binder.

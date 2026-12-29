@@ -1,0 +1,74 @@
+{
+  "revision": "ee03063f7e568edf0a7f07f2adf8c1911ac547a4",
+  "before": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe",
+  "sha256": {
+    "arena_pair.py": "4bd9086471ec8fc883b2227c4c7c3e35fc1516868c34dcc24ef5baf978d36383",
+    "tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "images/json-comparison-v3": "b631e15dc26bb19ca3159656bec720a120e7ab3c942cc2138a486aadbcb902a9",
+    "after/json-comparison-v3": "09995f13088f3b198fb559674267680dd277f6b435fa6a6305f79c1ff1ab748d"
+  },
+  "kernel": "7.0.0-56-generic",
+  "cpuinfo": "model name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores",
+  "cpu": 12,
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected",
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before",
+        "simdjson-generic-static-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 32768,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before",
+        "simdjson-generic-runtime-plan-before"
+      ]
+    }
+  ],
+  "started": 1798586753.8626194,
+  "load": [
+    0.052734375,
+    0.1337890625,
+    0.5234375
+  ],
+  "original_samples_sha256": "4e29788174f2a90fbfc9849324ead6d2d6896b5571639ca104285f5cab0d5cdb",
+  "samples_sha256": "870cb8e3bf6ec7de4a00a9eb6c1e6a9bc05707ebf3ccb63c6de97a31c3ddc205"
+}

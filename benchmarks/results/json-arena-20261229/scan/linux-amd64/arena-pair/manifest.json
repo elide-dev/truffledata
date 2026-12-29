@@ -1,0 +1,74 @@
+{
+  "revision": "3c5a6d36d0455a86d8757a0b7bf5a0ef27052a54",
+  "before": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe",
+  "sha256": {
+    "arena_pair.py": "4bd9086471ec8fc883b2227c4c7c3e35fc1516868c34dcc24ef5baf978d36383",
+    "tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "images/json-comparison-v3": "b631e15dc26bb19ca3159656bec720a120e7ab3c942cc2138a486aadbcb902a9",
+    "after/json-comparison-v3": "0a53c3d972504a500d5d7a4721c8e7d5c05c1be609b1357cb3c6fd618be08212"
+  },
+  "kernel": "7.0.0-56-generic",
+  "cpuinfo": "model name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores",
+  "cpu": 12,
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected",
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before",
+        "simdjson-generic-static-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 32768,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before",
+        "simdjson-generic-runtime-plan-before"
+      ]
+    }
+  ],
+  "started": 1798586554.1837707,
+  "load": [
+    0.103515625,
+    0.18896484375,
+    0.634765625
+  ],
+  "original_samples_sha256": "92a89fbbbe17efd0458b8581c69d61ca2596cb88c3a7bd6b350e993a6a0d6f84",
+  "samples_sha256": "26e5dcc35ef8c3550c1b709e2c7b29f6cdc3738441745d0b204d9254c1ebcd75"
+}

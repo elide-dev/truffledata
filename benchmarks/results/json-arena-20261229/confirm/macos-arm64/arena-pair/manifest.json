@@ -1,0 +1,58 @@
+{
+  "revision": "2cdd94ca9eb53e91c64ee4caa132cdfccf27fd84",
+  "before": "ee03063f7e568edf0a7f07f2adf8c1911ac547a4",
+  "sha256": {
+    "arena_pair.py": "af14362536c89151f2f80fef1d869de760451ee93bf4a408f292de3d970cb8d0",
+    "tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "tools/bench/darwin_work.py": "7846e45a8fc57ddd2d0434c2f26b2df9012fc3524db0437aa8c8aec8a216b079",
+    "images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "after/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "images/json-comparison-macos": "ec5bde27a99558aaaca49e80101f74231a7f7b110c2e8230b511bb633c06cb16",
+    "after/json-comparison-macos": "7d05a4860b539b4ba20f8f04cdaefff0a33b9a7066faedac2db2c0e6e87ace21"
+  },
+  "kernel": "27.3.0",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra",
+  "cpu": null,
+  "forks": 8,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 131072,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before"
+      ]
+    }
+  ],
+  "started": 1798587426.981506,
+  "load": [
+    1.140625,
+    1.13916015625,
+    1.5068359375
+  ],
+  "original_samples_sha256": "fb9c334e4b04050c769f7262fa1a8631553e32eb6010c90ccb27c830d1cff168",
+  "samples_sha256": "17bad616c2a4018dc9de324caf1c405c043be95427efa8492cb886604a3b280d"
+}
