@@ -1,0 +1,34 @@
+load("@rules_java//java:defs.bzl", "java_library")
+load("//bazel:java.bzl", "data_java_library")
+
+java_library(
+    name = "bindings",
+    srcs = ["//grpc/native:java_bindings"],
+    resource_strip_prefix = "grpc/native/generated",
+    resources = ["//grpc/native:generated/META-INF/native-image/dev.elide.myna/dev.elide.truffledata.grpc.generated.GrpcNative/native-image.properties"],
+    visibility = [
+        "//bazel:__pkg__",
+        "//tools/release:__pkg__",
+    ],
+    deps = [
+        "//bazel:myna_compiler_sdk",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+    ],
+)
+
+data_java_library(
+    name = "grpc",
+    srcs = glob(["src/main/java/**/*.java"]),
+    resources = ["src/main/resources/META-INF/native-image/dev.elide.truffledata/truffledata-grpc/native-image.properties"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":bindings",
+        "//core",
+        "//protobuf-runtime",
+        "@maven//:io_grpc_grpc_api",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)

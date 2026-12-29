@@ -17,23 +17,18 @@ Watch NOT_SERVING
 Watch SERVING
 ```
 
-[HealthRows.java](HealthRows.java) compiles the request and response plans once
-per server. Each generated method's `toBuilder` preserves the RPC name, cardinality
-and schema metadata. The new service descriptor and both handler registrations
-use the same rebuilt method instances. Only these two RPCs are implemented.
+[HealthRows.java](HealthRows.java) registers JavaScript handlers for Check and
+Watch with the [reusable server adapter](../../docs/GRPC.md). It compiles the
+service plan once and uses a serialized executor with host access disabled.
+The server and request plan enforce a 64 KiB message limit. The tests cover
+malformed input, cancellation, backpressure and native input lease release.
 
-Netty caps each inbound message at 64 KiB (65,536 protobuf bytes). The request
-marshaller also bounds its read to that limit plus one overflow byte. Oversize
-requests return `RESOURCE_EXHAUSTED`. The adapter calls `requests.decode(bytes)`
-inside the RPC so it can report malformed protobuf through `onError` as
-`INVALID_ARGUMENT`. Throwing from the server parser can lose that status.
-
-Both handlers take a `ProtoRow` and a `StreamObserver<ProtoRow>`. The decoded
-request owns its data and every update is a separate immutable row. No callback
-depends on the input stream staying open. Sending allocates an encoded byte array
-with `responses.encode(row)`. Other transports can call the same plan methods
-on protobuf payloads and supply their own framing and limits. All grpc-java
-dependencies stay in the test-only sample.
+[StreamingRows.java](StreamingRows.java) adds Collect and Chat. The loopback
+checks include an empty upload and two replies before client half-close.
+To exercise all four shapes on grpc-java with Bemo sockets and on Bemo's
+native HTTP/2 stack, install Maven and OpenSSL with `-addext` and run
+`samples/grpc/bemo/run.sh jvm` or `samples/grpc/bemo/run.sh native`.
+The latter builds a Native Image with Bemo and the gRPC framing crate statically linked.
 
 ## Keeping a generated server
 
@@ -53,8 +48,7 @@ public void check(HealthCheckRequest request, StreamObserver<HealthCheckResponse
 
 Here `lookupStatus` is application logic. grpc-java has already parsed the
 generated request before this callback runs. The direct row handlers in the
-sample instead decode the payload once and send rows through the response
-marshaller.
+sample instead decode the payload once and encode owned replies with the response plan.
 
 ## Embedding with native buffers
 

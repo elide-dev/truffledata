@@ -1,0 +1,17 @@
+[workspace]
+[package]
+name="head-probe"
+version="0.1.0"
+edition="2024"
+publish = false
+[dependencies]
+truffledata-http = { path = "../../http/native", default-features = false }
+n24={ package="ntex-httparse",git="https://github.com/elide-tools/ntex-httparse",rev="a5abe845043849ca64c058322d4381110cf23d06" }
+n25={ package="ntex-httparse",git="https://github.com/elide-tools/ntex-httparse",rev="3cffe14a89fb1a22674ff6ced779eded56170546" }
+httparse="=1.10.1"
+h2={version="=0.4.21",features=["unstable"]}
+[profile.release]
+lto="thin"
+codegen-units=1
+[lib]
+crate-type=["staticlib"]

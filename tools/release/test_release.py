@@ -82,7 +82,7 @@ class PublicationTest(unittest.TestCase):
                 if module in ('rkyv', 'rkyv-bindings'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                     expected.add('dev.elide:truffledata-' + ('cells' if module == 'rkyv-bindings' else 'rkyv-bindings'))
-                if module in ('toml', 'toml-bindings', 'arrow', 'arrow-bindings'):
+                if module in ('toml', 'toml-bindings', 'arrow', 'arrow-bindings', 'grpc', 'grpc-bindings'):
                     expected.update(('org.graalvm.sdk:nativeimage', 'org.graalvm.sdk:word'))
                 if module == 'arrow':
                     expected.add('dev.elide:truffledata-arrow-bindings')
@@ -90,6 +90,8 @@ class PublicationTest(unittest.TestCase):
                     expected.update(('dev.elide:truffledata-tape', 'dev.elide:truffledata-toml-bindings'))
                 if module == 'protobuf':
                     expected.update(('com.google.protobuf:protobuf-java', 'com.google.protobuf:protobuf-java-util', 'dev.elide:truffledata-protobuf-runtime'))
+                if module == 'grpc':
+                    expected.update(('io.grpc:grpc-api', 'dev.elide:truffledata-protobuf-runtime', 'dev.elide:truffledata-grpc-bindings'))
                 if module == 'protobuf-runtime':
                     expected.update(('com.google.code.gson:gson', 'org.graalvm.polyglot:polyglot'))
                 if module in ('protobuf-buffa', 'protobuf-buffa-bindings', 'protobuf-buffa-cells'):
@@ -179,6 +181,14 @@ class PublicationTest(unittest.TestCase):
                 if module != 'bom':
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         jars[module] = {n for n in jar.namelist() if not n.endswith('/')}
+                if module == 'grpc':
+                    for name in ('GrpcFrames', 'GrpcServices', 'GrpcHttp2'):
+                        self.assertIn('dev/elide/truffledata/grpc/' + name + '.class', jars[module])
+                    self.assertIn('META-INF/native-image/dev.elide.truffledata/truffledata-grpc/native-image.properties',
+                                  jars[module])
+                if module == 'grpc-bindings':
+                    for name in ('GrpcNative', 'GrpcNativeFFM', 'GrpcNativeOwnership'):
+                        self.assertIn('dev/elide/truffledata/grpc/generated/' + name + '.class', jars[module])
                 if module == 'arrow':
                     self.assertIn('META-INF/LICENSE-arrow-native', jars[module])
                     for name in ('Arrow', 'ArrowBatch', 'ArrowColumn', 'ArrowVector', 'FfmArrow', 'SvmArrow'):
@@ -380,7 +390,7 @@ class PublicationTest(unittest.TestCase):
                 self.assertEqual(musl, {'-linux-x86_64-musl.a', '-linux-aarch64-musl.a'})
             else:
                 self.assertEqual(musl, set())
-            self.assertEqual('-native.h' in suffixes, module in ('protobuf-buffa', 'csv-native'))
+            self.assertEqual('-native.h' in suffixes, module in ('protobuf-buffa', 'csv-native', 'grpc'))
         self.assertEqual(artifact_suffixes('yaml', ('linux-aarch64-musl',)), ('.pom', '.jar', '-sources.jar', '-javadoc.jar', '.module', '-linux-aarch64-musl.a'))
         self.assertEqual(artifact_suffixes('json', ('linux-aarch64-musl',)), ('.pom', '.jar', '-sources.jar', '-javadoc.jar', '.module'))
 

@@ -6,6 +6,9 @@ contexts, handler lookup, scheduling, deadlines, cancellation and flow control.
 See the [grpc-java and native-buffer examples](../samples/grpc/) and
 [Elide runtime integration](https://github.com/elide-dev/runtime/issues/3958).
 
+The [gRPC adapter guide](GRPC.md) describes reusable server bindings,
+Bemo integration and the native message boundary.
+
 ## Bind once at registration
 
 With `truffledata-protobuf-runtime`, load a serialized FileDescriptorSet

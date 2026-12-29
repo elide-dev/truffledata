@@ -29,6 +29,7 @@ repositories {
 }
 configurations {
     arrowNative
+    grpcNative
     rkyvNative
     tomlNative
 }
@@ -36,12 +37,14 @@ dependencies {
     implementation platform('dev.elide:truffledata-bom:' + coordinates.version)
     implementation 'dev.elide:truffledata-core'
     implementation 'dev.elide:truffledata-arrow'
+    implementation 'dev.elide:truffledata-grpc'
     implementation 'dev.elide:truffledata-cbor'
     implementation 'dev.elide:truffledata-kdl'
     implementation 'dev.elide:truffledata-capnp'
     implementation 'dev.elide:truffledata-rkyv'
     implementation 'dev.elide:truffledata-toml'
     arrowNative("dev.elide:truffledata-arrow:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }
+    grpcNative("dev.elide:truffledata-grpc:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }
     rkyvNative("dev.elide:truffledata-rkyv:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }
     tomlNative("dev.elide:truffledata-toml:${coordinates.version}:${coordinates.classifier}@${coordinates.extension}") { transitive = false }
 }
@@ -51,6 +54,12 @@ tasks.register('readArrow', JavaExec) {
     mainClass = 'ArrowConsumer'
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     doFirst { args configurations.arrowNative.singleFile.absolutePath }
+}
+tasks.register('readGrpc', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'GrpcConsumer'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    doFirst { args configurations.grpcNative.singleFile.absolutePath }
 }
 tasks.register('readFormats', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
@@ -77,11 +86,11 @@ tasks.register('readToml', JavaExec) {
     dependencies.add(kind, 'dev.elide:truffledata-core:' + coordinates.version)
 }
 tasks.register('verifyMetadata') {
-    dependsOn 'run', 'readFormats', 'readToml', 'readArrow'
+    dependsOn 'run', 'readFormats', 'readToml', 'readArrow', 'readGrpc'
     doLast {
         def paths = [configurations.compileClasspath, configurations.sources, configurations.javadoc,
-                     configurations.tomlNative, configurations.arrowNative]
-            .collectMany { it.files }.findAll { it.name ==~ /truffledata-(core|toml|arrow)-.*/ }
+                     configurations.tomlNative, configurations.arrowNative, configurations.grpcNative]
+            .collectMany { it.files }.findAll { it.name ==~ /truffledata-(core|toml|arrow|grpc)-.*/ }
         file('resolved.json').text = groovy.json.JsonOutput.toJson(paths.collect { it.absolutePath })
     }
 }
@@ -114,6 +123,7 @@ def main():
         source.mkdir(parents=True)
         for path in ('tools/release/ReaderConsumer.java', 'tools/release/TomlConsumer.java',
                      'tools/release/ArrowConsumer.java',
+                     'tools/release/GrpcConsumer.java',
                      'benchmarks/fixtures/SampleSchema.java'):
             shutil.copy(root / path, source)
         (source / 'Consumer.java').write_text('''import dev.elide.truffledata.Field;
@@ -134,13 +144,15 @@ public class Consumer {
             for module, suffixes in (
                 ('core', ('.jar', '-sources.jar', '-javadoc.jar')),
                 ('arrow', ('.jar', f'-{classifier}.{extension}')),
+                ('grpc', ('.jar', f'-{classifier}.{extension}')),
                 ('arrow-bindings', ('.jar',)),
+                ('grpc-bindings', ('.jar',)),
                 ('toml', ('.jar', f'-{classifier}.{extension}')),
                 ('toml-bindings', ('.jar',)),
             ) for suffix in suffixes
         }
         if {p.name for p in paths} != set(expected):
-            raise RuntimeError('Gradle did not select the expected jars and Arrow and TOML libraries')
+            raise RuntimeError('Gradle did not select the expected jars and native libraries')
         for path in paths:
             staged = repository / 'dev/elide' / expected[path.name] / args.version / path.name
             if path.read_bytes() != staged.read_bytes():

@@ -20,16 +20,23 @@ data_java_library(
     testonly = True,
     srcs = [
         "HealthRows.java",
+        "StreamingRows.java",
         "package-info.java",
+    ],
+    runtime_deps = [
+        "@maven//:org_graalvm_js_js_language",
+        "@maven//:org_graalvm_truffle_truffle_runtime",
     ],
     deps = [
         "//core",
-        "//protobuf",
+        "//grpc",
+        "//protobuf-runtime",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:io_grpc_grpc_api",
         "@maven//:io_grpc_grpc_netty_shaded",
         "@maven//:io_grpc_grpc_services",
         "@maven//:io_grpc_grpc_stub",
+        "@maven//:org_graalvm_polyglot_polyglot",
         "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
@@ -45,12 +52,20 @@ java_binary(
 java_test(
     name = "test",
     size = "small",
-    srcs = ["HealthRowsTest.java"],
+    srcs = [
+        "GrpcHttp2Test.java",
+        "GrpcServicesTest.java",
+        "HealthRowsTest.java",
+    ],
     args = [
         "--package",
         "dev.elide.truffledata.samples.grpc",
     ],
-    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    data = ["//grpc/native:shared"],
+    jvm_flags = [
+        "--enable-native-access=ALL-UNNAMED",
+        "-Dgrpc.library=$(location //grpc/native:shared)",
+    ],
     main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
     use_testrunner = False,
     runtime_deps = [
@@ -62,7 +77,9 @@ java_test(
         ":embedded",
         ":health",
         "//core",
+        "//grpc",
         "//protobuf",
+        "//protobuf-runtime",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:io_grpc_grpc_api",
         "@maven//:io_grpc_grpc_services",
