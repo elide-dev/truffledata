@@ -621,6 +621,38 @@ class GeneratedGraphTest {
   }
 
   @Test
+  void graphTagsAndLengthsStayWithinTheCurrentRegion() {
+    var plan = model().type(PREFIX + "Sample");
+    for (long tag : new long[] {8, 125, 128, 16384, 0xfffffffdL}) {
+      var input = new GeneratedGraphInput(plan, varint(tag));
+      assertEquals((int) tag, input.tag());
+      assertTrue(input.encodedSizeReusable());
+    }
+    for (long tag : new long[] {0, 7, 14, 127, 134, 0x100000008L, -1}) {
+      var input = new GeneratedGraphInput(plan, varint(tag));
+      assertThrows(ContractViolation.class, input::tag);
+    }
+    for (int size : new int[] {0, 1, 127, 128, 16384}) {
+      byte[] wire = concat(varint(size), new byte[size]);
+      assertEquals(wire.length, new GeneratedGraphInput(plan, wire).end());
+      var shortInput = new GeneratedGraphInput(plan, wire);
+      shortInput.limit(wire.length - 1);
+      assertThrows(ContractViolation.class, shortInput::end);
+    }
+    for (int end : new int[] {0, 1}) {
+      var input = new GeneratedGraphInput(plan, new byte[] {(byte) 0x88, 0});
+      input.limit(end);
+      assertThrows(ContractViolation.class, input::tag);
+      assertEquals(end, input.position());
+      assertThrows(ContractViolation.class, input::end);
+    }
+    var padded = new GeneratedGraphInput(plan, new byte[] {(byte) 0x8a, 0, (byte) 0x80, 0});
+    assertEquals(10, padded.tag());
+    assertFalse(padded.encodedSizeReusable());
+    assertEquals(4, padded.end());
+  }
+
+  @Test
   void generatedTextChecksEveryByteAcrossWordBoundaries() {
     var access =
         new TruffleDataContracts.Access_truffledata$lossless$Sample(

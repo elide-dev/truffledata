@@ -111,7 +111,11 @@ public final class GeneratedGraphInput {
   }
 
   public int tag() {
-    long tag = varint();
+    // Native Image keeps varint() out of line here and in length(). Read the
+    // common single byte locally, sharing all continuation handling below.
+    if (position == limit) throw invalid("Truncated varint");
+    int first = source[position++];
+    long tag = first >= 0 ? first : varintTail(first & 127);
     if (tag < 0 || tag > 0xffffffffL || (tag >>> 3) == 0 || (tag & 7) > 5)
       throw invalid("Invalid wire tag");
     return (int) tag;
@@ -146,7 +150,9 @@ public final class GeneratedGraphInput {
   }
 
   private int length() {
-    long size = varint();
+    if (position == limit) throw invalid("Truncated varint");
+    int first = source[position++];
+    long size = first >= 0 ? first : varintTail(first & 127);
     if (size < 0 || size > limit - position) throw invalid("Truncated length-delimited field");
     return (int) size;
   }
