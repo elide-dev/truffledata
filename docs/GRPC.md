@@ -9,7 +9,9 @@ and bidirectional calls. The host selects the guest language, execution policy a
 | --- | --- |
 | `dev.elide:truffledata-grpc` | Public grpc-java server adapter and optional native frame helpers |
 | `dev.elide:truffledata-grpc-bindings` | Transitive Myna bindings for FFM and static Native Image |
-| `dev.elide:truffledata-protobuf-runtime` | Transport-independent plans, handlers and guest reply snapshots |
+| `dev.elide:truffledata-protobuf-runtime` | Transport-independent plans and handlers |
+| `dev.elide:truffledata-protobuf` | Optional guest reply snapshots |
+| `dev.elide:truffledata-truffle` | Optional guest views of decoded rows |
 | [`truffledata-grpc` Rust crate](../grpc/native/) | Incremental message framing for a host delivering HTTP/2 DATA |
 
 Use JDK 25. The adapter depends on grpc-api. The application supplies a server
@@ -25,14 +27,20 @@ dependencies. The crate is distributed through GitHub releases.
 
 ## Use a grpc-java server
 
-Create one [RPC plan](RPC.md) per registration. For a JavaScript function
+Create one [RPC plan](RPC.md) per registration. In builds with separate
+Truffle bindings, add `truffledata-protobuf` and `truffledata-truffle`
+for the guest bridge. Import `dev.elide.truffledata.truffle.TruffleData`
+and wrap each row when passing it to a guest. In 0.33.0, pass the row
+directly as in the [tagged example](https://github.com/elide-dev/truffledata/tree/v0.33.0/samples/grpc).
+
+For a JavaScript function
 `check` in a context assigned to a serialized executor, register a unary method
 as follows.
 
 ```java
 var handlers = RpcHandlers.builder(health, executor)
     .unary("Check", (call, request) ->
-        RpcReply.snapshot(call.method().response(), check.execute(request)))
+        RpcReply.snapshot(call.method().response(), check.execute(TruffleData.guest(request))))
     .build();
 serverBuilder.addService(GrpcServices.bind(handlers, HealthGrpc.getServiceDescriptor()));
 ```

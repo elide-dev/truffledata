@@ -81,8 +81,11 @@ public abstract class TruffleRow extends AbstractRow implements TruffleObject {
   }
 
   @ExportMessage
-  final boolean isArrayElementReadable(long index, @CachedLibrary("this") DataLibrary data) {
-    return index >= 0 && index < descriptor.size() && data.isPresent(this, (int) index);
+  static boolean isArrayElementReadable(
+      TruffleRow receiver, long index, @CachedLibrary("receiver") DataLibrary data) {
+    return index >= 0
+        && index < receiver.descriptor.size()
+        && data.isPresent(receiver, (int) index);
   }
 
   @ExportMessage

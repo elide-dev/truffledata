@@ -140,10 +140,12 @@ synchronous handlers. Streaming orchestration stays with the embedder.
 ```java
 var request = check.request().decode(input);
 var reply = check.dispatch(request,
-    row -> RpcReply.snapshot(check.response(), guestFunction.execute(row)));
+    row -> RpcReply.snapshot(check.response(), guestFunction.execute(TruffleData.guest(row))));
 int written = check.response().encodeInto(reply, output);
 ```
 
+`TruffleData.guest` from `truffledata-truffle` exposes the decoded row to
+the guest. `RpcReply` from `truffledata-protobuf` snapshots its response.
 Here `guestFunction` is a polyglot Value in the owning context. The host reads
 JavaScript objects or Python dictionaries directly. Use original protobuf field
 names, numeric enums, byte sequences of integers in 0–255 and sequences of
