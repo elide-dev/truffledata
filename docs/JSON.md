@@ -738,7 +738,7 @@ immutable snapshots, single-pass export and typed plans. Still to do:
 
 ```sh
 bazel test //json/tests:jvm                     # JVM FFM, interop, export, snapshots
-bazel test //json/tests:native_test             # SVM, compiled read/export gates (Linux or macOS arm64)
+bazel test //json/tests:native_test             # SVM, compiled read/export gates (Linux x86-64/arm64 or macOS arm64)
 bazel test //json/native:test //json/native:api_test //json/native:typed_test
 ```
 

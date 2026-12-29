@@ -1,0 +1,63 @@
+{
+  "revision": "e9ac0f23e9fc5385f2c3e8ac9908ff0ff99e3063+9fae30b163c5f0b0c25ad70db73e3aa595a3325b97c32fd78a3b804b6dfe11cc",
+  "sha256": {
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/images/json-comparison-macos": "06a12f29aa21c076a3792c6af239bf3719292cc23a888573eaccb563ebd903f2",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/images/json-comparison-macos-before": "eefbbac0282ccfa9d9e59fdb3ea9b1c9eec8cc41a4be0a0af94e4f921271dd93",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/tools/bench/darwin_work.py": "1385ea68d5d54f6f39cff0d4da3640de6b962ab889250797a665f5b1a0b9c886",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/tools/bench/fixed_work.py": "263d3de37a87f94b5c35816a1997aa45f88d48829e7320086acfc0ed277449c8"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 10,
+  "smoke": false,
+  "skipped": [],
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-scalar-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 8192,
+      "checksum": 35984,
+      "candidates": [
+        "simdjson-static",
+        "simdjson-typed"
+      ],
+      "rivals": [
+        "simdjson-static-before",
+        "simdjson-typed-before",
+        "gson-stream"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-scalar-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 32768,
+      "checksum": 35984,
+      "candidates": [
+        "simdjson-static",
+        "simdjson-typed"
+      ],
+      "rivals": [
+        "simdjson-static-before",
+        "simdjson-typed-before",
+        "gson-stream"
+      ]
+    }
+  ],
+  "started": 1798570939.726125,
+  "load": [
+    1.4169921875,
+    1.3330078125,
+    1.22705078125
+  ]
+}

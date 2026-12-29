@@ -10,10 +10,10 @@ import org.graalvm.word.WordFactory;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Static SVM typed owner. Native addresses are read once at publication, so reads touch only final
- * fields and the immutable arenas through generated record accessors: the slot arena and record
- * table are json.seam counted views ({@code JsonTypedResult.slots}/{@code count}, {@code
- * records}/{@code record_count}), indexed with the element interfaces' {@code addressOf}.
+ * Static SVM typed owner. Native addresses are read once at publication. The immutable slot arena
+ * and record table are json.seam counted views ({@code JsonTypedResult.slots}/{@code count},
+ * {@code records}/{@code record_count}), indexed with the element interfaces' {@code addressOf}.
+ * The owner may reuse one detached Java string across reads.
  */
 final class SvmTypedOwner extends TypedOwner {
   private final Json.JsonTypedResult result;
