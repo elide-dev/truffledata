@@ -7,6 +7,7 @@ import dev.elide.truffledata.protobuf.ProtoDescriptors;
 import dev.elide.truffledata.protobuf.ProtoRow;
 import dev.elide.truffledata.protobuf.RpcHandlers;
 import dev.elide.truffledata.protobuf.RpcReply;
+import dev.elide.truffledata.truffle.TruffleData;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.ServerServiceDefinition;
@@ -56,13 +57,15 @@ public final class HealthRows {
             "Check",
             (call, request) -> {
               if (!"demo".equals(request.get(0))) throw Status.NOT_FOUND.asRuntimeException();
-              return RpcReply.snapshot(call.method().response(), check.execute(request));
+              return RpcReply.snapshot(
+                  call.method().response(), check.execute(TruffleData.guest(request)));
             })
         .serverStreaming(
             "Watch",
             (call, request) ->
                 new RpcHandlers.Replies() {
-                  private final org.graalvm.polyglot.Value iterator = watch.execute(request);
+                  private final org.graalvm.polyglot.Value iterator =
+                      watch.execute(TruffleData.guest(request));
 
                   @Override
                   public @Nullable ProtoRow next() {

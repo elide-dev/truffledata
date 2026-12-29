@@ -5,6 +5,7 @@ import dev.elide.truffledata.protobuf.ProtoRow;
 import dev.elide.truffledata.protobuf.RpcHandlers;
 import dev.elide.truffledata.protobuf.RpcPlan;
 import dev.elide.truffledata.protobuf.RpcReply;
+import dev.elide.truffledata.truffle.TruffleData;
 import io.grpc.CallOptions;
 import io.grpc.Channel;
 import io.grpc.MethodDescriptor;
@@ -63,7 +64,7 @@ public final class StreamingRows {
 
                       @Override
                       public void onMessage(ProtoRow request) {
-                        state.invokeMember("accept", request);
+                        state.invokeMember("accept", TruffleData.guest(request));
                       }
 
                       @Override
@@ -86,7 +87,8 @@ public final class StreamingRows {
                       @Override
                       public void onMessage(ProtoRow request) {
                         pending =
-                            RpcReply.snapshot(call.method().response(), chat.execute(request));
+                            RpcReply.snapshot(
+                                call.method().response(), chat.execute(TruffleData.guest(request)));
                       }
 
                       @Override
