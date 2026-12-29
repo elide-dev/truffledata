@@ -169,12 +169,21 @@ impl Parser {
             &mut self.state,
         )
         .map_err(|_| Error::Syntax)?;
-        if self.fields.len() + block.headers.len() > MAX_FIELDS
-            || block.status == HeadersStatus::Full
-        {
+        let count = self.fields.len() + block.headers.len();
+        if count > MAX_FIELDS || block.status == HeadersStatus::Full {
             return Err(Error::Limit);
         }
-        self.fields.reserve(block.headers.len());
+        if count > self.fields.capacity() {
+            // A complete head needs exactly this many spans. If more input is
+            // coming, spill once to the parser limit (800 bytes) instead of
+            // repeatedly moving completed spans as each fragment arrives.
+            self.fields
+                .grow(if block.status == HeadersStatus::Complete {
+                    count
+                } else {
+                    MAX_FIELDS
+                });
+        }
         for h in block.headers {
             let name_len = h.name.end - h.name.start;
             let name = span(self.base, h.name);
@@ -287,7 +296,31 @@ mod tests {
                     .all(|(name, value)| name == b"X" && value == b"a")
             );
             assert_eq!(head.fields.spilled(), count > 4);
+            assert_eq!(head.fields.capacity(), count.max(4));
         }
+    }
+    #[test]
+    fn fragmented_fields_spill_once_and_reset() {
+        let mut parser = Parser::new(Kind::Response);
+        let mut wire = b"HTTP/1.1 200 OK\r\n".to_vec();
+        for count in 1..=MAX_FIELDS {
+            wire.extend_from_slice(b"X: a\r\n");
+            assert_eq!(parser.parse(&wire), Ok(None));
+            assert_eq!(parser.fields.len(), count);
+            assert_eq!(
+                parser.fields.capacity(),
+                if count <= 4 { 4 } else { MAX_FIELDS }
+            );
+        }
+        wire.extend_from_slice(b"\r\n");
+        let head = parser.parse(&wire).unwrap().unwrap();
+        assert_eq!(head.fields().len(), MAX_FIELDS);
+        assert!(head.fields().all(|(n, v)| n == b"X" && v == b"a"));
+        assert_eq!(parser.fields.capacity(), 4);
+        wire.truncate(wire.len() - 2);
+        assert_eq!(parser.parse(&wire), Ok(None));
+        wire.extend_from_slice(b"X: b\r\n\r\n");
+        assert_eq!(parser.parse(&wire), Err(Error::Limit));
     }
     #[test]
     fn index_at_head_limit() {
