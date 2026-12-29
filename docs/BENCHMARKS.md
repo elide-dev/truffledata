@@ -370,7 +370,8 @@ The separate `--rss-only` pass uses the original score binary and verifies
 its digest. It pauses at both measurement boundaries to read Linux
 `/proc/PID/status` high-water, anonymous, file-backed and shared RSS in KiB.
 These are diagnostic snapshots. The scored high-water mark includes shutdown.
-See the [focused comparison and profile findings](../benchmarks/results/close-20261229/).
+See the [focused comparison and profile findings](../benchmarks/results/close-20261229/)
+and the [Linux amd64 protobuf confirmation](../benchmarks/results/linux-amd64-protobuf-20261229/).
 
 ### Apple silicon companion
 
