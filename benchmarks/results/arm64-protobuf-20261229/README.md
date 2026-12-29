@@ -1,5 +1,8 @@
 # Protobuf on Apple silicon, December 29, 2026
 
+The [follow-up](../arm64-protobuf-close-20261229/) covers the remaining
+varied Unicode case and the effect of a mid-run slowdown on peak RSS.
+
 With a reader selected in advance per workload, TruffleData beat all
 controls on elapsed time, instructions and peak RSS in **19 of 19
 groups by paired medians**. **18 of 19** passed the stricter test

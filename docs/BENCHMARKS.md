@@ -466,8 +466,9 @@ python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --ou
 
 See the [first arm64 measurements](../benchmarks/results/arm64-20261229/),
 the [paired adoption results](../benchmarks/results/arm64-adoption-20261229/),
-the [follow-up on JSON strings, protobuf decoding and HTTP headers](../benchmarks/results/arm64-followup-20261229/)
-and the [protobuf matrix with matched plan setup](../benchmarks/results/arm64-protobuf-20261229/).
+the [follow-up on JSON strings, protobuf decoding and HTTP headers](../benchmarks/results/arm64-followup-20261229/),
+the [protobuf matrix with matched plan setup](../benchmarks/results/arm64-protobuf-20261229/)
+and the [varied Unicode comparison and full protobuf rerun](../benchmarks/results/arm64-protobuf-close-20261229/).
 
 ## Build-time plan matrix
 
