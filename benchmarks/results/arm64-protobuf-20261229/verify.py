@@ -16,6 +16,13 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def verify_driver(directory, name, digest):
+    archive = directory / (name + '.gz')
+    data = (gzip.decompress(archive.read_bytes()) if archive.exists()
+            else (ROOT / 'tools/bench' / name).read_bytes())
+    assert sha(data) == digest, name
+
+
 def check(directory):
     manifest = json.loads((directory / 'manifest.json').read_bytes())
     assert (directory / 'complete.json').is_file() and not manifest['smoke']
@@ -25,10 +32,7 @@ def check(directory):
     for name, digest in manifest['sha256'].items():
         path = Path(name)
         if path.suffix == '.py':
-            archive = directory / (path.name + '.gz')
-            data = (gzip.decompress(archive.read_bytes()) if archive.exists()
-                    else (ROOT / 'tools/bench' / path.name).read_bytes())
-            assert sha(data) == digest, path
+            verify_driver(directory, path.name, digest)
     raw = gzip.decompress((directory / 'samples.jsonl.gz').read_bytes())
     records = iter(map(json.loads, raw.splitlines()))
     summary = {}
@@ -61,13 +65,17 @@ def check(directory):
         output = io.StringIO()
         report(summary, output)
         assert output.getvalue() == (directory / file).read_text()
-    for name in ('memory', 'profiles'):
+    for name, driver in [('memory', 'darwin_memory.py'), ('profiles', 'darwin_profile.py')]:
         path = directory / (name + '.json.gz')
         if not path.exists():
             continue
         data = json.loads(gzip.decompress(path.read_bytes()))
+        verify_driver(directory, driver, data['harness_sha256'])
+        assert data['diagnostic_only'] is True
         assert data['scores_sha256'] == sha(raw)
         if name == 'profiles':
+            assert data['revision'] == manifest['revision']
+            assert data['hostname'] == manifest['hostname']
             assert cells == {(g, e) for g, d in data['results'].items() for e in d}
             for group, label in cells:
                 profile = data['results'][group][label]
@@ -82,5 +90,9 @@ def check(directory):
 if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('Run with assertions enabled')
-    for manifest in sorted(HERE.glob('*/manifest.json')):
-        check(manifest.parent)
+    for directory in map(Path, sys.argv[1:] or [HERE]):
+        manifests = sorted(directory.glob('*/manifest.json'))
+        if not manifests:
+            raise ValueError(f'No benchmark manifests found under {directory}')
+        for manifest in manifests:
+            check(manifest.parent)
