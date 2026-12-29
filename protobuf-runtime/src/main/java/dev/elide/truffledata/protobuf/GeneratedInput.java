@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 public final class GeneratedInput {
   private static final VarHandle WORD =
       MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.nativeOrder());
+  private static final long ONES = 0x0101010101010101L;
   private static final long HIGH_BITS = 0x8080808080808080L;
   private static final byte[] EMPTY = new byte[0];
   private final byte[] source;
@@ -124,7 +125,17 @@ public final class GeneratedInput {
   private static @Nullable String repeatedText(byte[] source, int start, int count) {
     long prefix = (long) WORD.get(source, start);
     if ((prefix & HIGH_BITS) == 0) return null; // Already cheap in the JDK.
+    // Reject eight widths at a time when none starts with the opening byte.
+    // A zero byte in the XOR is necessary, never sufficient, for a match.
+    long first = (source[start] & 255L) * ONES;
     for (int width = 1; width <= 64; width++) {
+      if ((width & 7) == 1) {
+        long diff = (long) WORD.get(source, start + width) ^ first;
+        if (((diff - ONES) & ~diff & HIGH_BITS) == 0) {
+          width += 7;
+          continue;
+        }
+      }
       if ((long) WORD.get(source, start + width) != prefix || count % width != 0) continue;
       int end = start + count;
       if (!java.util.Arrays.equals(source, start, end - width, source, start + width, end))
