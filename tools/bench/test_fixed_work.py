@@ -2,11 +2,12 @@ import io
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
 from fixed_profile import leaf_name, read_memory, run_window
-from fixed_work import METRICS, counters, matrix, scoreboard, summarize, winners
+from fixed_work import METRICS, counters, matrix, scoreboard, select_cases, summarize, winners
 
 
 class FixedWorkTest(unittest.TestCase):
@@ -42,6 +43,30 @@ class FixedWorkTest(unittest.TestCase):
                 self.assertNotIn("gson-stream-lines", case.rivals)
             if case.args[-1:] == ("heap",):
                 self.assertNotIn("slab-session", case.candidates)
+
+    def test_protobuf_confirmation_preserves_work_and_all_controls(self):
+        cases = list(matrix())
+        full = [c for c in cases if c.suite == "protobuf"]
+        self.assertEqual(select_cases(cases), cases)
+        self.assertEqual(select_cases(cases, suite="protobuf"), full)
+        selected = select_cases(cases, protobuf_confirmation=True)
+        self.assertEqual(len(selected), 19)
+        self.assertEqual(sum(len(c.order(0)) for c in selected), 40)
+        for case, original in zip(selected, full):
+            reader = "generated-host"
+            if original.args[-1] in ("plan-open", "decode"):
+                reader = "slab" if original.args[0] == "large" else "generated-static"
+            self.assertIn(reader, original.candidates)
+            self.assertEqual(case, replace(original, candidates=(reader,)))
+        self.assertEqual(select_cases(cases, suite="protobuf", protobuf_confirmation=True), selected)
+        self.assertEqual(select_cases(cases, names=["full-plan-open"], protobuf_confirmation=True),
+                         selected[:1])
+        for opts in (dict(suite="json"), dict(names=["full-peak", "data-9"]),
+                     dict(suite="protobuf", names=["full-peak"])):
+            with self.assertRaises(ValueError):
+                select_cases(cases, protobuf_confirmation=True, **opts)
+        with self.assertRaises(ValueError):
+            select_cases([replace(full[0], candidates=())], protobuf_confirmation=True)
 
     def test_mixed_text_control_uses_the_same_work(self):
         cases = {c.name: c for c in matrix()}
