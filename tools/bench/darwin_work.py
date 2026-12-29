@@ -113,6 +113,8 @@ def main():
     parser.add_argument("--sweep", action="store_true", help="pair HTTP inline capacities 4 and 8 against 2")
     parser.add_argument("--split", action="store_true", help="compare JSON conversion cache controls")
     pairing = parser.add_mutually_exclusive_group()
+    pairing.add_argument("--protobuf-confirmation", action="store_true",
+                         help="use the same per-workload readers and controls as the Linux confirmation")
     pairing.add_argument("--pair-generated", action="store_true",
                          help="pair generated protobuf readers with truffledata-consumer-macos-before")
     pairing.add_argument("--pair-engine", action="append",
@@ -126,7 +128,10 @@ def main():
     if args.forks < 4 or args.forks % 2 or args.scale < 1:
         parser.error("Use at least four forks, an even fork count and a positive scale")
     images = args.images.resolve()
-    cases = [c for c in matrix() if c.suite == args.suite or (args.case and c.name in args.case)]
+    try:
+        cases = fixed_work.select_cases(matrix(), args.suite, args.case, args.protobuf_confirmation)
+    except ValueError as error:
+        parser.error(str(error))
     if args.pair_generated:
         if any(c.suite != "protobuf" for c in cases):
             parser.error("--pair-generated requires protobuf cases")
