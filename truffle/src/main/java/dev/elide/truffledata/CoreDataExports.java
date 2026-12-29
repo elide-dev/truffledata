@@ -14,6 +14,55 @@ import java.util.Objects;
 final class CoreDataExports {
   private CoreDataExports() {}
 
+  static final class GuestRowAccessor extends Accessor {
+    private final Accessor delegate;
+
+    GuestRowAccessor(Accessor delegate) {
+      super(delegate.schema(), delegate.ordinal());
+      this.delegate = delegate;
+    }
+
+    @Override
+    public boolean accepts(Object row) {
+      return row instanceof GuestViews.GuestRow g && bound(delegate, g.row);
+    }
+
+    private Object unwrap(Object row) {
+      if (row instanceof GuestViews.GuestRow g) return g.row;
+      throw mismatch();
+    }
+
+    @Override
+    public Object read(Object row) {
+      return delegate.read(unwrap(row));
+    }
+
+    @Override
+    public boolean present(Object row) {
+      return delegate.present(unwrap(row));
+    }
+
+    @Override
+    public long readLong(Object row) throws UnexpectedResultException {
+      return delegate.readLong(unwrap(row));
+    }
+
+    @Override
+    public double readDouble(Object row) throws UnexpectedResultException {
+      return delegate.readDouble(unwrap(row));
+    }
+
+    @Override
+    public boolean readBoolean(Object row) throws UnexpectedResultException {
+      return delegate.readBoolean(unwrap(row));
+    }
+
+    @Override
+    public int length(Object row) {
+      return delegate.length(unwrap(row));
+    }
+  }
+
   static final class BatchColumnAccessor extends Accessor {
     private final boolean requiredLong;
 

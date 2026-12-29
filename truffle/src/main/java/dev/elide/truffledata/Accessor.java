@@ -26,6 +26,7 @@ public abstract class Accessor {
   private final int ordinal;
   private final Field field;
   final @Nullable Class<? extends AbstractRow> exactRowClass;
+  private @Nullable Accessor guestAccessor;
 
   protected Accessor(Schema schema, int ordinal) {
     this.schema = Objects.requireNonNull(schema);
@@ -190,31 +191,35 @@ public abstract class Accessor {
     }
   }
 
-  static Object unwrapRow(Object row) {
-    return row instanceof GuestViews.GuestRow g ? g.row : row;
-  }
-
   @TruffleBoundary
   static @Nullable Accessor bind(Object row, int ordinal) {
-    Object target = unwrapRow(row);
-    if (!(target instanceof AbstractRow r) || ordinal < 0 || ordinal >= r.schema().size())
+    if (row instanceof GuestViews.GuestRow g) {
+      Accessor inner = bind(g.row, ordinal);
+      return inner == null ? null : inner.forGuestRow();
+    }
+    if (!(row instanceof AbstractRow r) || ordinal < 0 || ordinal >= r.schema().size())
       return null;
     Accessor accessor = of(r, ordinal);
     if (accessor instanceof LibraryAccessor) return null;
-    boolean accepted = accessor.accepts(target);
+    boolean accepted = accessor.accepts(row);
     var exact = accessor.exactRowClass;
     if (exact != null && accepted != (r.getClass() == exact && r.descriptor == accessor.schema))
       throw new IllegalStateException("Exact-layout accessor guard disagrees with accepts");
     return accepted ? accessor : null;
   }
 
+  private synchronized Accessor forGuestRow() {
+    Accessor cached = guestAccessor;
+    if (cached == null) guestAccessor = cached = new CoreDataExports.GuestRowAccessor(this);
+    return cached;
+  }
+
   static boolean bound(@Nullable Accessor accessor, Object row) {
     if (accessor == null) return false;
-    Object target = unwrapRow(row);
     var exact = accessor.exactRowClass;
     if (exact != null)
-      return target.getClass() == exact && ((AbstractRow) target).descriptor == accessor.schema;
-    return accessor.accepts(target);
+      return row.getClass() == exact && ((AbstractRow) row).descriptor == accessor.schema;
+    return accessor.accepts(row);
   }
 
   @Idempotent

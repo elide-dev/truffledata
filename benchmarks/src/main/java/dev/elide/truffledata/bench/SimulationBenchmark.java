@@ -330,6 +330,7 @@ public final class SimulationBenchmark {
     StaticLayout narrowLayout = new StaticLayout(language, narrow, Limits.DEFAULT);
     StaticLayout mixedLayout = new StaticLayout(language, mixed, Limits.DEFAULT);
     AbstractRow[] batchRows = new AbstractRow[ROWS],
+        guestBatchRows = new AbstractRow[ROWS],
         mixedRows = new AbstractRow[ROWS],
         wideRows = new AbstractRow[ROWS],
         staticRows = new AbstractRow[ROWS],
@@ -338,6 +339,7 @@ public final class SimulationBenchmark {
     Shape shape = Shape.newBuilder().layout(BenchmarkObject.class, java.lang.invoke.MethodHandles.lookup()).build();
     for (int i = 0; i < ROWS; i++) {
       batchRows[i] = narrowBatch.row(i);
+      guestBatchRows[i] = (AbstractRow) TruffleData.guest(batchRows[i]);
       mixedRows[i] = mixedBatch.row(i);
       wideRows[i] = wideBatch.row(i);
       staticRows[i] = narrowLayout.create(narrowInput.get(i));
@@ -353,8 +355,8 @@ public final class SimulationBenchmark {
     cases.add(read("static-required-sum", staticRows, 0, SUM));
     cases.add(read("static-mixed-projection", staticMixed, 2, SUM + ROWS * 4 + ROWS / 2));
     cases.add(read("dynamic-required-sum", dynamicRows, 0, SUM));
-    cases.add(read("interop-member-sum", batchRows, 3, SUM));
-    cases.add(read("interop-ordinal-sum", batchRows, 4, SUM));
+    cases.add(read("interop-member-sum", guestBatchRows, 3, SUM));
+    cases.add(read("interop-ordinal-sum", guestBatchRows, 4, SUM));
     cases.add(read("static-exact-string-length", staticMixed, 5, ROWS * 4));
     cases.add(
         new Case(
@@ -823,8 +825,8 @@ public final class SimulationBenchmark {
                     integer.execute(row, 0)
                         + length.execute(row, 2)
                         + (bool.execute(row, 3) ? 1 : 0);
-                case 3 -> (Long) interop.readMember(TruffleData.guest(row), "a");
-                case 4 -> (Long) interop.readArrayElement(TruffleData.guest(row), 0);
+                case 3 -> (Long) interop.readMember(row, "a");
+                case 4 -> (Long) interop.readArrayElement(row, 0);
                 case 5 -> length.execute(row, 2);
                 default -> throw new AssertionError(mode);
               };

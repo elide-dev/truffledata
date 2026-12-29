@@ -60,6 +60,26 @@ public abstract class TruffleRow extends AbstractRow implements TruffleObject {
     return descriptor.size();
   }
 
+  static boolean isBatchGuest(TruffleRow receiver) {
+    return !Accessor.STRICT
+        && receiver instanceof GuestViews.GuestRow g
+        && g.row instanceof Batch.Row;
+  }
+
+  private static Batch.Row asBatchRow(TruffleRow receiver) {
+    return (Batch.Row) ((GuestViews.GuestRow) receiver).row;
+  }
+
+  @Idempotent
+  static boolean isScalarField(Schema schema, int index) {
+    if (index < 0) return false;
+    Field.Kind kind = schema.field(index).kind();
+    return kind == Field.Kind.INT64
+        || kind == Field.Kind.FLOAT64
+        || kind == Field.Kind.BOOLEAN
+        || kind == Field.Kind.STRING;
+  }
+
   @ExportMessage
   final boolean isArrayElementReadable(long index, @CachedLibrary("this") DataLibrary data) {
     return index >= 0 && index < descriptor.size() && data.isPresent(this, (int) index);
@@ -67,7 +87,27 @@ public abstract class TruffleRow extends AbstractRow implements TruffleObject {
 
   @ExportMessage
   static class ReadArrayElement {
-    @Specialization
+    @Specialization(guards = "isBatchGuest(receiver)")
+    static Object doBatch(
+        TruffleRow receiver,
+        long index,
+        @Cached.Shared("project") @Cached ProjectNode project)
+        throws InvalidArrayIndexException {
+      if (index < 0 || index >= receiver.descriptor.size())
+        throw InvalidArrayIndexException.create(index);
+      Object value = asBatchRow(receiver).get((int) index);
+      if (value == Missing.INSTANCE) throw InvalidArrayIndexException.create(index);
+      if (value instanceof Long
+          || value instanceof String
+          || value instanceof Double
+          || value instanceof Boolean) {
+        return value;
+      }
+      if (value == DataNull.INSTANCE) return GuestViews.GuestNull.INSTANCE;
+      return project.execute(value);
+    }
+
+    @Specialization(guards = "!isBatchGuest(receiver)")
     static Object doRead(
         TruffleRow receiver,
         long index,
@@ -92,6 +132,26 @@ public abstract class TruffleRow extends AbstractRow implements TruffleObject {
   @ExportMessage
   static class ReadMember {
     @Specialization(
+        guards = {
+          "isBatchGuest(receiver)",
+          "receiver.descriptor == schema",
+          "name.equals(cachedName)",
+          "isScalarField(schema, index)"
+        },
+        limit = "3")
+    static Object batchScalar(
+        TruffleRow receiver,
+        String name,
+        @Cached("receiver.descriptor") Schema schema,
+        @Cached("name") String cachedName,
+        @Cached("indexOf(schema, cachedName)") int index)
+        throws UnknownIdentifierException {
+      Object value = asBatchRow(receiver).get(index);
+      if (value == Missing.INSTANCE) throw UnknownIdentifierException.create(name);
+      return value == DataNull.INSTANCE ? GuestViews.GuestNull.INSTANCE : value;
+    }
+
+    @Specialization(
         guards = {"receiver.descriptor == schema", "name.equals(cachedName)"},
         limit = "3")
     static Object cached(
@@ -106,7 +166,7 @@ public abstract class TruffleRow extends AbstractRow implements TruffleObject {
       return readAt(receiver, name, index, data, project);
     }
 
-    @Specialization(replaces = "cached")
+    @Specialization(replaces = {"batchScalar", "cached"})
     static Object generic(
         TruffleRow receiver,
         String name,
