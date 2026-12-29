@@ -83,6 +83,31 @@ def check_replicas(origin, copies, report, deployments=()):
           statistics.median(differences), "KiB typical,", max(differences), "KiB maximum")
 
 
+def check_rebase(captures):
+    reference = json.loads(read(HERE / "transfer/manifest.json"))
+    records = []
+    for name in ("transfer", *captures):
+        directory = HERE / name
+        manifest = json.loads(read(directory / "manifest.json"))
+        for key in ("hostname", "kernel", "cpu", "governor", "forks", "cases"):
+            assert manifest[key] == reference[key]
+        assert (directory / "fs").read_text().strip() == "ext2/ext3"
+        assert (directory / "score.sha256").read_text().splitlines() == [
+            score_hash(manifest) + "  images/truffledata-consumer",
+            digest(ROOT / "tools/bench/fixed_work.py") + "  tools/bench/fixed_work.py",
+        ]
+        raw = read(directory / "samples.jsonl.gz").splitlines()
+        rows = list(margins(manifest, map(json.loads, raw)))
+        records.extend([[name, *map(str, row)] for row in rows])
+        print(name, sum(row[7] for row in rows), "RSS wins, smallest lead", min(row[5] for row in rows), "KiB")
+    with (HERE / "rebased/margins.tsv").open() as stream:
+        assert list(csv.reader(stream, delimiter="\t"))[1:] == records
+    with (HERE / "rebased/commits.tsv").open() as stream:
+        commits = list(csv.DictReader(stream, delimiter="\t"))
+    assert len({c["original"] for c in commits}) == len({c["rebased"] for c in commits}) == len(commits)
+    assert commits[-1]["rebased"] == json.loads(read(HERE / "rebase/manifest.json"))["revision"]
+
+
 def check_trial_allocations(directory, cases):
     allocations = json.loads(read(directory / "allocations.json.gz"))
     assert allocations.keys() == {meta["name"] for meta in cases}
@@ -288,9 +313,10 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
     for name in ("base", "pair", "tag", "text-pair", "mapped", "text", "ram1", "ram2",
-                 "compact-pair", "compact1", "compact2", "disk", "transfer"):
+                 "compact-pair", "compact1", "compact2", "disk", "transfer", "rebase"):
         check(HERE / name)
     check_mappings()
     check_replicas("text", ("ram1", "ram2"), "margins.tsv")
     check_replicas("disk", ("compact1", "compact2"), "compact.tsv", deployments=("transfer",))
+    check_rebase(("rebase",))
     check_diagnostics()
