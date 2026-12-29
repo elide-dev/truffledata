@@ -28,6 +28,8 @@ RULES = {
     # Opt-in guest text cells and ordinal projection retain distinct semantics and budgets.
     'GenericReads[simdjson-generic-guest]': (6500, 1, 70),
     'GenericReads[simdjson-generic-projected]': (2000, 1, 0),
+    # One checked host projection per document, like the external tree readers.
+    'GenericReads[simdjson-generic-projected-host]': (1000, 1, 0),
     'GenericReads[simdjson-generic-static]': (6500, 1, 70),
     'GenericReads[simdjson-generic-runtime-plan]': (6500, 1, 70),
     'GenericReads[simdjson-snapshot]': (2000, 1, 0),
@@ -55,6 +57,7 @@ ALLOCATION = {
     ('simdjson-generic-interop', 'peak'): 1.0,
     ('simdjson-generic-guest', 'peak'): 389.0,
     ('simdjson-generic-projected', 'peak'): 1.0,
+    ('simdjson-generic-projected-host', 'peak'): 1.0,
     ('simdjson-generic-static', 'peak'): 389.0,
     ('simdjson-generic-runtime-plan', 'peak'): 389.0,
     ('simdjson-export-walk', 'peak'): 1.0,

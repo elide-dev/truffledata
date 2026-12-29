@@ -353,6 +353,15 @@ the same typed projection. Compare `simdjson-generic-runtime-plan` and
 arms share their decoder and access nodes. Its ordinary runtime fixture
 builds a language-aware plan. That setup can affect process memory.
 
+The mixed JSON projection has two static readers. Both bind the same
+schema paths and metadata before the first decode. `simdjson-generic-projected`
+specializes the reads in the last guest compilation tier.
+`simdjson-generic-projected-host` keeps one host call per document, matching
+the Jackson and DSL-JSON tree readers. Both run the same compiled outer
+loop for `peak` and visit the same fields. Compare all three metrics from
+one reader at a time. In particular, the host reader's process peak and
+the specialized reader's time describe different configurations.
+
 The two planned JSON wrapper engines and both plan-open paths use one
 limit-1 conversion library per expression. Append `-shared` to a planned
 wrapper name to reproduce the earlier reader, or `-split3` to test a larger

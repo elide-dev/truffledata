@@ -61,7 +61,8 @@ class Case:
 def matrix():
     trees = ("gson-tree", "jackson-tree", "fastjson2-tree", "dsljson-map", "jsoniter-any")
     mixed = ("simdjson-generic-interop", "simdjson-snapshot", "simdjson-generic-java",
-             "simdjson-generic-projected", "simdjson-generic-static", "simdjson-generic-runtime-plan",
+             "simdjson-generic-projected", "simdjson-generic-projected-host",
+             "simdjson-generic-static", "simdjson-generic-runtime-plan",
              "simdjson-generic-guest")
     for stage in ("ingest", "peak"):
         ingest = stage == "ingest"

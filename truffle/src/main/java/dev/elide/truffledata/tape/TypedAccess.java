@@ -28,6 +28,52 @@ public final class TypedAccess {
   @CompilationFinal(dimensions = 1)
   final Schema[] hopSchemas;
 
+  /**
+   * Prepared field metadata for a single record. Checks the schema by identity on every read,
+   * so the kind and mask can be resolved before the first document arrives.
+   */
+  public static final class Metadata {
+    private final Schema schema;
+    private final int index;
+    private final long mask;
+    private final Field.Kind kind;
+
+    @TruffleBoundary
+    public Metadata(Schema schema, int index) {
+      this.schema = schema;
+      this.index = index;
+      this.kind = schema.field(index).kind();
+      this.mask = 1L << index;
+    }
+
+    private void check(TypedRecord row) {
+      row.owner.check();
+      if (row.schema() != schema)
+        throw new IllegalArgumentException("Accessor schema mismatch");
+    }
+
+    /** Like {@link TypedRecord#isNull(int)}, a missing field is not null. */
+    public boolean isNull(TypedRecord row) {
+      check(row);
+      return (row.nulls & mask) != 0;
+    }
+
+    /** Whether this field has a present, non-null string, without decoding its bytes. */
+    public boolean isString(TypedRecord row) {
+      check(row);
+      return kind == Field.Kind.STRING && (row.present & ~row.nulls & mask) != 0;
+    }
+
+    /** Element count of a present, non-null array without allocating an array view. */
+    public int arraySize(TypedRecord row) {
+      check(row);
+      if (kind != Field.Kind.ARRAY) throw new IllegalArgumentException("Field kind mismatch");
+      if ((row.present & ~row.nulls & mask) == 0)
+        throw new IllegalStateException("Field missing or null");
+      return (int) row.owner.bits(row.base + index);
+    }
+  }
+
   /** Root-level primitive at {@code index}. */
   @TruffleBoundary
   public TypedAccess(Schema schema, int index) {

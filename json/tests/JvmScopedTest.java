@@ -23,6 +23,7 @@ import dev.elide.truffledata.json.JsonJvm;
 import dev.elide.truffledata.json.JsonMessage;
 import dev.elide.truffledata.json.JsonPlan;
 import dev.elide.truffledata.json.JsonSession;
+import dev.elide.truffledata.json.JsonStaticPlan;
 import dev.elide.truffledata.json.generated.JsonConstants;
 import dev.elide.truffledata.json.generated.JsonFFM;
 import dev.elide.truffledata.tape.TapeSession;
@@ -619,6 +620,74 @@ final class JvmScopedTest {
   private static Field array(String name, Field element, boolean nullable, boolean optional) {
     return new Field(
         name, Field.Kind.ARRAY, nullable, optional, Constraints.NONE.withElement(element));
+  }
+
+  @Test
+  void preparedMetadataChecksPresenceKindAndOwner() throws Exception {
+    var root = Schema.of(
+        Field.string("text", true, true),
+        array("items", Field.requiredLong("value"), true, true));
+    var text = new TypedAccess.Metadata(root, 0);
+    var items = new TypedAccess.Metadata(root, 1);
+    assertThrows(IndexOutOfBoundsException.class, () -> new TypedAccess.Metadata(root, 2));
+    try (var decoder = JsonJvm.open(library()); var plan = decoder.compile(root, Map.of())) {
+      try (var missing = plan.decode(utf8("{}"))) {
+        assertFalse(text.isNull(missing));
+        assertFalse(text.isString(missing));
+        assertFalse(items.isNull(missing));
+        assertThrows(IllegalStateException.class, () -> items.arraySize(missing));
+      }
+      try (var nulls = plan.decode(utf8("{\"text\":null,\"items\":null}"))) {
+        assertTrue(text.isNull(nulls));
+        assertFalse(text.isString(nulls));
+        assertTrue(items.isNull(nulls));
+        assertThrows(IllegalStateException.class, () -> items.arraySize(nulls));
+      }
+      try (var empty = plan.decode(utf8("{\"text\":\"\",\"items\":[]}"))) {
+        assertFalse(text.isNull(empty));
+        assertTrue(text.isString(empty));
+        assertEquals(0, items.arraySize(empty));
+        assertThrows(IllegalArgumentException.class, () -> text.arraySize(empty));
+      }
+      var row = plan.decode(utf8("{\"text\":null,\"items\":[1,2]}"));
+      try (row) {
+        assertTrue(text.isNull(row));
+        assertFalse(items.isNull(row));
+        assertFalse(items.isString(row));
+        assertEquals(2, items.arraySize(row));
+        assertEquals(3, rejectedOnOtherThread(
+            () -> text.isNull(row), () -> text.isString(row), () -> items.arraySize(row)));
+      }
+      assertThrows(IllegalStateException.class, () -> text.isNull(row));
+      assertThrows(IllegalStateException.class, () -> text.isString(row));
+      assertThrows(IllegalStateException.class, () -> items.arraySize(row));
+    }
+  }
+
+  @Test
+  void preparedMetadataRequiresTheSameRootAndNestedSchemas() {
+    var root = Schema.of(
+        Field.string("text", false, false), record("child", "Child", false, false));
+    var child = new Schema("Child", List.of(array("items", Field.requiredLong("v"), false, false)));
+    var prepared = new JsonStaticPlan(root, Map.of("Child", child));
+    var other = new JsonStaticPlan(
+        Schema.of(root.field(0), root.field(1)),
+        Map.of("Child", new Schema("Child", List.of(child.field(0)))));
+    var text = new TypedAccess.Metadata(prepared.rootSchema(), 0);
+    var items = new TypedAccess.Metadata(prepared.recordTypes().get("Child"), 0);
+    var input = utf8("{\"text\":\"ok\",\"child\":{\"items\":[1,2,3]}}");
+    try (var decoder = JsonJvm.open(library());
+        var plan = prepared.bind(decoder);
+        var otherPlan = other.bind(decoder);
+        var row = plan.decode(input);
+        var foreign = otherPlan.decode(input)) {
+      assertTrue(text.isString(row));
+      assertFalse(text.isNull(row));
+      assertEquals(3, items.arraySize(row.record(1)));
+      assertThrows(IllegalArgumentException.class, () -> text.isString(foreign));
+      assertThrows(IllegalArgumentException.class, () -> text.isNull(foreign));
+      assertThrows(IllegalArgumentException.class, () -> items.arraySize(foreign.record(1)));
+    }
   }
 
   @Test
