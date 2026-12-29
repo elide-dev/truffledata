@@ -60,6 +60,14 @@ public final class ConsumerComparison {
       dumpFixture(args[1], Path.of(args[2]));
       return;
     }
+    if (args.length == 5 && args[3].equals("fixed")) {
+      if (args[2].equals("first")) throw new IllegalArgumentException("Use time for first access");
+      int batches = Integer.parseInt(args[4]);
+      if (batches <= 0) throw new IllegalArgumentException("Expected positive batch count");
+      if (args[2].equals("plan-open")) planOpen(args[0], args[1], batches);
+      else run(args[0], args[1], args[2], "time", false, batches);
+      return;
+    }
     if (args.length != 4)
       throw new IllegalArgumentException(
           "engine sparse|full|holdout|holdout-sparse|large|text-{ascii,utf8}-{16,256,4096} stage time|memory");
@@ -150,6 +158,12 @@ public final class ConsumerComparison {
 
   private static void run(String engine, String mode, String stage, String metric, boolean smoke)
       throws Exception {
+    run(engine, mode, stage, metric, smoke, 0);
+  }
+
+  private static void run(
+      String engine, String mode, String stage, String metric, boolean smoke, int fixedBatches)
+      throws Exception {
     if (!(Arrays.asList(ENGINES).contains(engine) || probe(engine))
         || !(Arrays.asList(MODES).contains(mode) || textBytes(mode) != 0)
         || !Arrays.asList(STAGES).contains(stage)
@@ -199,6 +213,24 @@ public final class ConsumerComparison {
           fixture.operation();
           fixture.tier(peak);
           fixture.closedReadCheck();
+          return;
+        }
+        if (fixedBatches > 0) {
+          // Check decoded values once before the loop that only decodes and releases.
+          if (stage.equals("decode") && !probe(engine)) {
+            fixture.prepare();
+            try {
+              fixture.consume();
+            } finally {
+              fixture.release();
+            }
+          }
+          FixedWork.measure(
+              mode + "-" + stage, engine, fixedBatches, ROWS, fixture.expected,
+              count -> {
+                for (int i = 0; i < count; i++) fixture.operation();
+              });
+          fixture.tier(peak);
           return;
         }
         long until = System.nanoTime() + warmupNanos;
@@ -257,6 +289,62 @@ public final class ConsumerComparison {
             fixture.probeFields(),
             metric.equals("memory") ? "java_bytes_per_row" : "ns_per_row",
             Arrays.toString(samples));
+      } finally {
+        context.leave();
+      }
+    }
+  }
+
+  /** First generated decode and full read, including plan lookup or creation and accessor binding. */
+  private static void planOpen(String engine, String mode, int batches) throws Exception {
+    boolean prepared = engine.equals("generated-static");
+    if (!mode.equals("full") || !(prepared || engine.equals("generated-owned")))
+      throw new IllegalArgumentException("Expected generated-owned|generated-static full plan-open");
+    // Full fixture row zero. Construct the reference without a TruffleData plan or native decoder.
+    var reference =
+        Type.newBuilder()
+            .setName("catalog-0-λ")
+            .setSyntax(Syntax.SYNTAX_PROTO3)
+            .addOneofs("identity")
+            .addOneofs("contact-😀");
+    for (int i = 0; i < 3; i++)
+      reference.addFields(
+          com.google.protobuf.Field.newBuilder()
+              .setName("column-" + i)
+              .setNumber(i + 1)
+              .setKind(com.google.protobuf.Field.Kind.TYPE_INT64)
+              .setCardinality(com.google.protobuf.Field.Cardinality.CARDINALITY_REPEATED)
+              .setPacked(i != 0));
+    Type value = reference.build();
+    byte[] input = value.toByteArray();
+    long expected = expected(value, true);
+    try (var context =
+        Context.newBuilder("td-compare")
+            .allowExperimentalOptions(true)
+            .option("engine.Compilation", "false")
+            .build()) {
+      context.initialize("td-compare");
+      context.enter();
+      try {
+        var root = new SharedRoot(true);
+        root.getCallTarget();
+        FixedWork.measure(
+            "full-plan-open", engine, batches, 1, expected,
+            count -> {
+              long sum = 0;
+              for (int i = 0; i < count; i++) {
+                // Match the image holder initializer, including its language-independent model.
+                var plan = prepared ? MessagePlan.PLAN
+                    : ComparisonContracts.create(null, Limits.DEFAULT, 16, 1 << 20)
+                        .type("google.protobuf.Type");
+                var access = new ComparisonContracts.Access_google$protobuf$Type(plan);
+                var row = access.decode(input);
+                retained = row;
+                sum += root.score(row);
+              }
+              if (sum != expected * count) throw new AssertionError("Plan checksum");
+              sink = sum;
+            });
       } finally {
         context.leave();
       }

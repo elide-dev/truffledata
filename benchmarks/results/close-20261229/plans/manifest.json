@@ -1,0 +1,169 @@
+{
+  "revision": "03a31b785081dca6f4b298a8bb01be409b1a2a3e+557edcc613affae0a324c41d9992dcb8cba77e2c80eca43c65895fbdf4053d42",
+  "sha256": {
+    "/home/sam/workspace/truffledata-03a31b78.kIqDqw/images/plans/json-comparison-v3": "43b5d8cd6644d3596e829ff20cb461f4fe553b2b301cbd63716fcb42c7bac7c7",
+    "/home/sam/workspace/truffledata-03a31b78.kIqDqw/images/plans/truffledata-consumer": "a6549fbd4f5e896feec623859db9940a050f7b815eafb7c3dfd1c5ce75ff0148",
+    "/home/sam/workspace/truffledata-03a31b78.kIqDqw/tools/bench/fixed_work.py": "42706779a75f3268c7ad5ec6d8ec3554bb255fd6d4aecab58e0efaee231cf6fe"
+  },
+  "cpu": 12,
+  "kernel": "7.0.0-56-generic",
+  "hostname": "unclemax",
+  "cpuinfo": "processor\t: 12\nvendor_id\t: AuthenticAMD\ncpu family\t: 26\nmodel\t\t: 8\nmodel name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores\nstepping\t: 1\nmicrocode\t: 0xb008121\ncpu MHz\t\t: 5037.221\ncache size\t: 1024 KB\nphysical id\t: 0\nsiblings\t: 48\ncore id\t\t: 16\ncpu cores\t: 24\napicid\t\t: 32\ninitial apicid\t: 32\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 16\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good amd_lbr_v2 nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpuid_fault cpb cat_l3 cdp_l3 hw_pstate ssbd mba perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk avx_vnni avx512_bf16 clzero irperf xsaveerptr rdpru wbnoinvd amd_ppin cppc arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif x2avic v_spec_ctrl vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq la57 rdpid bus_lock_detect movdiri movdir64b overflow_recov succor smca fsrm avx512_vp2intersect flush_l1d debug_swap amd_lbr_pmc_freeze\nbugs\t\t: sysret_ss_attrs spectre_v1 spectre_v2 spec_store_bypass srso spectre_v2_user tsa vmscape tlbi\nbogomips\t: 8386.98\nTLB size\t: 192 4K pages\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 52 bits physical, 57 bits virtual\npower management: ts ttp tm hwpstate cpb eff_freq_ro [13] [14]",
+  "siblings": "12,36",
+  "governor": "performance",
+  "perf": "perf version 7.0.14",
+  "forks": 8,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-scalar-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 8192,
+      "checksum": 35984,
+      "candidates": [
+        "simdjson-typed",
+        "simdjson-specialized",
+        "simdjson-static"
+      ],
+      "rivals": [
+        "gson-stream"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-interop",
+        "simdjson-snapshot",
+        "simdjson-generic-java",
+        "simdjson-generic-projected",
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan",
+        "simdjson-generic-guest",
+        "simdjson-generic-projected-runtime",
+        "simdjson-generic-borrowed",
+        "simdjson-generic-prepared",
+        "simdjson-generic-prepared-borrowed",
+        "simdjson-session-java",
+        "simdjson-session-truffle"
+      ],
+      "rivals": [
+        "gson-tree",
+        "jackson-tree",
+        "fastjson2-tree",
+        "dsljson-map",
+        "jsoniter-any",
+        "jackson-stream",
+        "simdjson-java"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-interop",
+        "simdjson-snapshot",
+        "simdjson-generic-java",
+        "simdjson-generic-projected",
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan",
+        "simdjson-generic-guest"
+      ],
+      "rivals": [
+        "gson-tree",
+        "jackson-tree",
+        "fastjson2-tree",
+        "dsljson-map",
+        "jsoniter-any"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-runtime-plan"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-plan-open",
+      "args": [
+        "full",
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 285,
+      "candidates": [
+        "generated-static"
+      ],
+      "rivals": [
+        "generated-owned"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-peak",
+      "args": [
+        "full",
+        "peak"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab"
+      ],
+      "rivals": [
+        "stock",
+        "stock-interop"
+      ]
+    }
+  ],
+  "started": 1798564125.292887,
+  "load": [
+    0.5908203125,
+    0.79833984375,
+    0.53759765625
+  ]
+}

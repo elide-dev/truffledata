@@ -319,6 +319,8 @@ data_java_library(
     testonly = True,
     srcs = [
         "ComparisonLanguage.java",
+        "FixedWork.java",
+        "package-info.java",
         "JsonComparison.java",
         "JsonCompetitors.java",
     ],
@@ -351,6 +353,21 @@ _LINUX_SVM_SDK = {
     "x86_64": "@graalvm_linux_amd64//:gvm",
 }
 
+# Diagnostic twins of the fixed-work drivers. Keep DWARF in the executable so
+# downloading a top-level Bazel output also retrieves its line and inline data.
+_FIXED_SYMBOLS = [
+    "-g",
+    "-H:-StripDebugInfo",
+    "-H:-DeleteLocalSymbols",
+    "-H:+PreserveFramePointer",
+    "--enable-monitoring=jfr,nmt",
+]
+
+_FIXED_PROFILE = _FIXED_SYMBOLS + [
+    "-H:+RuntimeDebugInfo",
+    "-H:RuntimeDebugInfoFormat=jitdump",
+]
+
 # The repository's portable image (-march=compatibility), and an x86-64-v3 variant for the JSON
 # scoreboard (simdjson-java needs 256-bit vector species; every engine shares that image's flags).
 [
@@ -380,21 +397,26 @@ _LINUX_SVM_SDK = {
             "--initialize-at-build-time=com.jsoniter.spi.GenericsHelper$$GenericArrayTypeImpl",
             "--add-exports=org.graalvm.truffle.runtime/com.oracle.truffle.runtime=ALL-UNNAMED",
             "-H:+UnlockExperimentalVMOptions",
-        ] + TRUFFLE_JIT_CHECKS + ["-H:-UnlockExperimentalVMOptions"],
-        graalvm_sdk = _LINUX_SVM_SDK[cpu],
+        ] + TRUFFLE_JIT_CHECKS + (_FIXED_PROFILE if name == "json_fixed_profile" else _FIXED_SYMBOLS if name == "json_macos_profile" else []) + [
+            "-H:-UnlockExperimentalVMOptions",
+        ],
+        graalvm_sdk = "@graalvm_macos_aarch64//:gvm" if os == "macos" else _LINUX_SVM_SDK[cpu],
         main_class = "dev.elide.truffledata.comparison.JsonComparison",
         optimization_mode = "2",
         tags = ["manual"],
         target_compatible_with = [
-            "@platforms//os:linux",
+            "@platforms//os:" + os,
             "@platforms//cpu:" + cpu,
         ],
         deps = [":json_comparison"],
     )
-    for name, executable, march, cpu in [
-        ("json_svm", "json-comparison", "-march=compatibility", "x86_64"),
-        ("json_svm_arm64", "json-comparison-arm64", "-march=compatibility", "aarch64"),
-        ("json_svm_v3", "json-comparison-v3", "-march=x86-64-v3", "x86_64"),
+    for name, executable, march, cpu, os in [
+        ("json_svm", "json-comparison", "-march=compatibility", "x86_64", "linux"),
+        ("json_svm_arm64", "json-comparison-arm64", "-march=compatibility", "aarch64", "linux"),
+        ("json_macos", "json-comparison-macos", "-march=compatibility", "aarch64", "macos"),
+        ("json_macos_profile", "json-macos-profile", "-march=compatibility", "aarch64", "macos"),
+        ("json_svm_v3", "json-comparison-v3", "-march=x86-64-v3", "x86_64", "linux"),
+        ("json_fixed_profile", "json-fixed-profile", "-march=x86-64-v3", "x86_64", "linux"),
     ]
 ]
 
@@ -602,6 +624,8 @@ data_java_library(
     srcs = [
         "ConsumerComparison.java",
         "ConsumerProfile.java",
+        "FixedWork.java",
+        "package-info.java",
         "StockInteropFeature.java",
         "StockInteropRow.java",
         # Benchmark-only decode pipeline probes (P0.1); split packages, never on a production path.
@@ -660,29 +684,34 @@ java_test(
             "--enable-monitoring=jfr",
             "-H:-DeleteLocalSymbols",
             "-H:+PreserveFramePointer",
-        ] if profile else []) + ["-H:-UnlockExperimentalVMOptions"] + (
+        ] if profile else []) + (_FIXED_PROFILE if name == "consumer_fixed_profile" else _FIXED_SYMBOLS if name == "consumer_macos_profile" else []) + [
+            "-H:-UnlockExperimentalVMOptions",
+        ] + (
             ["-Dtruffledata.buffa.cells=true"] if cells == "on" else []
         ),
-        graalvm_sdk = _LINUX_SVM_SDK[cpu],
+        graalvm_sdk = "@graalvm_macos_aarch64//:gvm" if os == "macos" else _LINUX_SVM_SDK[cpu],
         main_class = "dev.elide.truffledata.comparison." + main,
         optimization_mode = "2",
         tags = ["manual"],
         target_compatible_with = [
-            "@platforms//os:linux",
+            "@platforms//os:" + os,
             "@platforms//cpu:" + cpu,
         ],
         deps = [":consumer"] + (["//protobuf-buffa/cells"] if cells else []),
     )
-    for name, executable, main, profile, cells, cpu in [
-        ("consumer_svm", "truffledata-consumer", "ConsumerComparison", False, None, "x86_64"),
-        ("consumer_svm_arm64", "truffledata-consumer-arm64", "ConsumerComparison", False, None, "aarch64"),
-        ("consumer_profile", "truffledata-consumer-profile", "ConsumerProfile", True, None, "x86_64"),
+    for name, executable, main, profile, cells, cpu, os in [
+        ("consumer_svm", "truffledata-consumer", "ConsumerComparison", False, None, "x86_64", "linux"),
+        ("consumer_fixed_profile", "consumer-fixed-profile", "ConsumerComparison", False, None, "x86_64", "linux"),
+        ("consumer_svm_arm64", "truffledata-consumer-arm64", "ConsumerComparison", False, None, "aarch64", "linux"),
+        ("consumer_macos", "truffledata-consumer-macos", "ConsumerComparison", False, None, "aarch64", "macos"),
+        ("consumer_macos_profile", "consumer-macos-profile", "ConsumerComparison", False, None, "aarch64", "macos"),
+        ("consumer_profile", "truffledata-consumer-profile", "ConsumerProfile", True, None, "x86_64", "linux"),
         # WS12 (docs/BUFFA.md, truffledata.buffa.cells): the Myna cells route built in ("on"), and
         # its artifact on the image class path with the flag off ("off"), which must add nothing.
-        ("consumer_svm_cells", "truffledata-consumer-cells", "ConsumerComparison", False, "on", "x86_64"),
-        ("consumer_profile_cells", "truffledata-consumer-cells-profile", "ConsumerProfile", True, "on", "x86_64"),
-        ("consumer_svm_cells_off", "truffledata-consumer-cells-off", "ConsumerComparison", False, "off", "x86_64"),
-        ("consumer_profile_cells_off", "truffledata-consumer-cells-off-profile", "ConsumerProfile", True, "off", "x86_64"),
+        ("consumer_svm_cells", "truffledata-consumer-cells", "ConsumerComparison", False, "on", "x86_64", "linux"),
+        ("consumer_profile_cells", "truffledata-consumer-cells-profile", "ConsumerProfile", True, "on", "x86_64", "linux"),
+        ("consumer_svm_cells_off", "truffledata-consumer-cells-off", "ConsumerComparison", False, "off", "x86_64", "linux"),
+        ("consumer_profile_cells_off", "truffledata-consumer-cells-off-profile", "ConsumerProfile", True, "off", "x86_64", "linux"),
     ]
 ]
 

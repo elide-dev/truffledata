@@ -36,3 +36,52 @@ case. Rust measures a mixed frame loop as well. Native Image uses a
 single unpadded DATA prefix for the header check. Compare the
 [recorded results](../results/http-heads-20261228/) with
 `python3 benchmarks/http/compare.py benchmarks/results/http-heads-20261228/*.csv`.
+
+## Isolate a parser in Native Image
+
+Use `--prepare` to build the probes, write the corpus and run the Rust
+cross-checks without timing. On a host with the five Rust files from
+`extract.py` already staged in `src/`, substitute `--extracted` for the
+path to Bemo.
+
+```sh
+benchmarks/http/run.sh --prepare "$BEMO_REPO"
+cd benchmarks/http
+./static-only get-60 batch 1000000
+./static-only get-60 httparse 1000000
+./static-only data-9 frame 1000000
+```
+
+Each invocation takes a case, variant and positive replay count, warms
+up for one tenth of the count (at least one replay) and prints one JSON
+object. The elapsed nanoseconds cover only the requested replays. Use
+equal counts across variants within a case. Peak process RSS includes
+startup, input loading and warmup. HTTP/1 head variants return zero
+after consuming the result in Rust, so the preparation checks establish
+parity. For `data-9`, the probe checks the sum of the packed DATA headers.
+The static probe measures one native call per replay, including all
+prefixes. It excludes transport I/O and the Java snapshot API.
+
+## Compare inline header capacities
+
+After extracting the Bemo sources, stage three copies of the HTTP benchmark.
+The two-slot control uses the production source unchanged. The other copies
+change only the inline field count of `Parser` and `Head` together. The source
+digests in `sources.json` include the extracted comparables.
+
+```sh
+out=$(mktemp -d)
+python3 benchmarks/http/stage_capacity.py "$out"
+for slots in 2 4 8; do
+  (cd "$out/$slots/benchmarks/http" && ./run.sh --prepare --extracted && ./profile.sh) || exit 1
+done
+```
+
+Use the same toolchain and build flags for each capacity. Each `--prepare`
+checks the corpus before scoring. Run the three `static-only` probes with
+identical inputs and counts in rotating, reversed pairs. Compare `batch`
+with the two-slot `batch` control on all 18 HTTP/1 cases, including fragmented
+heads and the short GET. Include `httparse` from each matching image on
+`response-106`. This comparison includes each parser's header storage and
+destruction costs. Use `target/profile/http-fixed-profile` only for diagnostic
+replays. DATA headers do not use this storage.

@@ -179,23 +179,30 @@ public final class JsonFixture {
    * Guest-style reads through cached interop. Each member site has its own library so the
    * receiver's per-name key cache (three names per site) always hits.
    */
-  public static final class InteropReader extends Node {
-    @Child private InteropLibrary id = create();
-    @Child private InteropLibrary price = create();
-    @Child private InteropLibrary active = create();
-    @Child private InteropLibrary dims = create();
-    @Child private InteropLibrary w = create();
-    @Child private InteropLibrary h = create();
-    @Child private InteropLibrary tags = create();
-    @Child private InteropLibrary scores = create();
-    @Child private InteropLibrary note = create();
-    @Child private InteropLibrary parent = create();
-    @Child private InteropLibrary values = create();
+  abstract static class MixedReader extends Node {
+    @Child InteropLibrary id = create();
+    @Child InteropLibrary price = create();
+    @Child InteropLibrary active = create();
+    @Child InteropLibrary dims = create();
+    @Child InteropLibrary w = create();
+    @Child InteropLibrary h = create();
+    @Child InteropLibrary tags = create();
+    @Child InteropLibrary scores = create();
+    @Child InteropLibrary note = create();
+    @Child InteropLibrary parent = create();
 
-    private static InteropLibrary create() {
+    static InteropLibrary create() {
       return InteropLibrary.getFactory().createDispatched(1);
     }
 
+    public abstract long read(Object doc);
+  }
+
+  /** Historical control, sharing a single conversion cache across all ten member reads. */
+  public static final class InteropReader extends MixedReader {
+    @Child private InteropLibrary values = create();
+
+    @Override
     public long read(Object doc) {
       try {
         Object box = dims.readMember(doc, "dims");
@@ -208,6 +215,35 @@ public final class JsonFixture {
             + values.getArraySize(scores.readMember(doc, "scores"))
             + (values.isString(note.readMember(doc, "note")) ? 1 : 0)
             + (values.isNull(parent.readMember(doc, "parent")) ? 1 : 0);
+      } catch (InteropException failure) {
+        throw CompilerDirectives.shouldNotReachHere(failure);
+      }
+    }
+  }
+
+  /** Same member accesses as InteropReader, with one conversion cache per expression site. */
+  static final class SplitInteropReader extends MixedReader {
+    @Children private final InteropLibrary[] values = new InteropLibrary[9];
+
+    SplitInteropReader(int limit) {
+      for (int i = 0; i < values.length; i++) {
+        values[i] = InteropLibrary.getFactory().createDispatched(limit);
+      }
+    }
+
+    @Override
+    public long read(Object doc) {
+      try {
+        Object box = dims.readMember(doc, "dims");
+        return values[0].asLong(id.readMember(doc, "id"))
+            + (long) values[1].asDouble(price.readMember(doc, "price"))
+            + (values[2].asBoolean(active.readMember(doc, "active")) ? 1 : 0)
+            + values[3].asLong(w.readMember(box, "w"))
+            + (long) values[4].asDouble(h.readMember(box, "h"))
+            + values[5].getArraySize(tags.readMember(doc, "tags"))
+            + values[6].getArraySize(scores.readMember(doc, "scores"))
+            + (values[7].isString(note.readMember(doc, "note")) ? 1 : 0)
+            + (values[8].isNull(parent.readMember(doc, "parent")) ? 1 : 0);
       } catch (InteropException failure) {
         throw CompilerDirectives.shouldNotReachHere(failure);
       }
