@@ -176,6 +176,7 @@ impl Parser {
         }
         self.fields.reserve(block.headers.len());
         for h in block.headers {
+            let name_len = h.name.end - h.name.start;
             let name = span(self.base, h.name);
             let value = if h.value.start == h.value.end {
                 name.end + 1..name.end + 1
@@ -185,10 +186,14 @@ impl Parser {
             if !b[..name.start as usize].ends_with(b"\r\n") {
                 return Err(Error::Syntax);
             }
-            if view(b, &name).eq_ignore_ascii_case(b"connection") {
+            // Check the original length before slicing the name. Only HTTP/1.0
+            // needs an explicit keep-alive token, and close always wins.
+            if name_len == b"connection".len() && view(b, &name).eq_ignore_ascii_case(b"connection")
+            {
                 for token in view(b, &value).split(|&x| x == b',') {
-                    self.close |= token.trim_ascii().eq_ignore_ascii_case(b"close");
-                    self.keep |= token.trim_ascii().eq_ignore_ascii_case(b"keep-alive");
+                    let token = token.trim_ascii();
+                    self.close |= token.eq_ignore_ascii_case(b"close");
+                    self.keep |= self.minor == 0 && token.eq_ignore_ascii_case(b"keep-alive");
                 }
             }
             self.fields.push((name, value));
@@ -305,6 +310,26 @@ mod tests {
         assert_eq!(&words[..8], &[1, 1, 200, 0, 0, 13, 15, 2]);
         assert_eq!(&words[8..12], &[17, 18, 20, end - 10]);
         assert_eq!(&words[12..], &[end - 8, end - 7, end - 5, end - 4]);
+    }
+    #[test]
+    fn connection_precedence_across_splits() {
+        for (minor, fields, keep) in [
+            (0, "Connection: Keep-Alive\r\n", true),
+            (0, "Connection: close\r\nConnection: keep-alive\r\n", false),
+            (0, "ConnectioN: upgrade, Keep-Alive, CLOSE\r\n", false),
+            (1, "Connection: upgrade,\tCLOSE, keep-alive\r\n", false),
+            (1, "Connection: keep-alive\r\nConnection: close\r\n", false),
+            (1, "ConnectionX: close\r\nXonnection: close\r\n", true),
+        ] {
+            let wire = format!("GET / HTTP/1.{minor}\r\n{fields}\r\n");
+            let mut parser = Parser::new(Kind::Request);
+            for split in 0..wire.len() {
+                assert_eq!(parser.parse(&wire.as_bytes()[..split]), Ok(None));
+                let head = parser.parse(wire.as_bytes()).unwrap().unwrap();
+                assert_eq!(head.keep_alive(), keep, "{fields} split at {split}");
+                assert_eq!(head.fields().len(), fields.lines().count());
+            }
+        }
     }
     #[test]
     fn framing_boundary() {
