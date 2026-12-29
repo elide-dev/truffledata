@@ -131,6 +131,15 @@ def profile(case, image, engine, iterations, directory):
                 **main_thread(report.read_text(errors="replace"), child.pid, roots))
 
 
+def profile_image(score_image, suite):
+    suffix = "-before" if score_image.name.endswith("-before") else ""
+    if suite == "http":
+        name = score_image.name.removesuffix("-before") + "-profile"
+    else:
+        name = "consumer-macos-profile" if suite == "protobuf" else "json-macos-profile"
+    return score_image.with_name(name + suffix)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("images", "scores", "output"):
@@ -163,14 +172,7 @@ def main():
             score_image, engine = resolve(args.images, case.suite, label)
             if binaries[group, label] != {score_image.name}:
                 parser.error(f"Score image changed for {group}={label}. Use the runner from the capture.")
-            if case.suite == "http":
-                image = score_image.with_name(score_image.name + "-profile")
-            elif case.suite == "protobuf":
-                image = args.images / ("consumer-macos-profile-before" if label.endswith("-before")
-                                       else "consumer-macos-profile")
-            else:
-                image = args.images / "json-macos-profile"
-            image = image.resolve()
+            image = profile_image(score_image, case.suite).resolve()
             if str(image) not in hashes:
                 hashes[str(image)] = digest(image)
             batch = 1 if case.suite == "http" or case.args[-1] == "plan-open" else 32
