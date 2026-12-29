@@ -1,15 +1,29 @@
-# Continuous simulation benchmarks
+# Continuous Native Image benchmarks
 
-Every main push and pull request runs the reusable
-[CodSpeed workflow](../.github/workflows/benchmarks.yml). The suite has
-66 stable identities in [cases.json](../benchmarks/cases.json). Executable
-workloads live in [SimulationBenchmark.java](../benchmarks/src/main/java/dev/elide/truffledata/bench/SimulationBenchmark.java).
-Bazel builds a Linux amd64 Native Image with the library's pinned GraalVM and LLVM
-toolchains through BuildBuddy RBE/RBC. The CI client executes it under CodSpeed
-simulation, using native region hooks and action pins shared with Komodo.
-Authentication uses GitHub OIDC. The benchmark image declares the generated
-Protobuf accessors and JDBC proxy interfaces it uses; these fixture-specific
-reachability settings are not general metadata for arbitrary consumer schemas.
+The [CodSpeed workflow](../.github/workflows/benchmarks.yml) checks every
+main push and pull request. Hosted Linux builds the simulation image, runs
+the driver tests, correctness smoke and native JIT gates, and stages the
+checked binaries and debug symbols. BuildBuddy can compile the images.
+Only the following dedicated machines collect scores.
+
+| Runner | Measurements |
+| --- | --- |
+| `linux-amd64-hwbench` | Plan wall time and Java heap, CPU simulation, process memory, weekly and manual payload comparisons |
+| `macos-arm64-hwbench` | Plan wall time and Java heap after a local arm64 build and 90-second cooldown |
+
+Persistent runners accept pull requests only from owners, members and
+collaborators with branches in this repository. Forks run the hosted checks.
+Linux restores executable permissions and regenerates the process-memory
+configuration for the local checkout. Before running the images, the drivers
+verify the target, revision, source digest, case manifest and executable
+hashes. Each host uploads its own `codspeed-<runner label>` artifact for 14 days.
+
+The simulation suite has 66 stable identities in
+[cases.json](../benchmarks/cases.json). Executable workloads live in
+[SimulationBenchmark.java](../benchmarks/src/main/java/dev/elide/truffledata/bench/SimulationBenchmark.java).
+The Linux amd64 image uses the pinned GraalVM and LLVM toolchains, native
+region hooks and GitHub OIDC for CodSpeed. The generated Protobuf accessor
+and JDBC proxy reachability settings are specific to the fixtures.
 
 Simulation measures AOT/interpreter instruction cost, **not warmed guest JIT
 performance**, database latency, throughput, or elapsed time. Guest compilation
@@ -526,7 +540,14 @@ The wall suite uses the same workload on Native Image. It measures each format w
 
 CodSpeed simulation records in-region instruction counts. The walltime integration reports nanoseconds per row and retains the underlying elapsed time, operation count and Java heap deltas. The pinned CodSpeed runner uses its official exec harness for process memory. Its process-level allocator measurements include Native Image startup, fixture and binding setup, warmup, the selected stage and shutdown. SVM manages Java objects inside heap regions, so process allocator events and Java heap bytes answer different questions.
 
-To capture wall time and allocation locally:
+Wall-time series include the platform and a fingerprint of the runner name,
+CPU model and logical CPU count. Hardware changes start a new series.
+`plan-rounds.csv` retains all 35 rounds per case. The job summary and
+`hardware.json` show the range and median of the five process medians.
+Relative median absolute deviation above 2% or a slowest-to-fastest increase
+above 10% flags a case for review. All rounds still reach CodSpeed.
+
+Capture wall time and allocation locally with the following commands.
 
 ```sh
 bazelisk build --config=local //benchmarks:plans_native
@@ -550,9 +571,10 @@ The [0.27.0 report](../benchmarks/results/perf-0.27.0/README.md) includes the
 raw samples, controls, ownership differences and rejected experiments.
 
 The [comparison workflow](../.github/workflows/comparison.yml) runs the payload
-matrix weekly on Monday at 08:23 UTC and on manual dispatch. It keeps raw
-measurements for 30 days. These shared-runner samples help identify changes
-to investigate in pinned before-and-after runs. Run `tools/bench/payloads.sh`
+matrix on `linux-amd64-hwbench` every Monday at 08:23 UTC and on manual
+dispatch. It keeps raw measurements for 30 days. The Linux driver uses CPU
+affinity and GNU time. Manual comparisons also force the Bazel test to
+execute locally with the test cache disabled. Run `tools/bench/payloads.sh`
 after building the four images below to capture a single revision locally.
 Each run needs a fresh output directory. To change the default, pass the
 directory of built executables first and the new output directory second.
