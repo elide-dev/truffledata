@@ -678,6 +678,32 @@ class GeneratedGraphTest {
   }
 
   @Test
+  void generatedBulkTextRequiresAnEntireAsciiField() {
+    var plan = model().type(PREFIX + "Sample");
+    for (int size : new int[] {127, 128, 129, 159, 160, 257, 4099}) {
+      String text = "0123456789ab\0def".repeat((size + 15) / 16).substring(0, size);
+      byte[] payload = text.getBytes(StandardCharsets.UTF_8);
+      byte[] wire = concat(varint(size), payload, new byte[] {(byte) 0xff});
+      var cursor = new GeneratedGraphInput(plan, wire);
+      String value = cursor.string();
+      assertEquals(wire.length - 1, cursor.position());
+      assertEquals(text, value);
+      for (int offset : new int[] {0, 7, 8, 31, 32, size - 9, size - 2, size - 1}) {
+        int index = wire.length - 1 - size + offset;
+        wire[index] = (byte) 0x80;
+        assertThrows(ContractViolation.class, () -> new GeneratedGraphInput(plan, wire).string());
+        assertThrows(ContractViolation.class, () -> new GeneratedInput(plan, wire).string());
+        wire[index] = payload[offset];
+      }
+      Arrays.fill(wire, (byte) 0);
+      assertEquals(text, value);
+      String mixed = text.substring(2) + "λ";
+      byte[] late = concat(varint(size), mixed.getBytes(StandardCharsets.UTF_8));
+      assertEquals(mixed, new GeneratedGraphInput(plan, late).string());
+    }
+  }
+
+  @Test
   void generatedTextDistinguishesLiteralReplacementFromMalformedInput() {
     var plan = model().type(PREFIX + "Sample");
     String literal = "x\ufffd😀";
@@ -710,6 +736,14 @@ class GeneratedGraphTest {
   @Test
   void repeatedUnicodeBlocksMustMatchAcrossTheEntireField() {
     var plan = model().type(PREFIX + "Sample");
+    for (int repetitions : new int[] {16, 17, 31, 32}) {
+      String text = "x中😀".repeat(repetitions);
+      byte[] payload = text.getBytes(StandardCharsets.UTF_8);
+      byte[] wire = concat(varint(payload.length), payload);
+      assertEquals(text, new GeneratedGraphInput(plan, wire).string());
+      wire[wire.length - 1] = (byte) 0xff;
+      assertThrows(ContractViolation.class, () -> new GeneratedGraphInput(plan, wire).string());
+    }
     for (String block : List.of("é", "中", "😀", "xλ\ufffd", "α" + "b".repeat(62))) {
       String repeated = block.repeat(300);
       byte[] payload = repeated.getBytes(StandardCharsets.UTF_8);

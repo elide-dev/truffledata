@@ -110,12 +110,18 @@ public final class GeneratedInput {
         throw bad("Generated payload budget exceeded");
       return new String(source, start, count, StandardCharsets.UTF_8);
     }
-    if (count >= 512 && ((long) WORD.get(source, start) & HIGH_BITS) != 0) {
-      String repeated = repeatedText(source, start, count);
-      if (repeated != null) return repeated;
-      if ((count & 3) == 0 && TextHolder.FACTORY != null) {
-        String paired = pairedText(source, start, count, TextHolder.FACTORY);
-        if (paired != null) return paired;
+    if (count >= 128) {
+      if (((long) WORD.get(source, start) & HIGH_BITS) == 0) {
+        // Only a fully checked ASCII region can use the single-byte bulk copy.
+        if (asciiEnd(source, start, start + count) == start + count)
+          return new String(source, start, count, StandardCharsets.ISO_8859_1);
+      } else {
+        String repeated = repeatedText(source, start, count);
+        if (repeated != null) return repeated;
+        if (count >= 512 && (count & 3) == 0 && TextHolder.FACTORY != null) {
+          String paired = pairedText(source, start, count, TextHolder.FACTORY);
+          if (paired != null) return paired;
+        }
       }
     }
     // The UTF-8 constructor replaces every malformed sequence with U+FFFD.
@@ -223,8 +229,7 @@ public final class GeneratedInput {
     return cp;
   }
 
-  static int utf16Length(byte[] source, int start, int count) {
-    int cursor = start, end = start + count;
+  private static int asciiEnd(byte[] source, int cursor, int end) {
     // Unaligned plain loads stay inside this field. Resume strict decoding at the
     // first block with a high bit so a split multi-byte sequence is never skipped.
     while (cursor <= end - 32) {
@@ -239,6 +244,13 @@ public final class GeneratedInput {
     while (cursor <= end - 8 && ((long) WORD.get(source, cursor) & HIGH_BITS) == 0) {
       cursor += 8;
     }
+    while (cursor < end && source[cursor] >= 0) cursor++;
+    return cursor;
+  }
+
+  static int utf16Length(byte[] source, int start, int count) {
+    int end = start + count;
+    int cursor = asciiEnd(source, start, end);
     int units = cursor - start;
     while (cursor < end) {
       int first = source[cursor++] & 255;
