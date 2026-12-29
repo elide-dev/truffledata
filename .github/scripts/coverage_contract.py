@@ -409,7 +409,7 @@ SVM_ONLY_METHODS = {
         'JsonPlan$SvmBackend::decode ([B[Ldev/elide/truffledata/Schema;)Ldev/elide/truffledata/tape/TypedOwner;',
         'JsonPlan$SvmBackend::release ()V',
     ),
-    # The image template uses a stack value only on SVM.
+    # The image template uses a stack value and a pinned reference only on SVM.
     **_json_methods('JsonArenaTemplate',
         'JsonArenaTemplate::bind (Ldev/elide/truffledata/json/generated/Json$JsonPlan;)V'),
     # Direct static binding is covered by //tests/jsonplans:native_test through JsonSvm.

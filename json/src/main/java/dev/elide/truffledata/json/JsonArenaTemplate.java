@@ -1,11 +1,13 @@
 package dev.elide.truffledata.json;
 
+import dev.elide.truffledata.json.generated.arena.JsonSchemaSnapshot;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.json.generated.JsonFFM;
-import dev.elide.truffledata.json.generated.arena.JsonSchemaSnapshot;
 import dev.elide.truffledata.tape.TypedLayout;
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import org.graalvm.nativeimage.PinnedObject;
 import org.graalvm.nativeimage.StackValue;
 import org.graalvm.word.Pointer;
 import org.jspecify.annotations.Nullable;
@@ -21,15 +23,13 @@ final class JsonArenaTemplate {
   private final int recordCount;
   private final int recordOffset;
   private final long[] words;
+  private final byte[] keys;
 
   // Limit image-heap duplication and keep temporary descriptor storage bounded.
   static @Nullable JsonArenaTemplate prepare(TypedLayout layout) {
     long bytes = (long) FIELD * Math.max(1, layout.fieldCount) + (long) RECORD * layout.records.length;
     if (bytes > STACK_BYTES) return null;
-    for (var key : layout.names) {
-      bytes += key.length;
-      if (key.length > 32 || bytes > STACK_BYTES) return null;
-    }
+    for (var key : layout.names) if (key.length > 32) return null;
     byte[] snapshot;
     try {
       snapshot = JsonPlanArena.freeze(layout);
@@ -37,21 +37,23 @@ final class JsonArenaTemplate {
       // Preserve the native bind-time error for recursive or too deep plans.
       return null;
     }
-    return new JsonArenaTemplate(snapshot, (int) bytes);
+    return new JsonArenaTemplate(snapshot);
   }
 
-  private JsonArenaTemplate(byte[] snapshot, int bytes) {
+  private JsonArenaTemplate(byte[] snapshot) {
     var frame = JsonSchemaSnapshot.fromBytes(snapshot);
+    // Only retain descriptor words and exact key bytes in the image. A present empty key
+    // can always borrow the first byte with a zero length, including in an otherwise empty plan.
+    var names = new ByteArrayOutputStream();
+    names.write(0);
     fieldCount = frame.fieldPlanCount();
     recordCount = frame.recordPlanCount();
     recordOffset = Math.multiplyExact(FIELD, Math.max(1, fieldCount));
-    int keyOffset = Math.addExact(recordOffset, Math.multiplyExact(RECORD, recordCount));
+    int bytes = Math.addExact(recordOffset, Math.multiplyExact(RECORD, recordCount));
     if (bytes > STACK_BYTES || (FIELD | RECORD | NAME) % Long.BYTES != 0) {
       throw new IllegalStateException("JSON descriptor template size or alignment");
     }
-    // One relocatable image. The final partial word has zero padding.
-    var out = ByteBuffer.allocate((bytes + 7) & ~7).order(ByteOrder.LITTLE_ENDIAN);
-    out.position(keyOffset);
+    var out = ByteBuffer.allocate(bytes).order(ByteOrder.LITTLE_ENDIAN);
     var records = frame.recordPlanCursor();
     while (records.next()) {
       int at = recordOffset + RECORD * records.row();
@@ -63,10 +65,9 @@ final class JsonArenaTemplate {
       int row = fields.row();
       int at = FIELD * row;
       int length = frame.fieldPlan_keyLength(row);
-      // Empty keys borrow the start of the table with a zero length, even at full capacity.
-      out.putLong(at + NAME, length == 0 ? 0 : out.position());
+      out.putLong(at + NAME, length == 0 ? 0 : names.size());
       if (length > 0) {
-        out.put(snapshot, Math.toIntExact(frame.fieldPlan_keyOffset(row)), length);
+        names.write(snapshot, Math.toIntExact(frame.fieldPlan_keyOffset(row)), length);
       }
       out.putLong(at + (int) JsonFFM.JsonScalarField_name_length_OFFSET, length);
       out.putInt(at + (int) JsonFFM.JsonScalarField_kind_OFFSET, fields.scalar());
@@ -82,22 +83,25 @@ final class JsonArenaTemplate {
       out.putLong(at + (int) JsonFFM.JsonScalarField_maximum_length_OFFSET, fields.maxLength());
       out.putInt(at + (int) JsonFFM.JsonScalarField_child_OFFSET, fields.child());
     }
-    if (out.position() != bytes) throw new IllegalStateException("JSON descriptor key size");
-    words = new long[out.capacity() / Long.BYTES];
-    out.rewind().asLongBuffer().get(words);
+    keys = names.toByteArray();
+    words = new long[bytes / Long.BYTES];
+    out.asLongBuffer().get(words);
   }
 
   void bind(Json.JsonPlan handle) {
     Pointer table = StackValue.get(STACK_BYTES);
-    // Only the current thread's stack holds native addresses. plan_create copies the keys.
-    for (int i = 0; i < words.length; i++) table.writeLong(i * Long.BYTES, words[i]);
-    for (int i = 0; i < fieldCount; i++) {
-      int at = FIELD * i + NAME;
-      table.writeLong(at, table.rawValue() + words[at / Long.BYTES]);
+    try (var pin = PinnedObject.create(keys)) {
+      Pointer base = pin.addressOfArrayElement(0);
+      // Only this thread's temporary table holds native addresses. plan_create copies the keys.
+      for (int i = 0; i < words.length; i++) table.writeLong(i * Long.BYTES, words[i]);
+      for (int i = 0; i < fieldCount; i++) {
+        int at = FIELD * i + NAME;
+        table.writeLong(at, base.rawValue() + words[at / Long.BYTES]);
+      }
+      JsonSvm.checkStatus(
+          Json.plan_create(
+              (Json.JsonRecordPlan) table.add(recordOffset), recordCount,
+              (Json.JsonScalarField) table, fieldCount, TypedLayout.MAX_NAME_BYTES, handle));
     }
-    JsonSvm.checkStatus(
-        Json.plan_create(
-            (Json.JsonRecordPlan) table.add(recordOffset), recordCount,
-            (Json.JsonScalarField) table, fieldCount, TypedLayout.MAX_NAME_BYTES, handle));
   }
 }

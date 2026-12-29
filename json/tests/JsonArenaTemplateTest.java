@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Image-builder checks on the JVM. Stack relocation and the native call run in the SVM suite. */
+/** Image-builder checks on the JVM. The actual pin and native call run in the SVM suite. */
 public final class JsonArenaTemplateTest {
   @Test
   void preparesOnlySmallPlansAndPreservesRawKeys() {
@@ -33,10 +33,6 @@ public final class JsonArenaTemplateTest {
     var fields = new Field[18];
     Arrays.setAll(fields, i -> Field.requiredLong("key" + i));
     assertNull(JsonArenaTemplate.prepare(new JsonStaticPlan(Schema.of(fields), Map.of()).layout));
-    // All names fit individually, but their combined bytes would overrun the stack buffer.
-    var packed = new Field[15];
-    Arrays.setAll(packed, i -> Field.requiredLong("x".repeat(30) + i));
-    assertNull(JsonArenaTemplate.prepare(new JsonStaticPlan(Schema.of(packed), Map.of()).layout));
     var longKey = new JsonStaticPlan(Schema.of(Field.requiredLong("中".repeat(11))), Map.of());
     assertNull(JsonArenaTemplate.prepare(longKey.layout));
   }
