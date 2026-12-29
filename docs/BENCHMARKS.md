@@ -441,7 +441,8 @@ python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --ou
   generations. The optional tier controls use that fixed young generation
   with compilation tracing. Diagnostic runs never enter the scoreboards.
 
-See the [first arm64 measurements](../benchmarks/results/arm64-20261229/).
+See the [first arm64 measurements](../benchmarks/results/arm64-20261229/)
+and the [paired adoption results](../benchmarks/results/arm64-adoption-20261229/).
 
 ## Build-time plan matrix
 

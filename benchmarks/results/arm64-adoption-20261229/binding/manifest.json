@@ -1,0 +1,83 @@
+{
+  "revision": "72b2ac6d9615bf0e04d581d4be6160cb9a2b4dbc+0539a72b74655f0f956d6d9f5e02d8b4f63ee92c630f8b97c70571f1be25161b",
+  "sha256": {
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/proto/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/proto/images/truffledata-consumer-macos": "78540e1ca6f7d1ee57fc31fcb48b97e18631b4f8441a8eb7fd51ceed9f99bd9e",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/proto/images/truffledata-consumer-macos-before": "7766edbca6ea837d15c50dc6300ed835c7584290bea4725ea3f082d9d5d7257c",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/proto/tools/bench/darwin_work.py": "b31bfff32fe6ac9c649b9589db66e147953c3e927394dacfd1ec0d325242063e",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/adoption/proto/tools/bench/fixed_work.py": "263d3de37a87f94b5c35816a1997aa45f88d48829e7320086acfc0ed277449c8"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 12,
+  "smoke": false,
+  "skipped": [],
+  "cases": [
+    {
+      "suite": "protobuf",
+      "name": "full-plan-open",
+      "args": [
+        "full",
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 285,
+      "candidates": [
+        "generated-static",
+        "generated-owned"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "generated-owned-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-static",
+        "generated-owned"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "generated-owned-before",
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-peak",
+      "args": [
+        "full",
+        "peak"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-static",
+        "generated-owned"
+      ],
+      "rivals": [
+        "generated-static-before",
+        "generated-owned-before",
+        "stock"
+      ]
+    }
+  ],
+  "started": 1798570218.610395,
+  "load": [
+    1.40771484375,
+    1.2529296875,
+    1.15234375
+  ]
+}
