@@ -97,6 +97,7 @@ public final class StaticLayout
     private final StaticProperty property;
     private final Storage kind;
     private final @Nullable StaticProperty state;
+    private final int exactLength;
 
     Slot(StaticLayout layout, int ordinal) {
       super(layout.schema, ordinal);
@@ -104,6 +105,8 @@ public final class StaticLayout
       property = layout.properties[ordinal];
       kind = layout.storageKinds[ordinal];
       state = layout.states[ordinal];
+      var bounds = field().constraints().length();
+      exactLength = bounds != null && bounds.exact() ? bounds.min() : -1;
     }
 
     @Override
@@ -196,8 +199,17 @@ public final class StaticLayout
     }
 
     @Override
+    public int length(Object row) {
+      Object storage = storage(row);
+      if (exactLength >= 0 && state == null) return exactLength;
+      return lengthOf(value(storage, property, kind, state));
+    }
+
+    @Override
     protected int lengthBound(Object row) {
-      return lengthOf(value(trusted(row), property, kind, state));
+      Object storage = trusted(row);
+      if (exactLength >= 0 && state == null) return exactLength;
+      return lengthOf(value(storage, property, kind, state));
     }
   }
 

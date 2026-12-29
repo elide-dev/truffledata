@@ -31,7 +31,7 @@ public abstract class ReadLengthNode extends Node {
       @Cached("index") int cachedIndex,
       @Cached("bind(row, cachedIndex)") Accessor accessor) {
     CompilerAsserts.partialEvaluationConstant(accessor);
-    return accessor.lengthBound(Accessor.unwrapRow(row));
+    return accessor.lengthBound(row);
   }
 
   @Specialization(
@@ -67,6 +67,9 @@ public abstract class ReadLengthNode extends Node {
       if (bounds != null && bounds.exact()) return bounds.min();
       return TruffleValues.stringLength(
           text, bounds == null ? Constraints.LengthUnit.UTF16 : bounds.unit());
+    }
+    if (value instanceof DataArray array) {
+      return bounds != null && bounds.exact() ? bounds.min() : array.size();
     }
     Object guest = project.execute(value);
     if (arrays.hasArrayElements(guest)) {

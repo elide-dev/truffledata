@@ -17,23 +17,44 @@ public final class Batch implements RowBatch {
   }
 
   public static Batch copyOf(Schema schema, List<Object[]> rows, Limits limits) {
-    limits.check(rows.size(), schema.size());
-    Column[] columns = new Column[schema.size()];
-    for (int i = 0; i < columns.length; i++) columns[i] = new Column(schema.field(i), rows.size());
+    int width = schema.size();
+    int count = rows.size();
+    limits.check(count, width);
+    Column[] columns = new Column[width];
+    Field[] fields = new Field[width];
+    for (int i = 0; i < width; i++) {
+      Field field = schema.field(i);
+      fields[i] = field;
+      columns[i] = new Column(field, count);
+    }
     PayloadBudget budget = new PayloadBudget(limits);
-    budget.cells((long) rows.size() * schema.size());
-    for (int r = 0; r < rows.size(); r++) {
+    budget.cells((long) count * width);
+    for (int r = 0; r < count; r++) {
       Object[] row = rows.get(r);
-      if (row.length != schema.size())
+      if (row.length != width)
         throw new ContractViolation("Row width differs from contract");
-      for (int c = 0; c < columns.length; c++) {
-        Object value = Values.normalize(row[c]);
-        budget.accept(value);
-        Values.validate(schema.field(c), value);
-        columns[c].set(r, value);
+      for (int c = 0; c < width; c++) {
+        Object raw = row[c];
+        Column col = columns[c];
+        long[] longs = col.longs;
+        if (longs != null && col.states == null && raw instanceof Long n) {
+          long v = n;
+          if (!col.unconstrained) Values.validateLong(fields[c], v);
+          longs[r] = v;
+        } else {
+          setValidatedCell(col, fields[c], r, raw, budget);
+        }
       }
     }
-    return new Batch(schema, columns, rows.size());
+    return new Batch(schema, columns, count);
+  }
+
+  private static void setValidatedCell(
+      Column col, Field field, int row, @Nullable Object raw, PayloadBudget budget) {
+    Object value = Values.normalize(raw);
+    budget.accept(value);
+    Values.validate(field, value);
+    col.set(row, value);
   }
 
   /** Synchronous source; column indexes are zero-based. The caller owns source cleanup. */
@@ -58,17 +79,30 @@ public final class Batch implements RowBatch {
       Schema schema, int capacity, Limits limits, Source<E> source, @Nullable PayloadBudget parent)
       throws E {
     if (capacity <= 0) throw new IllegalArgumentException("Capacity must be positive");
-    limits.check(capacity, schema.size());
-    Column[] columns = new Column[schema.size()];
-    for (int i = 0; i < columns.length; i++) columns[i] = new Column(schema.field(i), capacity);
+    int width = schema.size();
+    limits.check(capacity, width);
+    Column[] columns = new Column[width];
+    Field[] fields = new Field[width];
+    for (int i = 0; i < width; i++) {
+      Field field = schema.field(i);
+      fields[i] = field;
+      columns[i] = new Column(field, capacity);
+    }
     PayloadBudget budget = new PayloadBudget(limits, parent);
     int size = 0;
     while (size < capacity && source.next()) {
-      budget.cells(schema.size());
-      for (int c = 0; c < columns.length; c++) {
-        Object value = Values.normalize(source.read(c));
-        budget.accept(value);
-        columns[c].set(size, Values.validate(schema.field(c), value));
+      budget.cells(width);
+      for (int c = 0; c < width; c++) {
+        Object raw = source.read(c);
+        Column col = columns[c];
+        long[] longs = col.longs;
+        if (longs != null && col.states == null && raw instanceof Long n) {
+          long v = n;
+          if (!col.unconstrained) Values.validateLong(fields[c], v);
+          longs[size] = v;
+        } else {
+          setValidatedCell(col, fields[c], size, raw, budget);
+        }
       }
       size++;
     }
@@ -96,11 +130,13 @@ public final class Batch implements RowBatch {
     final long @Nullable [] longs;
     final @Nullable Object @Nullable [] objects;
     final byte @Nullable [] states;
+    final boolean unconstrained;
 
     Column(Field field, int size) {
       longs = field.kind() == Field.Kind.INT64 ? new long[size] : null;
       objects = longs == null ? new Object[size] : null;
       states = field.nullable() || field.optional() ? new byte[size] : null;
+      unconstrained = field.constraints() == Constraints.NONE;
     }
 
     void set(int index, Object value) {

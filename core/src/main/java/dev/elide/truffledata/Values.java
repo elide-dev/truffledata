@@ -6,6 +6,16 @@ public final class Values {
   private Values() {}
 
   public static Object normalize(@Nullable Object value) {
+    if (value instanceof Long
+        || value instanceof String
+        || value instanceof Double
+        || value instanceof Boolean) {
+      return value;
+    }
+    return normalizeSlow(value);
+  }
+
+  private static Object normalizeSlow(@Nullable Object value) {
     if (value == null) return DataNull.INSTANCE;
     if (value instanceof Byte || value instanceof Short || value instanceof Integer)
       return ((Number) value).longValue();
@@ -100,6 +110,7 @@ public final class Values {
 
   private static void validateConstraints(Field field, Object value, int depth) {
     Constraints facts = field.constraints();
+    if (facts == Constraints.NONE) return;
     if (value instanceof Long n) validateLong(field, n);
     if (facts.floatBits() == 32
         && value instanceof Double n

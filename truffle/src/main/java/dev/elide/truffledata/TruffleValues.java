@@ -54,6 +54,7 @@ final class TruffleValues {
 
   private static void validateConstraints(Field field, Object value, int depth) {
     Constraints facts = field.constraints();
+    if (facts == Constraints.NONE) return;
     if (value instanceof Long n) validateLong(field, n);
     if (facts.floatBits() == 32
         && value instanceof Double n

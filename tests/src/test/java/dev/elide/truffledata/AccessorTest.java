@@ -958,6 +958,41 @@ class AccessorTest {
     }
   }
 
+  @Test
+  void guestRowBindsIdentityStableLayoutAccessors() throws Exception {
+    Schema schema =
+        Schema.of(
+            Field.requiredLong("n"),
+            new Field("d", Field.Kind.FLOAT64, false, false),
+            new Field("b", Field.Kind.BOOLEAN, false, false),
+            new Field(
+                "s",
+                Field.Kind.STRING,
+                false,
+                false,
+                Constraints.NONE.withLength(
+                    new Constraints.Length(4, 4, Constraints.LengthUnit.UTF16))));
+    Batch.Row raw =
+        Batch.copyOf(
+                schema, Collections.singletonList(new Object[] {42L, 1.5, true, "Anne"}), Limits.DEFAULT)
+            .row(0);
+    Object guest = dev.elide.truffledata.truffle.TruffleData.guest(raw);
+    for (int i = 0; i < schema.size(); i++) {
+      Accessor bound = Accessor.bind(guest, i);
+      assertNotNull(bound);
+      assertSame(bound, Accessor.bind(guest, i));
+      assertTrue(Accessor.bound(bound, guest));
+      assertFalse(Accessor.bound(bound, raw));
+      assertTrue(bound.present(guest));
+      assertThrows(ContractViolation.class, () -> bound.read(raw));
+    }
+    assertEquals(42L, ReadLongNode.create().execute(guest, 0));
+    assertEquals(1.5, ReadDoubleNode.create().execute(guest, 1));
+    assertTrue(ReadBooleanNode.create().execute(guest, 2));
+    assertEquals(4, ReadLengthNode.create().execute(guest, 3));
+    assertEquals(42L, java.util.Objects.requireNonNull(Accessor.bind(guest, 0)).read(guest));
+  }
+
   /** Each accessor method returns or rejects exactly what the uncached library does. */
   static void agree(AbstractRow row) throws Exception {
     var library = DataLibrary.factory().getUncached();
