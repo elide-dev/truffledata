@@ -211,6 +211,222 @@ cursor monitor. No other elapsed cases were remeasured in this follow-up.
 For interpreter, final-tier JIT and allocation comparisons with protobuf Java and
 MySQL/Postgres decoder functions, see [the small comparison suite](COMPARISON_BENCHMARKS.md).
 
+## Fixed-work JSON, protobuf and HTTP comparisons
+
+[The Linux runner](../tools/bench/fixed_work.py) measures one Native Image
+engine per process. It needs Python 3.11+, GNU time and a working hardware
+`perf stat -e instructions:u` with FIFO control. Use an allowed quiet CPU,
+check its SMT sibling, and keep builds and concurrent measurements off the
+host during capture. The runner pins the process and records the sibling list,
+governor, load, revision and hashes. Pinning does not reserve the core.
+
+Build the two Linux amd64 images together. For a separate measurement host,
+copy the two executables into a directory there and supply it with `--images`.
+Build HTTP on the target with the pinned Rust and GraalVM CE toolchains.
+See [HTTP preparation](../benchmarks/http/README.md#isolate-a-parser-in-native-image)
+for the pinned Bemo sources and offline extraction option.
+
+```sh
+bazelisk build //benchmarks/comparison:json_svm_v3 //benchmarks/comparison:consumer_svm
+benchmarks/http/run.sh --prepare "$BEMO_REPO"
+python3 tools/bench/fixed_work.py --cpu 12 --revision "$(git rev-parse HEAD)" \
+  --perf /opt/elide-perf/perf --output build/check --smoke
+python3 tools/bench/fixed_work.py --cpu 12 --revision "$(git rev-parse HEAD)" \
+  --perf /opt/elide-perf/perf --output build/baseline
+```
+
+Use the actual build revision and identify any uncommitted overlay. Use
+`--suite json`, `--suite protobuf`, `--suite http` or repeat `--case` for a
+subset. Every invocation needs a new output directory. Smoke runs verify
+fixture checksums and counter collection with little work and produce no scores.
+The default capture runs eight fresh processes per engine, rotating the start
+position and reversing each successive pair. Every engine in a group does the
+same number of measured rows or replays. Setup, tier checks and warmup precede
+the measured loop. GC within that loop counts.
+
+* **Wall time** is elapsed nanoseconds per document, message or HTTP replay.
+* **Instructions** are retired user-mode instructions per item. The counter
+  starts disabled. The driver waits for acknowledgements around the loop, so
+  the count includes a small fixed cost for clocks and control. These hardware
+  counts are separate from CodSpeed simulation.
+* **RSS** is the high-water mark in KiB for the entire child process, including
+  runtime startup, shared fixture setup, warmup, compilation and native memory.
+  Engines share an image per suite. Protobuf opens Buffa even for stock, and
+  JSON competitors can initialize other libraries. RSS cannot isolate a single
+  library's footprint. Keep the same work sizes and heap settings across runs.
+
+Only use directories with `complete.json`. The manifest and `samples.jsonl`
+preserve order, work counts, raw counters and commands. `summary.json` reports
+each candidate against every rival. `scoreboard.tsv` picks the largest median
+paired TruffleData/rival ratio independently for each metric, with the observed
+range. Below 1 favors TruffleData. Look for the **same candidate** below 1 on all
+three metrics in a group. Treat overlapping results as unresolved and repeat
+close calls on a quiet host. Confirm any optimization with paired before/after
+SVM runs and the existing correctness, allocation and graph checks.
+
+### Comparison boundaries
+
+* JSON uses x86-64-v3 for all engines so simdjson-java participates. Scalar,
+  mixed, numeric endpoints, all coordinates and NDJSON are separate workloads.
+  Mixed ingestion includes ten reads. Compare generic owned interop with
+  tree parsers, and borrowed access with Jackson streaming and simdjson-java.
+  A typed projection assumes a schema. Peak reads reuse parsed documents.
+* Protobuf compares protobuf-java with generated records, owning slabs and
+  borrowed sessions. Decode checks values before timing decode and release.
+  Resident includes consumption. Slabs and sessions use prepared native input
+  there, while stock uses heap bytes. The heap groups start with byte arrays
+  for all participants. Interpret and peak reuse messages and include a
+  separate stock host-interop control.
+* HTTP covers valid HTTP/1 request and response heads with intact and fragmented
+  prefixes and one HTTP/2 DATA prefix. The Rust driver verifies parsed values
+  before measurement. The timed static call includes the complete replay.
+  Sockets, body transfer, HPACK and Java snapshots are outside the interval.
+
+### Checking plan costs
+
+Use `--case json-generic-plan-open --case full-plan-open` for the cost of
+opening a plan and consuming one input. Both run in a warm context with the
+same reader and the first fixture row. Each iteration binds the plan, decodes,
+reads and releases any owned resource. The protobuf runtime control constructs
+the same language-independent model as the image holder. The generated
+accessor still verifies the schema in both arms.
+
+For reuse, run `--case json-generic-ingest --case full-resident`. JSON
+`simdjson-generic-projected-runtime` and `simdjson-generic-projected` use
+the same typed projection. Compare `simdjson-generic-runtime-plan` and
+`simdjson-generic-static` for the guest wrapper. The protobuf generated
+arms share their decoder and access nodes. Its ordinary runtime fixture
+builds a language-aware plan. That setup can affect process memory.
+
+### Profiling a close comparison
+
+Build the score images first and save them outside Bazel's output tree.
+Build the diagnostic images separately with the same ISA and optimization
+level. The C++ and Rust flags below keep native frames and line tables.
+Run the HTTP build on the measuring host after preparing its corpus.
+
+```sh
+bazelisk build --strip=never --copt=-gline-tables-only --copt=-fno-omit-frame-pointer \
+  --@rules_rust//rust/settings:extra_rustc_flags=-Cdebuginfo=1,-Cforce-frame-pointers=yes \
+  //benchmarks/comparison:json_fixed_profile //benchmarks/comparison:consumer_fixed_profile
+benchmarks/http/profile.sh
+```
+
+Copy `json-fixed-profile` and `consumer-fixed-profile` into the images
+directory alongside the original score executables. Use the same source
+revision and host. Put GraalVM's `jfr` on PATH or pass its absolute path.
+Each `--cell` lists a scored group and the engines to inspect together.
+Use a fresh directory per invocation.
+
+```sh
+python3 tools/bench/fixed_profile.py --images images --scores build/baseline \
+  --perf /opt/elide-perf/perf --output build/profiles \
+  --cell response-106=batch,httparse --cell full-resident=slab-session,stock
+python3 tools/bench/fixed_profile.py --images images --scores build/baseline \
+  --rss-only --output build/memory --cell full-resident=slab-session,stock
+```
+
+The first pass records user cycles at 997 Hz with frame pointers and
+injects Truffle JIT symbols from jitdump. The driver increases work equally
+within a selection to collect useful samples. Inspect `flat.txt`, `calls.txt`,
+`stacks.txt.gz` and the original perf data in place. `process.jfr` and the
+Native Image memory report in `record.log` include startup. Native memory
+tracking does not cover every external allocator. Two additional passes
+at the original iteration count measure branches and cache events without
+multiplexing. All diagnostic image timings and counts stay out of scores.
+
+The separate `--rss-only` pass uses the original score binary and verifies
+its digest. It pauses at both measurement boundaries to read Linux
+`/proc/PID/status` high-water, anonymous, file-backed and shared RSS in KiB.
+These are diagnostic snapshots. The scored high-water mark includes shutdown.
+See the [focused comparison and profile findings](../benchmarks/results/close-20261229/).
+
+### Apple silicon companion
+
+Build on an Apple silicon Mac with the pinned GraalVM CE and Rust toolchains.
+Use a separate results series for each host and ISA. The [Darwin
+driver](../tools/bench/darwin_work.py) uses the same fixed work, checksums,
+rotation and paired statistics as Linux. It works with Python 3.9 and Command
+Line Tools. Reserve the measuring machine, drain any workers and keep it free
+of builds and other measurements. Restore its previous worker state afterwards.
+
+```sh
+mkdir -p images
+bazelisk build --config=local //benchmarks/comparison:json_macos //benchmarks/comparison:consumer_macos
+cp bazel-bin/benchmarks/comparison/{json-comparison-macos,truffledata-consumer-macos} images/
+bazelisk build --config=local --strip=never --copt=-gline-tables-only --copt=-fno-omit-frame-pointer \
+  --@rules_rust//rust/settings:extra_rustc_flags=-Cdebuginfo=1,-Cforce-frame-pointers=yes \
+  //benchmarks/comparison:json_macos_profile //benchmarks/comparison:consumer_macos_profile
+cp bazel-bin/benchmarks/comparison/{json,consumer}-macos-profile images/
+```
+
+For HTTP, first [extract the reference parsers](../benchmarks/http/README.md).
+Set `JAVA_HOME` to the pinned CE distribution. The following commands stage
+the three capacities without editing the production parser.
+
+```sh
+python3 benchmarks/http/stage_capacity.py build/inline
+for n in 2 4 8; do
+  dir=build/inline/$n/benchmarks/http
+  "$dir/run.sh" --prepare --extracted && "$dir/profile.sh" || exit 1
+  cp "$dir/static-only" "images/http-$n"
+  cp "$dir/target/release/head-probe" "images/head-probe-$n"
+  cp "$dir/target/profile/http-fixed-profile" "images/http-$n-profile"
+done
+```
+
+If measuring elsewhere, copy `images/`, `tools/bench/fixed_work.py`,
+`tools/bench/darwin_*.py`, `tools/bench/darwin_counters.c` and
+`tools/bench/test_darwin_counters.py` with paths intact. Create
+`benchmarks/http/` for corpus generation. Identify the actual source
+revision and any benchmark overlay in `REVISION`. Use a fresh output path
+per command. The smoke mode runs one short pass without a scoreboard.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror tools/bench/darwin_counters.c -o images/darwin_counters
+python3 tools/bench/test_darwin_counters.py
+run_apple_bench() {
+  python3 tools/bench/darwin_work.py --images images --revision "$(cat REVISION)" "$@"
+}
+run_apple_bench --smoke --sweep --suite http --output runs/http-smoke
+run_apple_bench --sweep --case response-106 --forks 16 --scale 4 --output runs/http
+run_apple_bench --sweep --suite http --output runs/controls
+run_apple_bench --sweep --case get-60 --case get-32 --forks 16 --scale 3 --output runs/short
+run_apple_bench --split --case json-generic-peak --case json-generic-ingest \
+  --case json-generic-plan-open --output runs/dispatch
+run_apple_bench --case full-peak --case full-heap --case full-resident --case full-plan-open \
+  --case text-ascii-256-resident --case text-ascii-4096-resident --output runs/protobuf
+python3 tools/bench/darwin_profile.py --images images --scores runs/dispatch --output profiles/dispatch \
+  --cell json-generic-peak=simdjson-generic-static,simdjson-generic-static-split1
+python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --output profiles/memory.json \
+  --tiers --cell full-peak=generated-static,stock
+```
+
+* `--sweep` runs 4 and 8 inline fields against the original 2 and
+  httparse. On the intact response, each image supplies its own httparse
+  control. `--split` compares the original JSON reader with a conversion
+  library per expression at limits 1 and 3. The manifest records unavailable
+  simdjson-java vector support. `--scale` multiplies work equally per group.
+* The [helper](../tools/bench/darwin_counters.c) reads task-wide
+  `proc_pid_rusage` instructions and cycles at the two FIFO gates.
+  They include system work and a small handshake cost. Linux counts
+  user-mode instructions only. Keep these series separate. Darwin
+  `wait4` returns lifetime peak RSS in bytes, converted to KiB. The two
+  RSS and physical footprint snapshots describe the boundaries. No core
+  is pinned. Raw performance-core counters are preserved.
+* The [profiler](../tools/bench/darwin_profile.py) records one second of
+  main-thread stacks inside a longer loop on a separate symbol-bearing
+  image. It keeps JFR, native memory reports and the full sample tree.
+  Compilation logs resolve anonymous code addresses to Truffle roots
+  within the same process. Individual inlined guest methods and Java
+  source lines may be unavailable. Check `unknown_leaves` and use
+  `jfr summary` on the build Mac. The [memory replay](../tools/bench/darwin_memory.py)
+  checks the score binary digests and compares default and 16 MiB young
+  generations. The optional tier controls use that fixed young generation
+  with compilation tracing. Diagnostic runs never enter the scoreboards.
+
+See the [first arm64 measurements](../benchmarks/results/arm64-20261229/).
+
 ## Build-time plan matrix
 
 JSON, Protobuf, rkyv, Bebop, YAML, CSV and Cap’n Proto use generated static plan holders. Each fixed-work CPU region runs 8 × 256 operations. Decode-and-read consumes single-ID documents with IDs 0 through 255 and closes scoped results. Retained-read alternates between two live results containing 0 and 255. Both sums must equal 32,640. Schema generation, runtime binding, fixture creation and warmup take place outside the CPU region.

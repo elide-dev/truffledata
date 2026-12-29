@@ -1,0 +1,77 @@
+import json
+from pathlib import Path
+import unittest
+
+from darwin_profile import compiled_roots, main_thread
+from darwin_work import counters, resolve, variants
+from fixed_work import matrix
+
+
+class DarwinWorkTest(unittest.TestCase):
+    def test_http_staged_labels(self):
+        cases = {c.name: c for c in matrix()}
+        response = variants(cases["response-106"], True, False, False)
+        self.assertEqual(response.rivals, ("batch", "httparse", "httparse-4", "httparse-8"))
+        for label in response.order(0):
+            image, engine = resolve(Path("images"), "http", label)
+            self.assertEqual(engine, label.split("-")[0])
+            self.assertEqual(image.name, "http-" + (label.split("-")[1:] or ["2"])[0])
+        self.assertEqual(variants(cases["data-9"], True, True, False), cases["data-9"])
+        case = cases["data-9"]
+        n = 600_000_000
+        signed = int.from_bytes((case.checksum * n).to_bytes(9, "little")[:8], "little", signed=True)
+        case.validate(dict(case=case.name, engine="frame", count=n, checksum=signed,
+                           elapsed_ns=1000), "frame", n)
+
+    def test_split_and_vector_support(self):
+        for c in matrix():
+            if c.name not in ("json-generic-ingest", "json-generic-peak"):
+                continue
+            case = variants(c, False, True, False)
+            self.assertNotIn("simdjson-java", case.order(0))
+            self.assertEqual(len(set(case.order(0))), len(case.order(0)))
+            self.assertEqual(case.order(0)[::-1], case.order(1))
+            for base in ("static", "runtime-plan", "interop"):
+                engine = "simdjson-generic-" + base
+                self.assertIn(engine, case.rivals)
+                for n in ("1", "3"):
+                    self.assertIn(engine + "-split" + n, case.candidates)
+            self.assertEqual(variants(c, False, False, True), c)
+
+    def test_counters(self):
+        data = dict(instructions=500, cycles=123, peak_rss_kib=10, rss_before_kib=8, rss_after_kib=9,
+                    footprint_before_kib=5, footprint_after_kib=6)
+        good = "td-counters=" + json.dumps(data) + "\n"
+        self.assertEqual(counters(good), data)
+        for rejected in ("", good * 2, good.replace("500", "0"), good.replace("10", "true")):
+            with self.assertRaises(ValueError):
+                counters(rejected)
+
+    def test_sample(self):
+        report = ("Process: main [12]\n    701 Thread_12 DispatchQueue_1: com.apple.main-thread  (serial)\n"
+                  "    + 701 start  (in dyld) + 1\n"
+                  "    +   600 bench  (in probe) + 2\n"
+                  "    +   ! 20 ???  (in probe) + 3\n"
+                  "    +   101 bar  (in probe) + 4\n")
+        data = main_thread(report, 12)
+        self.assertEqual(data["samples"], 701)
+        self.assertEqual(data["unknown_leaves"], 20)
+        self.assertEqual(data["top_leaves"][0], ("bench", 580))
+        for text in (report.replace("bench", "FixedWork_command_0"), report.replace("[12]", "[22]")):
+            with self.assertRaises(ValueError):
+                main_thread(text, 12)
+
+    def test_compiled_sample_only_inside_trace(self):
+        roots = compiled_roots("[engine] opt done   engine=1  id=0     Root  |Tier 2|Time 19ms"
+                               "|CodeSize   1024|Addr 0x00007000010000|CompId 1440")
+        report = ("Process: main [12]\n    701 Thread_12 DispatchQueue_1: com.apple.main-thread  (serial)\n"
+                  "    + 701 start  (in dyld) + 1\n"
+                  "    +   600 ???  (in <unknown binary>)  [0x70000103ff]\n"
+                  "    +   101 ???  (in <unknown binary>)  [0x7000010400]\n")
+        data = main_thread(report, 12, roots)
+        self.assertEqual(data["unknown_leaves"], 101)
+        self.assertEqual(data["jit_leaves"], 600)
+
+
+if __name__ == "__main__":
+    unittest.main()

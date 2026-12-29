@@ -51,6 +51,7 @@ public final class JsonComparison {
   // Emitted in the read helper itself; a compiled wrapper cannot satisfy this probe.
   private static final long COMPILED_READ = 1L << 48;
   static Runnable beforeSamples = () -> {};
+  private static int fixedBatches;
   static long sampleNanos = 50_000_000L;
   private static volatile long sink;
   private static volatile Object retained = new Object();
@@ -105,6 +106,7 @@ public final class JsonComparison {
           "simdjson-typed-churn");
   static final String GUEST = "simdjson-generic-guest";
   static final String PROJECTED = "simdjson-generic-projected";
+  private static final String PROJECTED_RUNTIME = "simdjson-generic-projected-runtime";
   static final String BORROWED = "simdjson-generic-borrowed";
   static final String PREPARED = "simdjson-generic-prepared";
   static final String LENT = "simdjson-generic-prepared-borrowed";
@@ -206,6 +208,17 @@ public final class JsonComparison {
       System.out.println("scalar-plan-v1");
     } else if (args.length == 1 && args[0].equals("--typed-smoke")) {
       for (String engine : STRUCTURAL) for (String stage : STAGES) run(engine, stage, true, true);
+    } else if (args.length == 4 && args[2].equals("fixed")) {
+      fixedBatches = Integer.parseInt(args[3]);
+      if (fixedBatches <= 0) throw new IllegalArgumentException("Expected positive batch count");
+      try {
+        if (args[1].equals("plan-open")) planOpen(args[0]);
+        else if (args[0].equals(PROJECTED_RUNTIME) && args[1].equals("ingest"))
+          generic(args[0], args[1], false, false);
+        else run(args[0], args[1], false, false);
+      } finally {
+        fixedBatches = 0;
+      }
     } else if (args.length == 2 && args[0].equals("--available")) {
       // Exit status 0 when the engine can run here (json_measure.py asks before measuring).
       System.exit(!COMPETITORS.contains(args[1]) || JsonCompetitors.available(args[1]) ? 0 : 3);
@@ -225,7 +238,7 @@ public final class JsonComparison {
       numeric(engine, stage, memory, smoke);
       return;
     }
-    if (GENERIC.contains(engine)
+    if (GENERIC.contains(genericBase(engine))
         || engine.equals(WALK)
         || engine.equals(SESSION_JAVA)
         || engine.equals(SESSION_TRUFFLE)
@@ -428,13 +441,67 @@ public final class JsonComparison {
     }
   }
 
+  // Explicit opt-in controls. Only the value conversion caches differ within each group.
+  private static String genericBase(String engine) {
+    return switch (engine) {
+      case "simdjson-generic-static-split1", "simdjson-generic-static-split3" ->
+          "simdjson-generic-static";
+      case "simdjson-generic-runtime-plan-split1", "simdjson-generic-runtime-plan-split3" ->
+          "simdjson-generic-runtime-plan";
+      case "simdjson-generic-interop-split1", "simdjson-generic-interop-split3" ->
+          "simdjson-generic-interop";
+      default -> engine;
+    };
+  }
+
+  private static JsonPlan mixedPlan(String engine) {
+    return switch (engine) {
+      case "simdjson-generic-static", GUEST, PROJECTED -> MixedJsonPlan.PLAN.bind();
+      case "simdjson-generic-runtime-plan", PROJECTED_RUNTIME -> MixedJsonPlanLayout.create().bind();
+      default -> throw new IllegalArgumentException(engine);
+    };
+  }
+
+  /** Reopen the plan per document, keeping the context and adopted interop reader warm. */
+  private static void planOpen(String engine) throws Exception {
+    if (!engine.equals("simdjson-generic-static") && !engine.equals("simdjson-generic-runtime-plan"))
+      throw new IllegalArgumentException(engine);
+    byte[] input = JsonFixture.document(0);
+    long expected = JsonFixture.checksum(0);
+    try (var context = context(false)) {
+      context.initialize("td-compare");
+      context.enter();
+      try {
+        // Use the same interop nodes as planned ingestion, without retaining a bound plan.
+        var root = new GenericReads("plan-open", GenericReads.PLANNED, null);
+        root.getCallTarget();
+        FixedWork.measure(
+            "json-generic-plan-open", engine, fixedBatches, 1, expected,
+            count -> {
+              long sum = 0;
+              for (int i = 0; i < count; i++) {
+                try (var plan = mixedPlan(engine); var record = plan.decode(input)) {
+                  retained = record;
+                  sum += root.reader.read(TruffleData.guest(record));
+                }
+              }
+              if (sum != expected * count) throw new AssertionError("Plan checksum");
+              sink = sum;
+            });
+      } finally {
+        context.leave();
+      }
+    }
+  }
+
   /** Mixed generic documents: decode, export, interop reads and snapshots against Gson trees. */
   private static void generic(String engine, String stage, boolean memory, boolean smoke)
       throws Exception {
     if (!STAGES.contains(stage)) throw new IllegalArgumentException("stage");
     boolean peak = stage.equals("peak"), ingest = stage.equals("ingest");
     boolean guest = peak || stage.equals("interpret");
-    int mode = switch (engine) {
+    String base = genericBase(engine);
+    int mode = switch (base) {
       case WALK -> GenericReads.WALK;
       case SESSION_JAVA -> GenericReads.SESSION_JAVA;
       case SESSION_TRUFFLE -> GenericReads.SESSION_TRUFFLE;
@@ -442,11 +509,11 @@ public final class JsonComparison {
       case BORROWED, LENT -> GenericReads.BORROWED;
       case PREPARED -> GenericReads.PREPARED;
       case VALIDATE -> GenericReads.VALIDATE;
-      case "simdjson-generic-static", "simdjson-generic-runtime-plan", GUEST, PROJECTED ->
+      case "simdjson-generic-static", "simdjson-generic-runtime-plan", GUEST, PROJECTED, PROJECTED_RUNTIME ->
           GenericReads.PLANNED;
       default -> STREAMS.contains(engine)
           ? GenericReads.STREAM_GSON + STREAMS.indexOf(engine)
-          : COMPETITORS.contains(engine) ? GenericReads.COMPETITOR : GENERIC.indexOf(engine);
+          : COMPETITORS.contains(engine) ? GenericReads.COMPETITOR : GENERIC.indexOf(base);
     };
     if (mode < 0) throw new IllegalArgumentException("engine");
     boolean streaming = mode >= GenericReads.STREAM_GSON && mode <= GenericReads.STREAM_INTEROP;
@@ -673,6 +740,13 @@ public final class JsonComparison {
       }
     }
     tier(target, peak, rows);
+    if (fixedBatches > 0) {
+      FixedWork.measure(
+          workload + "-" + stage, engine, fixedBatches, ROWS, expected,
+          count -> measure(operation, count, expected));
+      tier(target, peak, rows);
+      return;
+    }
     int batch = ingest ? 8 : 128;
     long until = System.nanoTime() + (smoke ? 1_000_000 : 100_000_000);
     do {
@@ -847,7 +921,7 @@ public final class JsonComparison {
     // Member names repeat across documents: JavaSink cells share one key cache (Task D1).
     private final JavaSink.KeyCache keys = new JavaSink.KeyCache();
     private final TruffleSink.KeyCache truffleKeys = new TruffleSink.KeyCache();
-    @Child private JsonFixture.InteropReader reader = new JsonFixture.InteropReader();
+    @Child private JsonFixture.MixedReader reader;
     @Child private TapeExportNode export = TapeExportNode.create();
 
     // A constructor is not partially evaluated (trufflecheck counts every Node method as compiled).
@@ -855,14 +929,15 @@ public final class JsonComparison {
     GenericReads(String engine, int mode, @Nullable JsonSession session) {
       super(ComparisonLanguage.current());
       this.name = "GenericReads[" + engine + "]";
-      typedPlan = switch (engine) {
-        case "simdjson-generic-static", GUEST, PROJECTED -> MixedJsonPlan.PLAN.bind();
-        case "simdjson-generic-runtime-plan" -> MixedJsonPlanLayout.create().bind();
-        default -> null;
-      };
+      String base = genericBase(engine);
+      reader = engine.equals(base)
+          ? new JsonFixture.InteropReader()
+          : new JsonFixture.SplitInteropReader(engine.endsWith("-split1") ? 1 : 3);
+      typedPlan = mode == PLANNED && !engine.equals("plan-open") ? mixedPlan(base) : null;
       prepared = mode == PREPARED || engine.equals(LENT) ? new MemberReads() : null;
       guestView = engine.equals(GUEST);
-      projection = engine.equals(PROJECTED) ? new MixedProjection(Objects.requireNonNull(typedPlan)) : null;
+      projection = engine.equals(PROJECTED) || engine.equals(PROJECTED_RUNTIME)
+          ? new MixedProjection(Objects.requireNonNull(typedPlan)) : null;
       this.competitor = mode == COMPETITOR ? JsonCompetitors.engine(engine) : null;
       this.mode = mode;
       this.session = session;

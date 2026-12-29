@@ -34,6 +34,12 @@ fn measure(name: &str, names: &[&str], unit: usize, mut run: impl FnMut(usize, u
     }
 }
 fn main() {
+    let mut args = std::env::args().skip(1);
+    let prepare = match (args.next().as_deref(), args.next()) {
+        (None, None) => false,
+        (Some("--prepare"), None) => true,
+        _ => panic!("usage: head-probe [--prepare]"),
+    };
     let get = "GET /resource?q=1 HTTP/1.1\r\nHost: localhost\r\nAccept: */*\r\n\r\n";
     let post = "POST /rpc?q=123 HTTP/1.1\r\nHost: localhost\r\nContent-Length: 250\r\nContent-Type: application/json\r\nAccept: application/json\r\nAuthorization: Bearer test\r\nUser-Agent: sample/2\r\nConnection: keep-alive\r\nX-Trace: 544\r\n\r\n";
     let many = format!(
@@ -62,6 +68,9 @@ fn main() {
             assert_eq!(a, reparse_swap::run::<true>(b, step));
             assert_eq!(a, batch::run::<false, true>(b, step));
             assert_eq!(a, standard::<true>(b, step));
+            if prepare {
+                continue;
+            }
             measure(
                 &format!("{}-{}", name, step),
                 &[
@@ -89,16 +98,31 @@ fn main() {
             );
         }
     }
-    for (name,s) in [("response", "HTTP/1.1 200 OK\r\nContent-Length: 123\r\nContent-Type: text/plain\r\nConnection: keep-alive\r\nServer: sample\r\n\r\n".to_string()),("large",many.replace("GET / HTTP/1.1","HTTP/1.1 302 Found").replace("Host: localhost","Location: /next"))]{
- let b=s.as_bytes();
- for step in [b.len(),32,8]{
- std::fs::write(format!("inputs/{}-{}",name,step),b).unwrap();
- assert_eq!(batch::reference(b,step),batch::run::<true,true>(b,step));
- measure(&format!("{}-{}",name,step),&["httparse","batch"],1,|i,n|{
- let parser=[batch::reference,batch::run::<true,false>][i];
- for _ in 0..n{bb(parser(bb(b),bb(step)));}
- });
- }}
+    let response = "HTTP/1.1 200 OK\r\nContent-Length: 123\r\nContent-Type: text/plain\r\nConnection: keep-alive\r\nServer: sample\r\n\r\n";
+    let large = many
+        .replace("GET / HTTP/1.1", "HTTP/1.1 302 Found")
+        .replace("Host: localhost", "Location: /next");
+    for (name, s) in [("response", response), ("large", large.as_str())] {
+        let b = s.as_bytes();
+        for step in [b.len(), 32, 8] {
+            std::fs::write(format!("inputs/{}-{}", name, step), b).unwrap();
+            assert_eq!(batch::reference(b, step), batch::run::<true, true>(b, step));
+            if prepare {
+                continue;
+            }
+            measure(
+                &format!("{}-{}", name, step),
+                &["httparse", "batch"],
+                1,
+                |i, n| {
+                    let parser = [batch::reference, batch::run::<true, false>][i];
+                    for _ in 0..n {
+                        bb(parser(bb(b), bb(step)));
+                    }
+                },
+            );
+        }
+    }
     for mix in [false, true] {
         let frames: Vec<_> = (0..1024u32)
             .map(|i| {
@@ -119,6 +143,9 @@ fn main() {
         for b in &frames {
             assert_eq!(fast(b), h2lib(b));
             assert_eq!(fast(b), frame(b));
+        }
+        if prepare {
+            continue;
         }
         measure(
             if mix { "mixed" } else { "data" },
