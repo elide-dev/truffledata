@@ -2,7 +2,6 @@ package dev.elide.truffledata.protobuf;
 
 import dev.elide.truffledata.*;
 import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 
@@ -154,8 +153,9 @@ public final class GeneratedGraphInput {
 
   public String string() {
     int length = length();
-    bytes(2L * GeneratedInput.utf16Length(source, position, length));
-    String value = new String(source, position, length, StandardCharsets.UTF_8);
+    int units = GeneratedInput.utf16Length(source, position, length);
+    bytes(2L * units);
+    String value = GeneratedInput.validatedString(source, position, length, units);
     position += length;
     return value;
   }

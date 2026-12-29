@@ -8,6 +8,7 @@ import com.google.protobuf.DynamicMessage;
 import dev.elide.truffledata.generated.TruffleDataContracts;
 import dev.elide.truffledata.protobuf.*;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -557,6 +558,45 @@ class GeneratedGraphTest {
     // Parsing fits 256 cells. Retained defaults bring 31 entries to 251 cells, and 32 to 259.
     assertDoesNotThrow(() -> defaultBytes.decode(concat(Arrays.copyOf(entries, 31))));
     assertThrows(ContractViolation.class, () -> defaultBytes.decode(concat(entries)));
+  }
+
+  @Test
+  void generatedTextChecksEveryByteAcrossWordBoundaries() {
+    var access =
+        new TruffleDataContracts.Access_truffledata$lossless$Sample(
+            model().type(PREFIX + "Sample"));
+    for (int size : new int[] {0, 1, 7, 8, 9, 31, 32, 33, 127, 128, 4096}) {
+      String text = "a".repeat(size);
+      byte[] wire = region(15, text.getBytes(StandardCharsets.UTF_8));
+      assertEquals(text, access.decode(wire).get_text());
+    }
+    String mixed = "a".repeat(31) + "😀λ€" + "z".repeat(32);
+    byte[] field = region(15, mixed.getBytes(StandardCharsets.UTF_8));
+    for (int i = 0; i < 8; i++) {
+      byte[] pad = region(3, new byte[i]); // Move the text start through all eight alignments.
+      assertEquals(mixed, access.decode(concat(pad, field)).get_text());
+      byte[] bad = new byte[64];
+      bad[32 + i] = (byte) 0x80;
+      assertThrows(ContractViolation.class, () -> access.decode(region(15, bad)));
+    }
+    // A continuation byte in the following tag cannot complete a truncated scalar.
+    byte[] truncated = region(15, concat(new byte[31], new byte[] {(byte) 0xc2}));
+    byte[] next = {(byte) 0xa0, 1, 1};
+    assertThrows(ContractViolation.class, () -> access.decode(concat(truncated, next)));
+  }
+
+  @Test
+  void generatedTextChargesUtf16BytesAfterAnAsciiPrefix() {
+    String text = "a".repeat(63) + "😀λ€";
+    var limits = new Limits(1024, 256, 262144, 2L * text.length());
+    var access =
+        new TruffleDataContracts.Access_truffledata$lossless$Sample(
+            model(limits, 8, 1000).type(PREFIX + "Sample"));
+    byte[] wire = region(15, text.getBytes(StandardCharsets.UTF_8));
+    assertEquals(text, access.decode(wire).get_text());
+    // Duplicate singular fields still count toward the cumulative parsing budget.
+    byte[] duplicate = concat(wire, region(15, new byte[1]));
+    assertThrows(ContractViolation.class, () -> access.decode(duplicate));
   }
 
   @Test
