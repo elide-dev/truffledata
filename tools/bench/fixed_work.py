@@ -86,6 +86,7 @@ def matrix():
                ("simdjson-numeric-all",), ("fastjson2-numeric-double-all", "jackson-numeric-all"))
 
     owned = ("generated-owned", "generated-static", "slab")
+    typed = ("generated-getters", "generated-host")
     for mode, checksum, batches, stages in (
         ("full", 18494, 8192, ("decode", "resident", "heap", "interpret", "peak")),
         ("sparse", 3860, 8192, ("resident", "heap")),
@@ -95,7 +96,7 @@ def matrix():
     ):
         for stage in stages:
             read = stage in ("interpret", "peak")
-            td = owned
+            td = owned if stage == "decode" else owned + typed
             if not read and stage != "heap":
                 td += ("slab-session",)
             if mode.endswith("sparse"):
@@ -108,7 +109,12 @@ def matrix():
         for size, checksum in zip((16, 256, 4096), sums):
             mode = f"text-{encoding}-{size}"
             yield Case("protobuf", mode + "-resident", (mode, "resident"),
-                       1024 if size == 4096 else 4096, checksum, owned + ("slab-session",), ("stock",))
+                       1024 if size == 4096 else 4096, checksum, owned + typed + ("slab-session",), ("stock",))
+
+    # Nonperiodic control with the same scalar widths, byte count and checksum
+    # as text-utf8-4096. Compare every reader on the same varied field.
+    yield Case("protobuf", "text-varied-4096-resident", ("text-varied-4096", "resident"),
+               1024, 67839, owned + typed + ("slab-session",), ("stock",))
 
     requests = ("incremental", "reparse", "httparse", "inc25", "re24")
     for name, length, replays in (("get", 60, 1000000), ("post", 212, 500000),
@@ -183,6 +189,23 @@ def scoreboard(summary, stream):
                 rival = max(rivals, key=lambda name: rivals[name][key]["td_over_rival"])
                 metric = rivals[rival][key]
                 writer.writerow([group, td, key, rival, metric["td_over_rival"], *metric["paired_range"]])
+
+
+def winners(summary, stream):
+    """A win requires one implementation to beat every rival on every metric."""
+    writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+    writer.writerow(["group", "all_pairs", "paired_medians"])
+    for group, candidates in summary.items():
+        strict, medians = [], []
+        for engine, rivals in candidates.items():
+            if not rivals:
+                raise ValueError(f"Missing rivals for {group} / {engine}")
+            metrics = [stats[key] for stats in rivals.values() for key in METRICS]
+            if all(m["td_over_rival"] < 1 for m in metrics):
+                medians.append(engine)
+                if all(m["paired_range"][1] < 1 for m in metrics):
+                    strict.append(engine)
+        writer.writerow([group, ",".join(strict) or "-", ",".join(medians) or "-"])
 
 
 def digest(path):
@@ -270,6 +293,8 @@ def run_cases(out, cases, host, files, sample_for):
         (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         with (out / "scoreboard.tsv").open("x") as stream:
             scoreboard(summary, stream)
+        with (out / "winners.tsv").open("x") as stream:
+            winners(summary, stream)
     (out / "complete.json").write_text(json.dumps(dict(finished=time.time(), load=os.getloadavg())) + "\n")
 
 

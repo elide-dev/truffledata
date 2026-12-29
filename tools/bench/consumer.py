@@ -27,14 +27,15 @@ PROBE_ENGINES = tuple('probe-' + kind for kind in (
     'heap-copy-in', 'copy-out', 'copy-out-publish', 'copy-out-leaf-publish',
     'trusted-copy-out-leaf', 'session-raw', 'plan', 'plan-heap', 'session'))
 PROBE_GROUPS = [('full', 'decode'), ('holdout', 'decode')]
+TYPED_ENGINES = ('generated-getters', 'generated-host')
 KNOWN_ENGINES = tuple(dict.fromkeys((*ENGINES, *LEGACY_ENGINES)))
-REPORTED_ENGINES = (*KNOWN_ENGINES, *PROBE_ENGINES)
+REPORTED_ENGINES = (*KNOWN_ENGINES, *TYPED_ENGINES, *PROBE_ENGINES)
 STAGES = ('decode', 'resident', 'heap', 'detach', 'first', 'interpret', 'peak')
 MODE_STAGES = (('sparse', STAGES), ('full', STAGES), ('holdout', ('resident', 'peak')),
                ('holdout-sparse', ('resident', 'peak')), ('large', ('decode', 'resident', 'peak')))
 MODES = tuple(mode for mode, _ in MODE_STAGES)
 GROUPS = [(m, s) for m, stages in MODE_STAGES for s in stages]
-TEXT_MODES = tuple(f'text-{kind}-{size}' for kind in ('ascii', 'utf8') for size in (16, 256, 4096))
+TEXT_MODES = tuple(f'text-{kind}-{size}' for kind in ('ascii', 'utf8') for size in (16, 256, 4096)) + ('text-varied-4096',)
 TEXT_GROUPS = [(m, s) for m in TEXT_MODES for s in ('decode', 'resident')]
 
 
@@ -44,6 +45,8 @@ def supported(engine, stage, mode):
     if (mode, stage) not in GROUPS and (mode, stage) not in TEXT_GROUPS:
         return False
     if engine.startswith('slab-session') and stage not in ('decode', 'resident'):
+        return False
+    if engine in TYPED_ENGINES and stage == 'decode':
         return False
     if engine == 'stock-interop' and stage not in ('interpret', 'peak'):
         return False
@@ -63,9 +66,13 @@ def validate(record, cell, metric, checksums, runtime='svm'):
     expected = dict(zip(('engine', 'mode', 'stage'), cell))
     expected.update(runtime=runtime, rows=32,
                     guest_compiled=stage not in ('interpret', 'decode'),
-                    shared_access=engine != 'stock' and guest,
+                    shared_access=engine != 'stock' and engine not in TYPED_ENGINES and guest,
                     stock_boundary=engine == 'stock' and guest,
                     native_index_retained=engine == 'native-view')
+    if engine in TYPED_ENGINES:
+        if not guest:
+            raise ValueError(f'{cell}: typed consumers require a read stage')
+        expected['generated_host_boundary'] = engine == 'generated-host'
     for key, value in expected.items():
         if record.get(key) != value:
             raise ValueError(f'{cell}: expected {key}={value!r}, got {record.get(key)!r}')
@@ -231,7 +238,7 @@ def markdown(rows, labels, runtime='svm'):
     index = {(s['binary'], s['engine'], s['mode'], s['stage']): s for s in summary}
     # Probe columns and probe-only groups appear only when a probe was measured.
     columns = (*KNOWN_ENGINES,
-               *(e for e in PROBE_ENGINES if any(s['engine'] == e for s in summary)))
+               *(e for e in (*TYPED_ENGINES, *PROBE_ENGINES) if any(s['engine'] == e for s in summary)))
     groups = [g for g in reported_groups()
               if g in GROUPS or any((s['mode'], s['stage']) == g for s in summary)]
     for label in labels:

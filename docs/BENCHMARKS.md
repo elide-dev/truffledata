@@ -259,8 +259,10 @@ Only use directories with `complete.json`. The manifest and `samples.jsonl`
 preserve order, work counts, raw counters and commands. `summary.json` reports
 each candidate against every rival. `scoreboard.tsv` picks the largest median
 paired TruffleData/rival ratio independently for each metric, with the observed
-range. Below 1 favors TruffleData. Look for the **same candidate** below 1 on all
-three metrics in a group. Treat overlapping results as unresolved and repeat
+range. Below 1 favors TruffleData. In `winners.tsv`, `all_pairs` requires the
+**same candidate** below 1 on all three metrics against every rival in every
+fork. `paired_medians` applies that rule to the within-pair ratio medians.
+A dash means no candidate qualified. Treat overlapping results as unresolved and repeat
 close calls on a quiet host. Confirm any optimization with paired before/after
 SVM runs and the existing correctness, allocation and graph checks.
 
@@ -276,7 +278,11 @@ SVM runs and the existing correctness, allocation and graph checks.
   Resident includes consumption. Slabs and sessions use prepared native input
   there, while stock uses heap bytes. The heap groups start with byte arrays
   for all participants. Interpret and peak reuse messages and include a
-  separate stock host-interop control.
+  separate stock host-interop control. The schema-specific `generated-getters`
+  runs typed reads inside the guest. `generated-host` calls the same typed
+  reads behind one host boundary per row, matching the direct protobuf-java
+  control. Both use the same owned records and build-time plan as
+  `generated-static`, which continues to measure shared guest access.
 * HTTP covers valid HTTP/1 request and response heads with intact and fragmented
   prefixes and one HTTP/2 DATA prefix. The Rust driver verifies parsed values
   before measurement. The timed static call includes the complete replay.

@@ -34,7 +34,7 @@ import org.graalvm.polyglot.HostAccess;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Consumer-level schema audit; all TD representations execute identical shared access nodes. */
+/** Consumer-level schema audit; shared access nodes and a separate schema-specific guest. */
 @NullMarked
 @SuppressWarnings("removal")
 public final class ConsumerComparison {
@@ -79,6 +79,8 @@ public final class ConsumerComparison {
     "stock-interop",
     "generated-owned",
     "generated-static",
+    "generated-getters",
+    "generated-host",
     "slab",
     "slab-native",
     "slab-projected",
@@ -116,9 +118,20 @@ public final class ConsumerComparison {
     return switch (mode) {
       case "text-ascii-16", "text-utf8-16" -> 16;
       case "text-ascii-256", "text-utf8-256" -> 256;
-      case "text-ascii-4096", "text-utf8-4096" -> 4096;
+      case "text-ascii-4096", "text-utf8-4096", "text-varied-4096" -> 4096;
       default -> 0;
     };
+  }
+
+  // Same byte and UTF-16 lengths and scalar widths as text-utf8-4096, with
+  // changing content inside each field. Construction is outside measurement.
+  private static String variedText(int row, int bytes) {
+    var result = new StringBuilder(bytes / 2);
+    for (int i = 0; i < bytes / 8; i++)
+      result.append((char) ('a' + (row + i) % 26))
+          .append((char) (0x4e00 + i))
+          .appendCodePoint(0x1f300 + (row + i) % 256);
+    return result.toString();
   }
 
   /** Holdout and large-message data sets measure a deliberately smaller matrix. */
@@ -130,7 +143,12 @@ public final class ConsumerComparison {
     };
   }
 
+  private static boolean typed(String engine) {
+    return engine.equals("generated-getters") || engine.equals("generated-host");
+  }
+
   static boolean cell(String engine, String mode, String stage) {
+    if (typed(engine) && stage.equals("decode")) return false;
     if (probe(engine))
       return stage.equals("decode") && (mode.equals("full") || mode.equals("holdout"));
     if (textBytes(mode) != 0 && !(stage.equals("resident") || stage.equals("decode")))
@@ -263,7 +281,7 @@ public final class ConsumerComparison {
         }
         System.out.printf(
             Locale.ROOT,
-            "{\"engine\":\"%s\",\"mode\":\"%s\",\"stage\":\"%s\",\"runtime\":\"%s\",\"rows\":%d,\"checksum\":%d,\"guest_compiled\":%s,\"shared_access\":%s,\"stock_boundary\":%s,\"native_index_retained\":%s,\"input_bytes_per_row\":%.3f,\"copied_input_bytes_per_row\":%.3f,\"decoded_native_index_capacity_bytes_per_row\":%.3f,\"decoded_native_result_header_bytes_per_row\":%d,\"slab_bytes_per_row\":%.3f,\"retained_slab_capacity_bytes_per_row\":%.3f,\"session_arena_capacity_bytes_per_row\":%.3f,\"retained_input_bytes_per_row\":%.3f,\"host_interop\":%s,\"host_interop_boundary\":%s,\"producer_backend\":\"%s\",\"native_input\":\"%s\",\"native_transient_peak_bytes\":null,\"native_allocation_count\":null,%s\"%s\":%s}%n",
+            "{\"engine\":\"%s\",\"mode\":\"%s\",\"stage\":\"%s\",\"runtime\":\"%s\",\"rows\":%d,\"checksum\":%d,\"guest_compiled\":%s,\"shared_access\":%s,\"stock_boundary\":%s,\"generated_host_boundary\":%s,\"native_index_retained\":%s,\"input_bytes_per_row\":%.3f,\"copied_input_bytes_per_row\":%.3f,\"decoded_native_index_capacity_bytes_per_row\":%.3f,\"decoded_native_result_header_bytes_per_row\":%d,\"slab_bytes_per_row\":%.3f,\"retained_slab_capacity_bytes_per_row\":%.3f,\"session_arena_capacity_bytes_per_row\":%.3f,\"retained_input_bytes_per_row\":%.3f,\"host_interop\":%s,\"host_interop_boundary\":%s,\"producer_backend\":\"%s\",\"native_input\":\"%s\",\"native_transient_peak_bytes\":null,\"native_allocation_count\":null,%s\"%s\":%s}%n",
             engine,
             mode,
             stage,
@@ -271,8 +289,9 @@ public final class ConsumerComparison {
             ROWS,
             fixture.expected,
             peak,
-            !engine.equals("stock") && !stage.equals("decode"),
+            !engine.equals("stock") && !typed(engine) && !stage.equals("decode"),
             engine.equals("stock") && !stage.equals("decode"),
+            engine.equals("generated-host"),
             false,
             fixture.inputBytes / (double) ROWS,
             fixture.copiedSlabInputBytes / (double) ROWS,
@@ -424,7 +443,7 @@ public final class ConsumerComparison {
     Fixture(String engine, String mode, String stage) throws Exception {
       this.engine = engine;
       this.stage = stage;
-      plan = engine.equals("generated-static")
+      plan = engine.equals("generated-static") || typed(engine)
           ? MessagePlan.PLAN
           : ComparisonContracts.create(ComparisonLanguage.current(), Limits.DEFAULT, 16, 1 << 20)
               .type("google.protobuf.Type");
@@ -443,10 +462,14 @@ public final class ConsumerComparison {
       selection = projectedEngine(engine) ? wanted : null;
       selectedPlan = selection == null ? null : nativePlan.project(selection);
       inputs = new WireInput[ROWS];
+      boolean full = !mode.endsWith("sparse");
       root =
-          engine.equals("stock")
-              ? new StockRoot(!mode.endsWith("sparse"))
-              : new SharedRoot(!mode.endsWith("sparse"));
+          switch (engine) {
+            case "stock" -> new StockRoot(full);
+            case "generated-host" -> new GeneratedHostRoot(full);
+            case "generated-getters" -> new GeneratedRoot(full);
+            default -> new SharedRoot(full);
+          };
       target = (OptimizedCallTarget) root.getCallTarget();
       long sum = 0;
       int text = textBytes(mode);
@@ -471,7 +494,9 @@ public final class ConsumerComparison {
           b.addOneofs(
               mode.startsWith("text-ascii")
                   ? letter.repeat(text)
-                  : (letter + "中😀").repeat(text / 8));
+                  : mode.startsWith("text-varied")
+                      ? variedText(i, text)
+                      : (letter + "中😀").repeat(text / 8));
         }
         for (int j = 0; j < count; j++) {
           b.addFields(
@@ -621,9 +646,12 @@ public final class ConsumerComparison {
     void tier(boolean peak) {
       if (stage.equals("decode")) return;
       if (target.isValidLastTier() != peak) throw new AssertionError("Wrong guest tier");
-      // SharedRoot returns this bit inside the actual shared-access helper, not its caller.
-      if (!engine.equals("stock") && ((sink & COMPILED) != 0) != peak)
-        throw new AssertionError("Shared-access helper did not execute in the requested tier");
+      // Both guest audits return this bit inside the score helper. Each host control
+      // calls one boundary per row, so only the outer target can compile.
+      if (!engine.equals("stock")
+          && !engine.equals("generated-host")
+          && ((sink & COMPILED) != 0) != peak)
+        throw new AssertionError("Guest audit did not execute in the requested tier");
     }
 
     void release() {
@@ -700,6 +728,83 @@ public final class ConsumerComparison {
       long sum = 0;
       for (int i = 0; i < ROWS; i++)
         sum += expected((Type) rows[(i + rotation) & (ROWS - 1)], full);
+      return sum;
+    }
+  }
+
+  // Explicitly typed client for applications that know the schema. The shared
+  // interop paths below remain independent controls. Like those paths, the
+  // complete audit runs in the requested guest tier, including repeated reads.
+  private static final class GeneratedRoot extends ConsumerRoot {
+    GeneratedRoot(boolean full) {
+      super(full);
+    }
+
+    private static long audit(ComparisonContracts.Message_google$protobuf$Type row, boolean full) {
+      var fields = row.get_fields();
+      var groups = row.get_oneofs();
+      Object context = row.get_source_context();
+      long sum =
+          row.get_name().length()
+              + fields.size() * 17L
+              + groups.size() * 3L
+              + row.get_syntax()
+              + (context == Missing.INSTANCE
+                  ? 7
+                  : ((ComparisonContracts.Message_google$protobuf$SourceContext) context)
+                      .get_file_name().length());
+      if (full) {
+        for (int i = 0; i < fields.size(); i++) {
+          var f = (ComparisonContracts.Message_google$protobuf$Field) fields.get(i);
+          sum += f.get_name().length();
+          if (f.get_packed())
+            sum += f.get_number() * 31L + f.get_kind() + f.get_cardinality();
+        }
+        for (int i = 0; i < groups.size(); i++) sum += ((String) groups.get(i)).length();
+      }
+      return sum;
+    }
+
+    private long score(ComparisonContracts.Message_google$protobuf$Type row) {
+      return audit(row, full) | (CompilerDirectives.inCompiledCode() ? COMPILED : 0);
+    }
+
+    @Override
+    public Object execute(VirtualFrame frame) {
+      var rows = (Object[]) frame.getArguments()[0];
+      int rotation = (Integer) frame.getArguments()[1];
+      long sum = 0, compiled = COMPILED;
+      for (int i = 0; i < ROWS; i++) {
+        long score =
+            score((ComparisonContracts.Message_google$protobuf$Type) rows[(i + rotation) & (ROWS - 1)]);
+        sum += score & ~COMPILED;
+        compiled &= score;
+      }
+      return sum | compiled;
+    }
+  }
+
+  // Match the stock control's one host boundary per row with the same typed getters
+  // as GeneratedRoot. This arm measures host reads, even at a compiled call site.
+  private static final class GeneratedHostRoot extends ConsumerRoot {
+    GeneratedHostRoot(boolean full) {
+      super(full);
+    }
+
+    @TruffleBoundary
+    private static long hostAudit(ComparisonContracts.Message_google$protobuf$Type row, boolean full) {
+      return GeneratedRoot.audit(row, full);
+    }
+
+    @Override
+    public Object execute(VirtualFrame frame) {
+      var rows = (Object[]) frame.getArguments()[0];
+      int rotation = (Integer) frame.getArguments()[1];
+      long sum = 0;
+      for (int i = 0; i < ROWS; i++)
+        sum += hostAudit(
+            (ComparisonContracts.Message_google$protobuf$Type) rows[(i + rotation) & (ROWS - 1)],
+            full);
       return sum;
     }
   }

@@ -1,6 +1,6 @@
 # Shared consumer experiment
 
-`ConsumerComparison` audits 32 varied `google.protobuf.Type` messages through the common guest access API. Sparse work reads string lengths, repeated counts, syntax and an optional source context. Full work also visits every field and oneof, reads names, and conditionally combines field number, kind and cardinality. Every TruffleData representation and the stock host-interop bridge execute the same `SharedRoot`, using `DataLibrary`, the typed read nodes and `InteropLibrary`.
+`ConsumerComparison` audits 32 varied `google.protobuf.Type` messages. Sparse work reads string lengths, repeated counts, syntax and an optional source context. Full work also visits every field and oneof, reads names, and conditionally combines field number, kind and cardinality. The general TruffleData readers and the stock host-interop bridge execute the same `SharedRoot`, using `DataLibrary`, the typed read nodes and `InteropLibrary`.
 
 | Engine | Producer and result |
 |---|---|
@@ -8,6 +8,8 @@
 | stock-interop | protobuf-java accessed through cached host messages and the shared guest nodes; interpreter/peak only |
 | generated-owned | generated Java decoder returning owned object records |
 | generated-static | same decoder and owned records, with a plan initialized at image build time |
+| generated-getters | same build-time plan and records, with public schema getters inside the guest |
+| generated-host | same typed getters behind one host boundary per row, matching stock |
 | slab | generated Java owning slab on JVM; native owning slab on SVM |
 | slab-native | explicitly selected native producer: JVM FFM or SVM static library; owning slab |
 | slab-projected | selected fields, preserving omitted repeated counts; sparse modes only |
@@ -16,6 +18,20 @@
 | slab-session-projected | selected fields and deferred children in native arenas; sparse decode/resident only |
 
 The stock bridge caches immutable child wrappers and array counts, as slab readers do. Its scalar/string reads continue to invoke actual protobuf getters through cached host interop. Indexed protobuf getters avoid making a Java `List` implementation part of the guest graph. Reflection metadata for these exact methods accompanies the native benchmark image. Native Image's reflective host-invocation stub cannot enter the guest JIT. Its real cached host call therefore has an explicit, measured boundary; shared read nodes and value conversion still compile. JVM host calls remain eligible for inlining. The `host_interop_boundary` result field identifies this runtime limitation, and all TD warning/graph limits remain unchanged. The independent whole-computation stock-boundary control remains separate and is explicitly labeled in each result.
+
+The two getter controls require a schema-specific consumer. Both use the same audit,
+including optional context, conditional reads, every nested field and every oneof.
+They report `shared_access=false`. The compiled guest checks its tier inside the
+typed helper. For `generated-host` and `stock`, `guest_compiled` describes the
+outer call target and the boundary flags identify the host computation. Neither
+getter control adds a decode-only case. The fixed-work suite includes both.
+The time and allocation driver accepts both through explicit `--engines` selection.
+
+The original 4 KiB mixed Unicode fixture repeats a short block inside each
+field. The `text-varied-4096` control changes its ASCII, three-byte and
+supplementary characters across the field while preserving their widths,
+total byte count, UTF-16 length and expected checksum. Report the two
+results separately when evaluating a decoder that recognizes repetitions.
 
 The ordinary cohort has 3–8 fields per message. `holdout` has 12–24 fields and longer supplementary-Unicode names; `holdout-sparse` uses identical input with sparse work. This is a distribution holdout on one schema, not a cross-schema generalization. `large` has 2,048–2,496 fields, about 52 KB per message, and measures decode/resident/peak throughput.
 

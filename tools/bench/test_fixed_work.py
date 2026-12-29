@@ -6,10 +6,27 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fixed_profile import leaf_name, read_memory, run_window
-from fixed_work import METRICS, counters, matrix, scoreboard, summarize
+from fixed_work import METRICS, counters, matrix, scoreboard, summarize, winners
 
 
 class FixedWorkTest(unittest.TestCase):
+    def test_wins_need_one_engine_across_all_metrics_rivals_and_forks(self):
+        def ratios(time, instructions, rss, upper):
+            return {k: dict(td_over_rival=v, paired_range=[v, max(v, upper)])
+                    for k, v in zip(METRICS, (time, instructions, rss))}
+
+        good = ratios(.8, .7, .9, .99)
+        groups = {"split": {"fast": {"stock": ratios(.5, .7, 1.1, .8)},
+                            "small": {"stock": ratios(1.1, .6, .5, .9)}},
+                  "all": {"one": {"stock": good, "other": ratios(.9, 1., .8, 1.)},
+                          "near": {"stock": ratios(.9, .9, .9, 1.)},
+                          "win": {"stock": good, "other": good}}}
+        stream = io.StringIO()
+        winners(groups, stream)
+        self.assertEqual(stream.getvalue().splitlines()[1:], ["split\t-\t-", "all\twin\tnear,win"])
+        with self.assertRaises(ValueError):
+            winners({"missing": {"engine": {}}}, io.StringIO())
+
     def test_matrix(self):
         cases = list(matrix())
         self.assertEqual(len(cases), len({c.name for c in cases}))
@@ -25,6 +42,24 @@ class FixedWorkTest(unittest.TestCase):
                 self.assertNotIn("gson-stream-lines", case.rivals)
             if case.args[-1:] == ("heap",):
                 self.assertNotIn("slab-session", case.candidates)
+
+    def test_mixed_text_control_uses_the_same_work(self):
+        cases = {c.name: c for c in matrix()}
+        original = cases["text-utf8-4096-resident"]
+        varied = cases["text-varied-4096-resident"]
+        self.assertNotEqual(original.args, varied.args)
+        self.assertEqual(original.checksum, varied.checksum)
+        self.assertEqual(original.iterations, varied.iterations)
+        self.assertEqual(original.order(0), varied.order(0))
+
+    def test_schema_getters_only_measure_protobuf_consumption(self):
+        typed = {"generated-getters", "generated-host"}
+        for case in matrix():
+            if case.suite == "protobuf" and case.args[-1] not in ("plan-open", "decode"):
+                self.assertTrue(typed.issubset(case.candidates))
+                self.assertTrue({"generated-static", "generated-owned", "stock"}.issubset(case.order(0)))
+            else:
+                self.assertTrue(typed.isdisjoint(case.order(0)))
 
     def test_records(self):
         case = next(c for c in matrix() if c.name == "json-generic-ingest")
