@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/elide-dev/truffledata/compare/v1.0.0...v1.1.0) (2026-12-29)
+
+
+### Features
+
+* add Kotlin serialization, Jackson 2 and SnakeYAML-style adapters ([308b5fd](https://github.com/elide-dev/truffledata/commit/308b5fdcbcd5e8b521347dd11955c239340790a5))
+
+
+### Performance Improvements
+
+* specialize repeated serialization shapes and walk checked JSON tapes directly ([5eeb478](https://github.com/elide-dev/truffledata/commit/5eeb478dd2505b5cf2171640da7040a77e676278))
+
 ## [1.0.0](https://github.com/elide-dev/truffledata/compare/v0.33.0...v1.0.0) (2026-12-29)
 
 
