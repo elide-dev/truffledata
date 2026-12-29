@@ -561,6 +561,28 @@ class GeneratedGraphTest {
   }
 
   @Test
+  void generatedVarintsRespectRegionLimitsAndReusableSizes() {
+    var plan = model().type(PREFIX + "Sample");
+    for (long value : new long[] {0, 1, 127, 128, 16384, Long.MAX_VALUE, Long.MIN_VALUE, -1}) {
+      byte[] wire = varint(value);
+      var input = new GeneratedGraphInput(plan, wire);
+      assertEquals(value, input.varint());
+      assertEquals(wire.length, input.position());
+      assertTrue(input.encodedSizeReusable());
+      for (int end = 0; end < wire.length; end++) {
+        var shortInput = new GeneratedGraphInput(plan, wire);
+        shortInput.limit(end);
+        assertThrows(ContractViolation.class, shortInput::varint);
+        assertEquals(end, shortInput.position());
+      }
+    }
+    var padded = new GeneratedGraphInput(plan, new byte[] {(byte) 0x81, 0, 0});
+    assertEquals(1, padded.varint());
+    assertEquals(0, padded.varint());
+    assertFalse(padded.encodedSizeReusable());
+  }
+
+  @Test
   void generatedTextChecksEveryByteAcrossWordBoundaries() {
     var access =
         new TruffleDataContracts.Access_truffledata$lossless$Sample(

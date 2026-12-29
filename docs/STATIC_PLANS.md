@@ -215,6 +215,15 @@ and nested links. Accessors recognize a shared type by identity and check
 other definitions structurally. Nested contracts still require validation.
 Regenerate the Java contracts to pick up definition sharing.
 
+The generated Java decoders validate ASCII prefixes in blocks. When any
+byte has its high bit set, they resume strict UTF-8 decoding before that
+byte. A validated string with as many UTF-16 units as UTF-8 bytes is pure
+ASCII and can be copied directly. Decoding still charges the cumulative
+UTF-16 budget before constructing the Java string.
+Graph decoders return single-byte varints after checking the current
+region limit. Longer varints still check overflow and invalidate the
+reusable encoded size for redundant high zero groups.
+
 The three schema examples and the JVM and SVM consumer checks are in [tests/staticplans](../tests/staticplans/BUILD.bazel).
 
 [Paired Native Image timings and allocation measurements](../benchmarks/results/static-plans-20261130/README.md) cover sparse and dense rkyv reads and single-segment Cap’n Proto reads.
