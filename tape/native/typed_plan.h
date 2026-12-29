@@ -44,15 +44,24 @@ class record_plan final {
   std::vector<scalar_field> fields_;
   std::unordered_map<std::string_view, size_t> ordinals_;
   uint64_t required_ = 0;
+
+  // The names are owned by fields_. A bounded scan needs no auxiliary allocations.
+  size_t scan(std::string_view name, size_t count) const {
+    for (size_t i = 0; i < count; ++i)
+      if (fields_[i].name == name) return i;
+    return count;
+  }
 public:
-  explicit record_plan(std::vector<scalar_field> fields, std::string_view format)
+  explicit record_plan(std::vector<scalar_field> fields, std::string_view format,
+                       size_t scan_limit = 0)
       : format_(format), fields_(std::move(fields)) {
     if (fields_.size() > 64) throw std::invalid_argument(format_ + " scalar plan field limit");
+    const bool scan_names = fields_.size() <= scan_limit;
     for (size_t i = 0; i < fields_.size(); ++i) {
       const auto& field = fields_[i];
       if (!simdutf::validate_utf8(field.name.data(), field.name.size()))
         throw std::invalid_argument("Invalid UTF-8 schema name");
-      if (!ordinals_.emplace(field.name, i).second)
+      if (scan_names ? scan(field.name, i) != i : !ordinals_.emplace(field.name, i).second)
         throw std::invalid_argument("Duplicate " + format_ + " schema field");
       if (field.minimum > field.maximum) throw std::invalid_argument("Invalid integer range");
       switch (field.kind) {
@@ -80,9 +89,14 @@ public:
   uint64_t required() const { return required_; }
   const scalar_field& field(size_t index) const { return fields_.at(index); }
   size_t ordinal(std::string_view name) const {
-    auto found = ordinals_.find(name);
-    if (found == ordinals_.end()) throw std::invalid_argument("Unknown " + format_ + " field");
-    return found->second;
+    if (ordinals_.empty()) {
+      size_t index = scan(name, fields_.size());
+      if (index != fields_.size()) return index;
+    } else {
+      auto found = ordinals_.find(name);
+      if (found != ordinals_.end()) return found->second;
+    }
+    throw std::invalid_argument("Unknown " + format_ + " field");
   }
 };
 
@@ -114,13 +128,14 @@ class typed_plan final {
     return depth;
   }
 public:
-  explicit typed_plan(std::vector<std::vector<scalar_field>> records, std::string_view format = "JSON")
+  explicit typed_plan(std::vector<std::vector<scalar_field>> records, std::string_view format = "JSON",
+                      size_t scan_limit = 0)
       : format_(format) {
     if (records.empty()) throw std::invalid_argument(format_ + " plan without root record");
     if (records.size() > UINT32_MAX) throw std::length_error(format_ + " plan record limit");
     records_.reserve(records.size());
     for (auto& fields : records)
-      records_.push_back(std::make_unique<record_plan>(std::move(fields), format_));
+      records_.push_back(std::make_unique<record_plan>(std::move(fields), format_, scan_limit));
     for (const auto& record : records_)
       for (size_t i = 0; i < record->size(); ++i) {
         const auto& field = record->field(i);
@@ -133,8 +148,9 @@ public:
     std::vector<uint8_t> depths(records_.size());
     for (size_t record = 0; record < records_.size(); ++record) (void)measure(record, 1, depths);
   }
-  explicit typed_plan(std::vector<scalar_field> root, std::string_view format = "JSON")
-      : typed_plan(std::vector<std::vector<scalar_field>>{std::move(root)}, format) {}
+  explicit typed_plan(std::vector<scalar_field> root, std::string_view format = "JSON",
+                      size_t scan_limit = 0)
+      : typed_plan(std::vector<std::vector<scalar_field>>{std::move(root)}, format, scan_limit) {}
   typed_plan(const typed_plan&) = delete;
   typed_plan& operator=(const typed_plan&) = delete;
   size_t record_count() const { return records_.size(); }

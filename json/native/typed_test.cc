@@ -35,6 +35,29 @@ const scalar_slot& field_slot(const typed_document& d, size_t entry, size_t fiel
   return d.slot(d.record(entry).slots + field);
 }
 
+void field_lookup() {
+  // Exercise the same exact-name contract on both sides of the small-record cutoff.
+  for (size_t count : {16u, 17u}) {
+    std::vector<scalar_field> fields{
+        {"", scalar_kind::int64, false},
+        {"key", scalar_kind::int64, false},
+        {std::string("key\0x", 5), scalar_kind::int64, false},
+        {std::string(40, 'k'), scalar_kind::int64, false}};
+    while (fields.size() < count)
+      fields.push_back({"key" + std::to_string(fields.size()), scalar_kind::int64, false});
+    typed_plan plan(fields);
+    for (size_t i = 0; i < count; ++i) check(plan.root().ordinal(fields[i].name) == i);
+    // Colliding first bytes, escaped keys and an embedded NUL force full-name lookup.
+    typed_document doc(plan, R"({"key\u0000x":3,"key15":4,"":1,"\u006bey":2})");
+    check(doc.slot(0).bits == 1 && doc.slot(1).bits == 2 && doc.slot(2).bits == 3);
+    check(doc.slot(15).bits == 4);
+    rejects([&] { typed_document unknown(plan, R"({"key\u0000y":1})"); });
+    rejects([&] { typed_document duplicate(plan, R"({"key":1,"\u006bey":2})"); });
+    fields.back().name = fields[2].name;
+    rejects([&] { typed_plan duplicate(fields); });
+  }
+}
+
 void nested_records() {
   // root {id, inner: record 1 (required, nullable), opt: record 1 (optional)}
   // record 1 {name, flag optional}
@@ -243,6 +266,7 @@ void arena_failures() {
 }
 
 int main() {
+  field_lookup();
   scalar_field integer{"n", scalar_kind::int64};
   integer.minimum = -128; integer.maximum = 127;
   scalar_field text{"s", scalar_kind::string, false, true};

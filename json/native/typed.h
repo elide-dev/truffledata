@@ -19,6 +19,8 @@ using tape::scalar_field;
 using tape::record_plan;
 // The schema itself supplies immutable template positions. No result or caller buffer is retained.
 class typed_plan final {
+  // Cached key dispatch handles the common case. Small records can scan on a miss.
+  static constexpr size_t scan_limit = 16;
   tape::typed_plan plan_;
   std::vector<tape::key_shape_cache::key> keys_;
   bool scalar_ = true;
@@ -54,8 +56,10 @@ class typed_plan final {
       prepare_keys(plan_.record(i), children_[i - 1].keys, children_[i - 1].first_byte);
   }
  public:
-  explicit typed_plan(std::vector<std::vector<scalar_field>> records) : plan_(std::move(records)) { prepare(); }
-  explicit typed_plan(std::vector<scalar_field> fields) : plan_(std::move(fields)) { prepare(); }
+  explicit typed_plan(std::vector<std::vector<scalar_field>> records)
+      : plan_(std::move(records), "JSON", scan_limit) { prepare(); }
+  explicit typed_plan(std::vector<scalar_field> fields)
+      : plan_(std::move(fields), "JSON", scan_limit) { prepare(); }
   typed_plan(const typed_plan&) = delete;
   typed_plan& operator=(const typed_plan&) = delete;
   size_t record_count() const { return plan_.record_count(); }
