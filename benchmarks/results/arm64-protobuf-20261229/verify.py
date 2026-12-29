@@ -18,6 +18,8 @@ def sha(data):
 
 def verify_driver(directory, name, digest):
     archive = directory / (name + '.gz')
+    if not archive.exists():
+        archive = HERE / (name + '.gz')
     data = (gzip.decompress(archive.read_bytes()) if archive.exists()
             else (ROOT / 'tools/bench' / name).read_bytes())
     assert sha(data) == digest, name

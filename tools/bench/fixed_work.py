@@ -3,7 +3,7 @@
 
 import argparse
 import csv
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 import os
@@ -216,6 +216,29 @@ def digest(path):
         return sha.hexdigest()
 
 
+def select_cases(cases, suite=None, names=None, protobuf_confirmation=False):
+    if names and suite:
+        raise ValueError("Choose --case or --suite")
+    if protobuf_confirmation and not names and not suite:
+        suite = "protobuf"
+    selected = [c for c in cases if (not suite or c.suite == suite) and (not names or c.name in names)]
+    if not protobuf_confirmation:
+        return selected
+
+    # Keep the ARM64 confirmation's reader choices fixed across architectures.
+    readers = {"full-plan-open": "generated-static", "full-decode": "generated-static",
+               "large-decode": "slab"}
+    result = []
+    for case in selected:
+        if case.suite != "protobuf":
+            raise ValueError("--protobuf-confirmation requires protobuf cases")
+        reader = readers.get(case.name, "generated-host")
+        if reader not in case.candidates:
+            raise ValueError(f"Missing confirmation reader {reader} for {case.name}")
+        result.append(replace(case, candidates=(reader,)))
+    return result
+
+
 def main():
     cases = list(matrix())
     parser = argparse.ArgumentParser(description=__doc__)
@@ -226,6 +249,8 @@ def main():
     parser.add_argument("--cpu", type=int, required=True)
     parser.add_argument("--suite", choices=("json", "protobuf", "http"))
     parser.add_argument("--case", choices=[c.name for c in cases], action="append")
+    parser.add_argument("--protobuf-confirmation", action="store_true",
+                        help="run the preselected ARM64 protobuf readers against all original controls")
     parser.add_argument("--forks", type=int, default=8)
     parser.add_argument("--smoke", action="store_true", help="one short pass, no scores")
     args = parser.parse_args()
@@ -233,10 +258,10 @@ def main():
         parser.error("Choose an available Linux CPU")
     if args.forks < 4 or args.forks % 2:
         parser.error("Use an even number of forks, at least four")
-    if args.case and args.suite:
-        parser.error("Choose --case or --suite")
-    cases = [c for c in cases if (not args.suite or c.suite == args.suite)
-             and (not args.case or c.name in args.case)]
+    try:
+        cases = select_cases(cases, args.suite, args.case, args.protobuf_confirmation)
+    except ValueError as error:
+        parser.error(str(error))
     images = {"json": args.images / "json-comparison-v3",
               "protobuf": args.images / "truffledata-consumer", "http": HTTP / "static-only"}
     images = {c.suite: images[c.suite].resolve() for c in cases}

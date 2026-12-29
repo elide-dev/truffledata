@@ -237,7 +237,12 @@ python3 tools/bench/fixed_work.py --cpu 12 --revision "$(git rev-parse HEAD)" \
 
 Use the actual build revision and identify any uncommitted overlay. Use
 `--suite json`, `--suite protobuf`, `--suite http` or repeat `--case` for a
-subset. Every invocation needs a new output directory. Smoke runs verify
+subset. On Linux, `--protobuf-confirmation` selects the same readers as the
+[ARM64 confirmation](../benchmarks/results/arm64-protobuf-close-20261229/steady/manifest.json).
+It uses the static plan for opening and ordinary decode, the owning slab
+for large decode and the generated host reader for consumption. It keeps
+every rival. Omit the flag to measure the full set of readers.
+Every invocation needs a new output directory. Smoke runs verify
 fixture checksums and counter collection with little work and produce no scores.
 The default capture runs eight fresh processes per engine, rotating the start
 position and reversing each successive pair. Every engine in a group does the
