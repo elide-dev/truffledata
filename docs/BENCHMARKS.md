@@ -297,7 +297,9 @@ in KiB. A positive minimum means the reader won every fork. Keep all
 replicas and record the filesystem with the results. The process high-water
 mark includes resident tmpfs mappings. It excludes the cost of staging
 the full images elsewhere in host memory. Compare disk-backed deployments
-separately using the ordinary fixed-work command.
+separately using the ordinary fixed-work command. See the
+[Linux RSS results](../benchmarks/results/linux-amd64-protobuf-20261229/rss/)
+for the measured effect of staging on this host.
 
 ### Comparison boundaries
 

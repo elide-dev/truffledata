@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tools/bench"))
 from fixed_work import Case, counters, digest, scoreboard, summarize, winners
+from protobuf_rss import margins
 
 
 def read(path):
@@ -22,6 +23,74 @@ def read(path):
 def score_hash(manifest):
     sha, = [v for k, v in manifest["sha256"].items() if k.endswith("/truffledata-consumer")]
     return sha
+
+
+def check_replicas():
+    reference = json.loads(read(HERE / "text/manifest.json"))
+    profile = json.loads(read(HERE / "text/profiles.json.gz"))
+    paths = set()
+    records = []
+    for name in ("text", "ram1", "ram2"):
+        directory = HERE / name
+        manifest = json.loads(read(directory / "manifest.json"))
+        raw = read(directory / "samples.jsonl.gz").splitlines()
+        records.extend([[name, *map(str, row)] for row in margins(manifest, map(json.loads, raw))])
+        if name == "text":
+            continue
+        for key in ("hostname", "kernel", "cpu", "governor", "revision", "forks", "cases"):
+            assert manifest[key] == reference[key]
+        assert (directory / "fs").read_text().strip() == "tmpfs"
+        hashes = {path: sha for sha, path in
+                  (line.split() for line in (directory / "score.sha256").read_text().splitlines())}
+        assert hashes["images/truffledata-consumer"] == score_hash(manifest) == score_hash(reference)
+        assert hashes["images/consumer-fixed-profile"] == next(iter(profile["binary_sha256"].values()))
+        for driver in ("fixed_work.py", "fixed_profile.py"):
+            assert hashes["tools/bench/" + driver] == digest(ROOT / "tools/bench" / driver)
+        data = json.loads(read(directory / "profiles.json.gz"))
+        binary, = data["binary_sha256"]
+        assert data["binary_sha256"][binary] == hashes["images/consumer-fixed-profile"]
+        parent = Path(binary).parent
+        assert parent.parent == Path("/dev/shm")
+        assert str(parent / "truffledata-consumer") in manifest["sha256"]
+        paths.add(parent)
+    assert len(paths) == 2
+    with (HERE / "rss/margins.tsv").open() as stream:
+        assert list(csv.reader(stream, delimiter="\t"))[1:] == records
+    print("Independent image copies and RSS margins verified")
+
+
+def check_diagnostics():
+    baseline = json.loads(read(HERE / "text/manifest.json"))
+    cases = {c["name"]: Case(**c) for c in baseline["cases"]}
+    options = {"disk": [], "tmpfs": [], "young": ["-Xmn16m"],
+               "proportionate": ["-XX:InitialCollectionPolicy=Proportionate"]}
+    for name, labels, groups, forks in [
+        ("probe", ("original", "staged", "reloaded"),
+         ("full-peak", "full-resident", "text-ascii-256-resident", "sparse-heap"), 8),
+        ("screen", options, ("full-peak", "full-resident", "text-ascii-256-resident", "sparse-heap",
+                            "full-decode", "holdout-sparse-resident", "large-resident"), 4),
+    ]:
+        expected = {(g, f, label, e) for g in groups for f in range(forks)
+                    for label in labels for e in (*cases[g].candidates, "stock")}
+        raw = read(HERE / "rss" / (name + ".jsonl.gz")).splitlines()
+        for row in map(json.loads, raw):
+            case = cases[row["group"]]
+            engine = row.get("engine", row.get("reader"))
+            expected.remove((case.name, row["fork"], row["label"], engine))
+            assert row["sha256"] == score_hash(baseline)
+            cmd = case.command(row["command"][0], engine, case.iterations)
+            if name == "screen":
+                cmd[2:2] = options[row["label"]]
+                case.validate(row, engine, case.iterations)
+                assert counters(row["stderr"]) == (row["instructions"], row["peak_rss_kib"])
+            else:
+                assert set(row["memory_kib"]) == {"after_warmup", "after_loop"}
+                for status in row["memory_kib"].values():
+                    assert status["VmRSS"] == sum(status[k] for k in ("RssAnon", "RssFile", "RssShmem"))
+                    assert status["maps_kib"]["image-r-xp"]["Rss"] > 0
+            assert cmd == row["command"]
+        assert not expected
+        print(name, len(raw), "diagnostic processes verified")
 
 
 def check_mappings():
@@ -127,7 +196,7 @@ def check_profiles(directory, manifest, raw, cells):
     assert allocations["harness_sha256"] == digest(HERE / "allocation.py")
     assert rss["binary_sha256"] == {k: v for k, v in manifest["sha256"].items() if not k.endswith(".py")}
     assert [allocations["binary_sha256"]] == list(rss["binary_sha256"].values())
-    images = ROOT / "images" / directory.name
+    images = ROOT / "images" / ("text" if directory.name in ("ram1", "ram2") else directory.name)
     if images.exists():
         for binary, sha in (rss["binary_sha256"] | data["binary_sha256"]).items():
             assert digest(images / Path(binary).name) == sha
@@ -174,6 +243,8 @@ def check_profiles(directory, manifest, raw, cells):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
-    for name in ("base", "pair", "tag", "text-pair", "mapped", "text"):
+    for name in ("base", "pair", "tag", "text-pair", "mapped", "text", "ram1", "ram2"):
         check(HERE / name)
     check_mappings()
+    check_replicas()
+    check_diagnostics()
