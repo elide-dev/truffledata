@@ -1,0 +1,48 @@
+# Internal, build-time typed JSON plan. Row zero is the root record.
+module td_json_arena target=x86_64-unknown-linux-gnu java_package=dev.elide.truffledata.json.arena
+
+enum ScalarKind type=u8
+  value boolean_value = 0
+  value signed_value = 1
+  value unsigned_value = 2
+  value float_value = 3
+  value string_value = 4
+  value record_value = 5
+end
+
+flags FieldFlags type=u8
+  bit required = 0
+  bit nullable = 1
+  bit repeated = 2
+end
+
+snapshot JsonSchema version=1 magic=0x31504a54 pinned=422b7b8c2c87d035 svm=true
+  limit max_bytes=268435456
+  limit max_rows=4259840
+  limit max_strings=0
+  root RecordPlan
+end
+
+table RecordPlan snapshot=JsonSchema
+  field required_mask type=u64
+  field clean_mask type=u64
+  field first_field type=u32
+  field field_count type=u32
+  # Ordinal 0..63, 0xfe for a collision, 0xff for no fast match.
+  field dispatch type=bytes max=256
+end
+
+# Version 1 uses TypedLayout's fixed UINT64_MAX and 64 MiB UTF-8 bounds for every field.
+table FieldPlan snapshot=JsonSchema
+  field minimum type=i64
+  field maximum type=i64
+  field min_length type=u64
+  field max_length type=u64
+  # Preserve exact UTF-8, including the empty key. The consumer uses bounded loads.
+  field key type=bytes max=1048576
+  row child table=RecordPlan optional=true
+  field scalar type=u8 enum=ScalarKind
+  field attributes type=u8 flags=FieldFlags
+  field float_bits type=u8
+  field length_unit type=u8
+end

@@ -1,0 +1,180 @@
+{
+  "score_sha256": "042e3ebdc638a6ed7c5ecdf0a43cd844a55e1d9bb58838442626ef4c77a7d7a2",
+  "profile_sha256": "814ede07a741ea601da6c0c82d4ec2f186a3e2463a53c48d5eff8b41ea7ae13b",
+  "profiles": {
+    "arena": {
+      "record": {
+        "case": "json-arena-open",
+        "engine": "arena",
+        "count": 1050686,
+        "elapsed_ns": 2223729125,
+        "checksum": 1007
+      },
+      "jfr_sha256": "4d068e4a3c931924179861922dc360fd93f7c7d326b82757aa6755e24345925b",
+      "log_sha256": "582993faa81cb5eb8739e098567d67039f975258fb4c787b6316667c45bc0636",
+      "compiled_roots": [],
+      "sample_sha256": "070baddc173e8e50c82cad52c085661a7adca133b8039afaae6c24342d1d7854",
+      "samples": 853,
+      "unknown_leaves": 0,
+      "jit_leaves": 0,
+      "top_leaves": [
+        [
+          "_xzm_free",
+          53
+        ],
+        [
+          "JsonSchemaSnapshot$FieldPlanCursor_row_qRrL7flCfr7pfesrfyoAz2",
+          50
+        ],
+        [
+          "mach_absolute_time",
+          37
+        ],
+        [
+          "_platform_memmove",
+          34
+        ],
+        [
+          "_platform_memset",
+          33
+        ],
+        [
+          "malloc_type_malloc",
+          28
+        ],
+        [
+          "truffledata::json::typed_plan::prepare_keys(truffledata::tape::record_plan const&, std::vector<truffledata::tape::key_shape_cache::key>&, unsigned char*)",
+          27
+        ],
+        [
+          "truffledata::json::stage2_walk<truffledata::json::typed_document::typed_writer<true>>::document()",
+          26
+        ],
+        [
+          "td_json_plan_create",
+          24
+        ],
+        [
+          "_xzm_xzone_malloc",
+          22
+        ]
+      ]
+    },
+    "pointer": {
+      "record": {
+        "case": "json-arena-open",
+        "engine": "pointer",
+        "count": 823698,
+        "elapsed_ns": 2120247083,
+        "checksum": 1007
+      },
+      "jfr_sha256": "dd5db0d2be93bdabe2995a1dd922a1b66f5fd038cd6a22420d2246260ba10c06",
+      "log_sha256": "3f291edeb3ba0fcde8e52d704ff6aa99921d173b958ad2d48c5f8e677db34c13",
+      "compiled_roots": [],
+      "sample_sha256": "95e48faf252467c315258b07bf4b2d11e900775b9e08d340ed3cab31a7932c9c",
+      "samples": 852,
+      "unknown_leaves": 0,
+      "jit_leaves": 0,
+      "top_leaves": [
+        [
+          "JsonSchemaSnapshot_validateCols_IudW2yA8Pp1wGgBzrx7vZD",
+          131
+        ],
+        [
+          "JsonSchemaSnapshot$FieldPlanCursor_row_qRrL7flCfr7pfesrfyoAz2",
+          60
+        ],
+        [
+          "_xzm_free",
+          57
+        ],
+        [
+          "_free",
+          41
+        ],
+        [
+          "AbstractPinnedObjectSupport_removeClosedObjects_nWzjJapnnu4IBzoPxVXpcB",
+          38
+        ],
+        [
+          "mach_absolute_time",
+          31
+        ],
+        [
+          "malloc_type_malloc",
+          29
+        ],
+        [
+          "truffledata::json::stage2_walk<truffledata::json::typed_document::typed_writer<true>>::document()",
+          21
+        ],
+        [
+          "DYLD-STUB$$free",
+          20
+        ],
+        [
+          "td_json_plan_create",
+          19
+        ]
+      ]
+    },
+    "static": {
+      "record": {
+        "case": "json-arena-open",
+        "engine": "static",
+        "count": 1310353,
+        "elapsed_ns": 2241469542,
+        "checksum": 1007
+      },
+      "jfr_sha256": "c5de80405f7a5882609229435d7c5e435deee15ff671e4b459820647b75d499b",
+      "log_sha256": "2b79536e93e33668c4c65cf545ef2d82f0f217ce62732e70f9765d349c75a0de",
+      "compiled_roots": [],
+      "sample_sha256": "bf93aa21f1c3ce86caadc6f27a05c89e718ad9aa85bb1afc76eabfcf8c3d66d3",
+      "samples": 830,
+      "unknown_leaves": 0,
+      "jit_leaves": 0,
+      "top_leaves": [
+        [
+          "_xzm_free",
+          85
+        ],
+        [
+          "mach_absolute_time",
+          51
+        ],
+        [
+          "AbstractPinnedObjectSupport_removeClosedObjects_nWzjJapnnu4IBzoPxVXpcB",
+          48
+        ],
+        [
+          "_free",
+          44
+        ],
+        [
+          "malloc_type_malloc",
+          39
+        ],
+        [
+          "_platform_memset",
+          37
+        ],
+        [
+          "_platform_memmove",
+          33
+        ],
+        [
+          "truffledata::json::stage2_walk<truffledata::json::typed_document::typed_writer<true>>::document()",
+          29
+        ],
+        [
+          "truffledata::json::typed_plan::prepare_keys(truffledata::tape::record_plan const&, std::vector<truffledata::tape::key_shape_cache::key>&, unsigned char*)",
+          25
+        ],
+        [
+          "td_json_plan_create",
+          24
+        ]
+      ]
+    }
+  }
+}
