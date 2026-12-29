@@ -28,6 +28,9 @@ jobs:
       - run: cargo test --locked -p truffledata-arrow -p truffledata-buffa -p truffledata-toml
       - run: cargo test --locked --manifest-path grpc/native/Cargo.toml
       - run: cargo test --locked --manifest-path http/native/Cargo.toml
+      - name: Test the distributable HTTP crate
+        if: matrix.runner == 'ubuntu-24.04'
+        run: python3 tools/release/http_crate.py 0.0.0-ci "$RUNNER_TEMP/http-package"
       - run: tests/cargo-link/check.sh
       - name: Cross-compile the Arrow rlib for Intel macOS
         if: matrix.runner == 'macos-15'
@@ -61,7 +64,7 @@ jobs:
       - name: Install Bazelisk
         run: .github/scripts/install-bazelisk.sh
       - name: Test static linkage and native-free fallback
-        run: bazel test //arrow/tests:native_test //benchmarks/comparison/arrow:native_smoke //tools/release:arrow_native_test //tools/release:grpc_native_test //protobuf-buffa/tests:native_test //protobuf-buffa/tests:native_non_strict_test //protobuf-buffa/tests:fallback_test //json/tests:native_test //tests/jsonplans:native_test //yaml/tests:native_test //csv/tests:native_test //benchmarks/comparison:native_smoke //benchmarks/comparison:consumer_native_smoke //benchmarks/comparison:json_native_smoke //benchmarks/comparison:yaml_native_smoke //tools/release:reader_native_test //toml/tests:native_test //tools/release:toml_native_test //tools/release:buffa_native_test //tools/release:stock_free_native_test //tools/release:json_native_test //tools/release:yaml_native_test //tools/release:csv_native_test //tools/release:csv_kernel_native_test
+        run: bazel test //arrow/tests:native_test //benchmarks/comparison/arrow:native_smoke //tools/release:arrow_native_test //tools/release:grpc_native_test //tools/release:http_native_test //protobuf-buffa/tests:native_test //protobuf-buffa/tests:native_non_strict_test //protobuf-buffa/tests:fallback_test //json/tests:native_test //tests/jsonplans:native_test //yaml/tests:native_test //csv/tests:native_test //benchmarks/comparison:native_smoke //benchmarks/comparison:consumer_native_smoke //benchmarks/comparison:json_native_smoke //benchmarks/comparison:yaml_native_smoke //tools/release:reader_native_test //toml/tests:native_test //tools/release:toml_native_test //tools/release:buffa_native_test //tools/release:stock_free_native_test //tools/release:json_native_test //tools/release:yaml_native_test //tools/release:csv_native_test //tools/release:csv_kernel_native_test
       - name: Preserve JUnit
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/reports.py junit

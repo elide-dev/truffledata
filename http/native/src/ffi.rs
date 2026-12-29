@@ -2,6 +2,12 @@
 //! offsets into the caller's input. No pointers or leases survive a call.
 use super::{Error, FrameHeader, Kind, MAX_BYTES, Parser, Start};
 
+/// ABI version of the native-order HTTP index.
+#[unsafe(no_mangle)]
+pub extern "C" fn td_http_abi_version() -> u32 {
+    1
+}
+
 /// Returns consumed bytes, zero for incomplete input, -1 for invalid syntax,
 /// -2 for the head limit and -3 for invalid arguments or insufficient space.
 /// Mode 2 projects the nine-byte frame prefix to length, kind, flags, stream.

@@ -472,6 +472,45 @@ cc_library(
 )
 use_repo(crate, crates = "truffledata_crates", simdutf_src = "truffledata_crates__simdutf-0.7.0")
 
+# Match the measured HTTP parser and smallvec layout in http/native/Cargo.lock.
+# Scope the union feature to HTTP so existing codecs keep their current layout.
+http_archive(
+    name = "http_smallvec",
+    build_file_content = """
+load("@rules_rust//rust:defs.bzl", "rust_library")
+rust_library(
+    name = "smallvec",
+    srcs = glob(["src/**/*.rs"]),
+    crate_features = ["union"],
+    edition = "2018",
+    visibility = ["//visibility:public"],
+)
+""",
+    sha256 = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b",
+    strip_prefix = "smallvec-1.16.7",
+    type = "tar.gz",
+    urls = ["https://static.crates.io/crates/smallvec/1.16.7/download"],
+)
+
+http_archive(
+    name = "ntex_httparse",
+    build_file_content = """
+load("@rules_rust//rust:defs.bzl", "rust_library")
+rust_library(
+    name = "ntex_httparse",
+    srcs = glob(["src/**/*.rs"]),
+    crate_features = ["default", "std"],
+    edition = "2024",
+    visibility = ["//visibility:public"],
+    deps = ["@crates//simdutf8"],
+)
+""",
+    sha256 = "9ca764760359f091b869a1e72678984c9e376aafce5277c64756900dddd3abd9",
+    strip_prefix = "ntex-httparse-3cffe14a89fb1a22674ff6ced779eded56170546",
+    type = "tar.gz",
+    urls = ["https://codeload.github.com/elide-tools/ntex-httparse/tar.gz/3cffe14a89fb1a22674ff6ced779eded56170546"],
+)
+
 # Match third_party/trufflecheck without requiring a recursive checkout on CI.
 # Return to the published plugin when it includes the checker fixes in this patch.
 http_archive(

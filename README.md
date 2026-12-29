@@ -111,6 +111,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-jdbc-mysql` | MySQL Connector/J integration |
 | `truffledata-jdbc-postgresql` | pgJDBC integration |
 | `truffledata-grpc`, `truffledata-grpc-bindings` | Experimental [grpc-java server adapter](docs/GRPC.md) and native message framing |
+| `truffledata-http` | Experimental [HTTP/1 heads and HTTP/2 frame prefixes](http/), JVM FFM and static Native Image |
 | `truffledata-protobuf-runtime` | Stock-free protobuf plans, slab codecs and generated-record support |
 | `truffledata-protobuf` | Protobuf host compatibility, runtime schema compilation and contract generation |
 | `truffledata-protobuf-buffa` | Native slab decoding, projections and reusable borrowed sessions |
@@ -147,7 +148,7 @@ Every artifact is in the `dev.elide` group, for example `dev.elide:truffledata-c
 | `truffledata-toml-bindings` | Generated Myna bindings pulled in by the TOML reader |
 | `truffledata-bom` | Aligned libraries, drivers and runtime dependencies |
 
-Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 0.33.0 BOM and its matching GraalVM repository.
+Development builds use **Java 25** and **Elide GraalVM `25.7.0-elide.16`**. The example below uses the 1.0.0 BOM and its matching GraalVM repository.
 Libraries are thin JARs; choose the adapters and guest runtimes your application needs.
 Driver-specific artifacts bring their upstream drivers transitively.
 
@@ -158,16 +159,16 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.16")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:0.33.0"))
+    implementation(platform("dev.elide:truffledata-bom:1.0.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-protobuf")
     // Add JDBC integrations or protobuf-buffa as needed.
 }
 ```
 
-[Release 0.33.0](https://github.com/elide-dev/truffledata/releases/tag/v0.33.0) includes
+[Release 1.0.0](https://github.com/elide-dev/truffledata/releases/tag/v1.0.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
-Arrow, Buffa, gRPC, JSON, YAML, CSV, rkyv and TOML native attachments. See
+Arrow, Buffa, gRPC, HTTP, JSON, YAML, CSV, rkyv and TOML native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
 
 Release **0.31.0** adds [CBOR](docs/CBOR.md) encoding and decoding for Java
@@ -443,8 +444,9 @@ shapes to row handlers. The [samples](samples/grpc/) call JavaScript handlers
 through grpc-java and through an embedder-owned Bemo HTTP/2 driver.
 The release also includes a [Rust framing crate](grpc/native/).
 
-The separate [HTTP syntax preview](http/) is available in source form.
-It covers HTTP/1 request and response heads and HTTP/2 frame prefixes.
+The [HTTP library](http/) ships as a JAR with prebuilt native libraries
+and a [Rust crate](http/native/). Clients and servers can parse HTTP/1
+request and response heads and peek at HTTP/2 frame prefixes.
 See the [paired Native Image measurements](benchmarks/results/http-heads-20261228/).
 
 The [embedder example](samples/grpc/#embedding-with-native-buffers) uses

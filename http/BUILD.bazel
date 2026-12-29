@@ -1,0 +1,23 @@
+load("//bazel:java.bzl", "data_java_library")
+
+package(default_visibility = ["//visibility:public"])
+
+data_java_library(
+    name = "http",
+    srcs = glob(["src/main/java/**/*.java"]),
+    deps = ["@maven//:org_graalvm_sdk_nativeimage"],
+)
+
+filegroup(
+    name = "sources",
+    srcs = glob(["src/main/java/**/*.java"]),
+)
+
+filegroup(
+    name = "test_sources",
+    testonly = True,
+    srcs = glob(["src/test/java/*.java"]),
+    visibility = ["//tools/release:__pkg__"],
+)
+
+exports_files(["BUILD.bazel"])
