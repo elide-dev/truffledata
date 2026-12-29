@@ -7,6 +7,7 @@ import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.myna.values.ValueTape;
 import dev.elide.truffledata.tape.*;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Truffle guest helpers for {@code truffledata-tape}: zero-copy {@link TruffleString} reads and
@@ -18,6 +19,14 @@ public final class TruffleTape {
   /** Projects {@code value} as a scalar-replaceable guest {@code TruffleObject}. */
   public static Object guest(TapeValue value) {
     return TapeTruffleExports.guest(value);
+  }
+
+  /**
+   * Decodes the next complete document of {@code stream} and returns its root directly as a guest
+   * {@code TruffleObject}, or {@code null} when no complete document is buffered.
+   */
+  public static @Nullable Object next(TapeStream<?> stream) {
+    return TapeTruffleExports.nextGuest(stream);
   }
 
   /** Creates a scoped guest interop view over {@code record} with lazy text slots. */

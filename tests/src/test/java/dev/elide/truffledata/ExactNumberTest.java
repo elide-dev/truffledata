@@ -122,7 +122,14 @@ class ExactNumberTest {
   @Test
   void smallIntegerFitsPrimitiveTypesAndBigInteger() throws Exception {
     InteropLibrary io = InteropLibrary.getUncached();
-    Object fortyTwo = TruffleData.guest(new ExactNumber(new BigDecimal("42")));
+    ExactNumber rawFortyTwo = new ExactNumber(new BigDecimal("42"));
+    Object fortyTwo = TruffleData.guest(rawFortyTwo);
+    assertEquals((byte) 42, rawFortyTwo.byteValueExact());
+    assertEquals((short) 42, rawFortyTwo.shortValueExact());
+    assertEquals(42, rawFortyTwo.intValueExact());
+    assertEquals(42L, rawFortyTwo.longValueExact());
+    assertEquals(42.0f, rawFortyTwo.floatValueExact());
+    assertEquals(42.0d, rawFortyTwo.doubleValueExact());
     assertTrue(io.fitsInByte(fortyTwo));
     assertTrue(io.fitsInShort(fortyTwo));
     assertTrue(io.fitsInInt(fortyTwo));
@@ -153,7 +160,14 @@ class ExactNumberTest {
     assertEquals(0.5, io.asDouble(half));
     assertEquals(0.5f, io.asFloat(half));
     assertThrows(UnsupportedMessageException.class, () -> io.asLong(half));
-    Object notExact = TruffleData.guest(new ExactNumber(new BigDecimal("0.1")));
+    ExactNumber rawNotExact = new ExactNumber(new BigDecimal("0.1"));
+    Object notExact = TruffleData.guest(rawNotExact);
+    assertThrows(ArithmeticException.class, rawNotExact::byteValueExact);
+    assertThrows(ArithmeticException.class, rawNotExact::shortValueExact);
+    assertThrows(ArithmeticException.class, rawNotExact::intValueExact);
+    assertThrows(ArithmeticException.class, rawNotExact::longValueExact);
+    assertThrows(ArithmeticException.class, rawNotExact::floatValueExact);
+    assertThrows(ArithmeticException.class, rawNotExact::doubleValueExact);
     assertFalse(io.fitsInDouble(notExact), "0.1 is not exactly representable in binary64");
     assertFalse(io.fitsInFloat(notExact));
     assertThrows(UnsupportedMessageException.class, () -> io.asDouble(notExact));

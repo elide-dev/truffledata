@@ -3,6 +3,7 @@ package dev.elide.truffledata.csv;
 import dev.elide.truffledata.AbstractRow;
 import dev.elide.truffledata.ContractViolation;
 import dev.elide.truffledata.DataNull;
+import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Missing;
 import dev.elide.truffledata.RowStorage;
 import dev.elide.truffledata.Schema;
@@ -65,12 +66,12 @@ public final class CsvRow extends AbstractRow implements RowStorage {
   }
 
   @Override
-  public @Nullable Object readFast(int column) {
+  public @Nullable Object readFast(int column, Field.Kind expected) {
     batch.checkLive();
     Column col = batch.columns[column];
     byte state = col.state(index);
     if (state != Column.PRESENT) return state == Column.NULL ? DataNull.INSTANCE : Missing.INSTANCE;
-    if (col.spans != null) return null;
+    if (expected == Field.Kind.STRING || col.spans != null) return null;
     long[] longs = col.longs;
     if (longs != null) return longs[index];
     double[] doubles = col.doubles;

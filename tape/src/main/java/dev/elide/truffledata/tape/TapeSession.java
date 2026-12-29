@@ -211,12 +211,16 @@ public abstract class TapeSession<M extends TapeOwner> implements AutoCloseable 
     export(open, null, sink);
   }
 
-  final TapeValue lendStreamed(Backend<M> open, TapeStream<M> by) {
+  final TapeBorrow lendStreamedOwner(Backend<M> open, TapeStream<M> by) {
     TapeBorrow lent = lend(open, null);
     borrow = null;
     streamed = lent;
     streamedBy = by;
-    return lent.root();
+    return lent;
+  }
+
+  final TapeValue lendStreamed(Backend<M> open, TapeStream<M> by) {
+    return lendStreamedOwner(open, by).root();
   }
 
   final M retainStreamed(TapeStream<M> by) {

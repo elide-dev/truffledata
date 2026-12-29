@@ -1,6 +1,7 @@
 package dev.elide.truffledata.tape;
 
 import dev.elide.truffledata.Schema;
+import java.util.ServiceLoader;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -53,11 +54,31 @@ public abstract class TypedOwner implements AutoCloseable {
       throw new OwnerStateException(this, OwnerStateException.RECORD_THREAD);
   }
 
+  /**
+   * Optional boundary hook provided by {@code truffledata-truffle} when present on the classpath so
+   * compiled Truffle reads cross a boundary before decoding UTF-8 into a Java {@code String}.
+   */
+  public interface Boundary {
+    String readText(TypedOwner owner, long slot);
+  }
+
+  // Intentional build-time ServiceLoader lookup: resolves the closed-world truffledata-truffle
+  // compilation-boundary provider into a static final constant so Graal PE folds BOUNDARY != null.
+  @SuppressWarnings("TruffleHostValueInImageHeap")
+  private static final @Nullable Boundary BOUNDARY =
+      ServiceLoader.load(Boundary.class, TypedOwner.class.getClassLoader())
+          .findFirst()
+          .orElse(null);
+
   /** Payload bits of slot {@code slot}. */
   protected abstract long bits(long slot);
 
   /** Decoded UTF-8 text of string slot {@code slot}, copied into a Java string. */
   protected abstract String text(long slot);
+
+  final String readText(long slot) {
+    return BOUNDARY != null ? BOUNDARY.readText(this, slot) : text(slot);
+  }
 
   /** Detached UTF-8 bytes for guest text conversion. Native UTF-8 owners can copy directly. */
   protected byte[] copyUtf8(long slot) {

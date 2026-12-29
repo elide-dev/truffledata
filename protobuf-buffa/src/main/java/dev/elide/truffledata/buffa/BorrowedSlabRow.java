@@ -2,6 +2,8 @@ package dev.elide.truffledata.buffa;
 
 import static dev.elide.truffledata.protobuf.SlabFormat.*;
 
+import com.oracle.truffle.api.dsl.Cached;
+import com.oracle.truffle.api.dsl.Specialization;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
@@ -315,8 +317,40 @@ public class BorrowedSlabRow extends TruffleRow implements ProtoAccess {
   }
 
   @ExportMessage
-  final Object read(int index) {
-    return get(index);
+  static class Read {
+    static ProtoPlan.FieldPlan fieldPlan(Layout layout, int type, int ordinal) {
+      return layout.plan(type).field(ordinal);
+    }
+
+    static int slotOffset(Layout layout, int type, int ordinal) {
+      return layout.slot(type, ordinal);
+    }
+
+    @Specialization(
+        guards = {"row.layout == layout", "row.type == cachedType", "index == cachedIndex"},
+        limit = "3")
+    static Object cached(
+        BorrowedSlabRow row,
+        int index,
+        @Cached("row.layout") Layout layout,
+        @Cached("row.type") int cachedType,
+        @Cached("index") int cachedIndex,
+        @Cached("fieldPlan(layout, cachedType, cachedIndex)") ProtoPlan.FieldPlan field,
+        @Cached("slotOffset(layout, cachedType, cachedIndex)") int slot) {
+      row.owner.check(row.epoch);
+      if (!field.repeated()) row.owner.requireValue(cachedType, cachedIndex, row.expanded);
+      if (!row.owner.present(row.record, cachedIndex))
+        return field.repeated() ? EMPTY : field.defaultValue();
+      int at = row.record + slot;
+      if (field.repeated())
+        return row.owner.array(row.epoch, cachedType, cachedIndex, row.owner.word(at), row.expanded);
+      return row.owner.value(row.epoch, cachedType, cachedIndex, field.kind(), at, row.expanded);
+    }
+
+    @Specialization(replaces = "cached")
+    static Object generic(BorrowedSlabRow row, int index) {
+      return row.get(index);
+    }
   }
 
   @ExportMessage

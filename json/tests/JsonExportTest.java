@@ -172,6 +172,25 @@ final class JsonExportTest {
       assertEquals(10_000, tree.size());
       assertEquals(9_999L, tree.get("m9999"));
     }
+    try (var decoder = decoder();
+        var message =
+            decoder.decode(
+                JvmScopedTest.utf8(
+                    "{\"n\":null,\"b\":true,\"i\":-7,\"u\":18446744073709551615,\"d\":1.5,\"s\":\"ok\",\"x\":1E400,\"a\":[1,false]}"))) {
+      var node = TapeExportNode.create();
+      var sink = new JavaSink();
+      node.execute(message.root(), sink);
+      @SuppressWarnings("unchecked")
+      var exported = (Map<String, Object>) sink.result();
+      assertNull(exported.get("n"));
+      assertEquals(Boolean.TRUE, exported.get("b"));
+      assertEquals(-7L, exported.get("i"));
+      assertEquals(new BigInteger("18446744073709551615"), exported.get("u"));
+      assertEquals(1.5d, exported.get("d"));
+      assertEquals("ok", exported.get("s"));
+      assertEquals(new BigDecimal("1E400"), exported.get("x"));
+      assertEquals(List.of(1L, Boolean.FALSE), exported.get("a"));
+    }
   }
 
   private static String nested(int depth) {

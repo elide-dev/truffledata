@@ -93,10 +93,12 @@ final class CoreDataExports {
 
   static final class RowStorageAccessor extends Accessor {
     private final Class<? extends AbstractRow> rowType;
+    private final Field.Kind kind;
 
     RowStorageAccessor(Schema schema, int ordinal, Class<? extends AbstractRow> rowType) {
       super(schema, ordinal, rowType);
       this.rowType = rowType;
+      this.kind = schema.field(ordinal).kind();
     }
 
     @Override
@@ -122,7 +124,7 @@ final class CoreDataExports {
     @Override
     public Object read(Object row) {
       RowStorage r = checked(row);
-      Object fast = r.readFast(ordinal());
+      Object fast = r.readFast(ordinal(), kind);
       return fast != null ? fast : readSlow(r, ordinal());
     }
 
@@ -310,7 +312,7 @@ final class CoreDataExports {
                 || kind == Field.Kind.BOOLEAN
                 || kind == Field.Kind.ARRAY
                 || kind == Field.Kind.RECORD)) {
-          Object fast = ((RowStorage) exact).readFast(cachedField);
+          Object fast = ((RowStorage) exact).readFast(cachedField, kind);
           if (fast != null) return fast;
         }
         return readSlow(exact, cachedField);

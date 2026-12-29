@@ -625,6 +625,10 @@ public final class ConsumerComparison {
     @Child private ReadLongNode syntax = ReadLongNode.create();
     @Child private FieldAudit field = ConsumerComparisonFactory.FieldAuditNodeGen.create();
     @Child private InteropLibrary arrays = InteropLibrary.getFactory().createDispatched(3);
+    @Child private dev.elide.truffledata.truffle.TruffleData.ProjectNode projectFields =
+        dev.elide.truffledata.truffle.TruffleData.ProjectNode.create();
+    @Child private dev.elide.truffledata.truffle.TruffleData.ProjectNode projectGroups =
+        dev.elide.truffledata.truffle.TruffleData.ProjectNode.create();
 
     SharedRoot(boolean full) {
       super(full);
@@ -639,8 +643,8 @@ public final class ConsumerComparison {
       Object context = data.read(row, 4);
       sum += context == Missing.INSTANCE ? 7 : ((String) source.read(context, 0)).length();
       if (full) {
-        Object fields = dev.elide.truffledata.truffle.TruffleData.guest(data.read(row, 1));
-        Object groups = dev.elide.truffledata.truffle.TruffleData.guest(data.read(row, 2));
+        Object fields = projectFields.execute(data.read(row, 1));
+        Object groups = projectGroups.execute(data.read(row, 2));
         int n = Math.toIntExact(arrays.getArraySize(fields));
         for (int i = 0; i < n; i++) sum += field.execute(arrays.readArrayElement(fields, i));
         int m = Math.toIntExact(arrays.getArraySize(groups));

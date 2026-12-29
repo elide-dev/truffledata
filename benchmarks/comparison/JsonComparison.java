@@ -904,8 +904,8 @@ public final class JsonComparison {
             sum += JsonFixture.javaRead(tree);
           }
         } else {
-          TapeValue root;
-          while ((root = open.next()) != null) sum += reader.read(TruffleTape.guest(root));
+          Object root;
+          while ((root = TruffleTape.next(open)) != null) sum += reader.read(root);
         }
       }
       return sum;

@@ -1,6 +1,7 @@
 package dev.elide.truffledata.arrow;
 
 import dev.elide.truffledata.AbstractRow;
+import dev.elide.truffledata.Field;
 import dev.elide.truffledata.RowStorage;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -80,8 +81,8 @@ public final class ArrowRow extends AbstractRow implements RowStorage {
   }
 
   @Override
-  public @Nullable Object readFast(int field) {
-    return batch.columns[field].readFast(index);
+  public @Nullable Object readFast(int field, Field.Kind expected) {
+    return batch.columns[field].readFast(index, expected);
   }
 
   @Override

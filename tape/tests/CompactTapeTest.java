@@ -368,6 +368,35 @@ class CompactTapeTest {
       @Override public int metadata(long index) { return 0; }
     };
     assertEquals(children, tape.length(0));
+    TapeReader saturatedEmpty = new TapeReader() {
+      @Override public long nodeCount() { return 2; }
+      @Override public long poolSize() { return 0; }
+      @Override public long inputSize() { return 0; }
+      @Override public long directorySize() { return 0; }
+      @Override public int flags() { return 0; }
+      @Override public long readWord(long index) {
+        return index == 0 ? w(8, WIDE, MAX_COUNT, 2) : 0;
+      }
+      @Override public byte textByte(boolean owned, long offset) { throw new AssertionError(); }
+      @Override public long textWord(boolean owned, long offset, int length) { throw new AssertionError(); }
+      @Override public long directoryEntry(long index) { throw new AssertionError(); }
+      @Override public int metadata(long index) { return 0; }
+    };
+    var seenCount = new long[] {-1};
+    TapeExportNode.create().execute(new Owner(saturatedEmpty).root(), new TapeSink() {
+      @Override public void beginObject(long members) {}
+      @Override public void beginArray(long elements) { seenCount[0] = elements; }
+      @Override public void key(TapeText name) {}
+      @Override public void end() {}
+      @Override public void nullValue() {}
+      @Override public void booleanValue(boolean value) {}
+      @Override public void longValue(long value) {}
+      @Override public void doubleValue(double value) {}
+      @Override public void unsignedValue(long bits) {}
+      @Override public void decimalValue(TapeText token) {}
+      @Override public void stringValue(TapeText text) {}
+    });
+    assertEquals(0L, seenCount[0]);
   }
 
   /** A reader with only the element-wise default copy hooks: an element-wise view of the heap tape. */

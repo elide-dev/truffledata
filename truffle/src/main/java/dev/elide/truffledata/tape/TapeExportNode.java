@@ -45,15 +45,14 @@ public final class TapeExportNode extends Node {
     int depth;
     if (owner.getClass() == ownerType && owner.tape.getClass() == readerType) {
       TapeOwner exact = CompilerDirectives.castExact(owner, ownerType);
-      depth =
-          exact.format().hasAliases() == aliases
-              ? walk(
-                  exact,
-                  CompilerDirectives.castExact(owner.tape, readerType),
-                  value.node(),
-                  sink,
-                  aliases)
-              : generic(owner, value.node(), sink);
+      TapeReader exactTape = CompilerDirectives.castExact(owner.tape, readerType);
+      if (exact.format().hasAliases() != aliases) {
+        depth = generic(owner, value.node(), sink);
+      } else if (sink instanceof JavaSink javaSink) {
+        depth = walk(exact, exactTape, value.node(), null, javaSink, aliases);
+      } else {
+        depth = walk(exact, exactTape, value.node(), sink, null, aliases);
+      }
     } else {
       depth = generic(owner, value.node(), sink);
     }
@@ -80,13 +79,80 @@ public final class TapeExportNode extends Node {
     return text.growEnds();
   }
 
+  @TruffleBoundary
+  private static void javaBeginObject(JavaSink sink, long count) {
+    sink.beginObject(count);
+  }
+
+  @TruffleBoundary
+  private static void javaBeginArray(JavaSink sink, long count) {
+    sink.beginArray(count);
+  }
+
+  @TruffleBoundary
+  private static void javaKey(JavaSink sink, TapeText text) {
+    sink.key(text);
+  }
+
+  @TruffleBoundary
+  private static void javaEnd(JavaSink sink) {
+    sink.end();
+  }
+
+  @TruffleBoundary
+  private static void javaNull(JavaSink sink) {
+    sink.nullValue();
+  }
+
+  @TruffleBoundary
+  private static void javaBoolean(JavaSink sink, boolean value) {
+    sink.booleanValue(value);
+  }
+
+  @TruffleBoundary
+  private static void javaLong(JavaSink sink, long value) {
+    sink.longValue(value);
+  }
+
+  @TruffleBoundary
+  private static void javaUnsigned(JavaSink sink, long bits) {
+    sink.unsignedValue(bits);
+  }
+
+  @TruffleBoundary
+  private static void javaDouble(JavaSink sink, double value) {
+    sink.doubleValue(value);
+  }
+
+  @TruffleBoundary
+  private static void javaString(JavaSink sink, TapeText text) {
+    sink.stringValue(text);
+  }
+
+  @TruffleBoundary
+  private static void javaDecimal(JavaSink sink, TapeText token) {
+    sink.decimalValue(token);
+  }
+
   private static int walk(
-      TapeOwner owner, TapeReader tape, long root, TapeSink sink, boolean aliases) {
+      TapeOwner owner,
+      TapeReader tape,
+      long root,
+      @Nullable TapeSink sink,
+      @Nullable JavaSink javaSink,
+      boolean aliases) {
     owner.pin();
     TapeText reused = owner.reusableCursor();
     TapeText text = reused != null ? reused : newCursor(owner);
     try {
-      return aliases ? aliasWalk(owner, root, sink, text) : loop(owner, tape, root, sink, text);
+      if (aliases) {
+        return aliasWalk(
+            owner,
+            root,
+            javaSink != null ? javaSink : java.util.Objects.requireNonNull(sink),
+            text);
+      }
+      return loop(owner, tape, root, sink, javaSink, text);
     } finally {
       text.unbind();
       owner.unpin();
@@ -104,7 +170,12 @@ public final class TapeExportNode extends Node {
   }
 
   private static int loop(
-      TapeOwner owner, TapeReader tape, long root, TapeSink sink, TapeText text) {
+      TapeOwner owner,
+      TapeReader tape,
+      long root,
+      @Nullable TapeSink sink,
+      @Nullable JavaSink javaSink,
+      TapeText text) {
     long[] ends = text.ends;
     int depth = 0;
     int deepest = 0;
@@ -114,7 +185,8 @@ public final class TapeExportNode extends Node {
     long words = tape.nodeCount();
     while (true) {
       while (depth > 0 && cursor == (ends[depth - 1] & ~OBJECT_BIT)) {
-        sink.end();
+        if (javaSink != null) javaEnd(javaSink);
+        else java.util.Objects.requireNonNull(sink).end();
         depth--;
         expectKey = depth > 0 && ends[depth - 1] < 0;
       }
@@ -122,7 +194,8 @@ public final class TapeExportNode extends Node {
       long word = word(tape, cursor, words);
       if (expectKey) {
         text.bind(cursor, word);
-        sink.key(text);
+        if (javaSink != null) javaKey(javaSink, text);
+        else java.util.Objects.requireNonNull(sink).key(text);
         text.unbind();
         cursor = TapeReader.step(cursor, word);
         expectKey = false;
@@ -140,8 +213,14 @@ public final class TapeExportNode extends Node {
         int field = TapeReader.field(word);
         long count = field == TapeReader.MAX_COUNT ? countChildren(tape, cursor) : field;
         boolean object = tag == ValueTape.OBJECT;
-        if (object) sink.beginObject(count);
-        else sink.beginArray(count);
+        if (javaSink != null) {
+          if (object) javaBeginObject(javaSink, count);
+          else javaBeginArray(javaSink, count);
+        } else {
+          TapeSink target = java.util.Objects.requireNonNull(sink);
+          if (object) target.beginObject(count);
+          else target.beginArray(count);
+        }
         ends[depth++] = TapeReader.low(word) | (object ? OBJECT_BIT : 0);
         if (depth > deepest) deepest = depth;
         cursor = TapeReader.step(cursor, word);
@@ -149,20 +228,40 @@ public final class TapeExportNode extends Node {
         continue;
       }
       switch (tag) {
-        case ValueTape.NULL -> sink.nullValue();
-        case ValueTape.BOOL -> sink.booleanValue(TapeReader.kind(word) == 2);
-        case ValueTape.I64 -> sink.longValue(word(tape, cursor + 1, words));
-        case ValueTape.U64 -> sink.unsignedValue(word(tape, cursor + 1, words));
-        case ValueTape.F64 ->
-            sink.doubleValue(Double.longBitsToDouble(word(tape, cursor + 1, words)));
+        case ValueTape.NULL -> {
+          if (javaSink != null) javaNull(javaSink);
+          else java.util.Objects.requireNonNull(sink).nullValue();
+        }
+        case ValueTape.BOOL -> {
+          boolean value = TapeReader.kind(word) == 2;
+          if (javaSink != null) javaBoolean(javaSink, value);
+          else java.util.Objects.requireNonNull(sink).booleanValue(value);
+        }
+        case ValueTape.I64 -> {
+          long value = word(tape, cursor + 1, words);
+          if (javaSink != null) javaLong(javaSink, value);
+          else java.util.Objects.requireNonNull(sink).longValue(value);
+        }
+        case ValueTape.U64 -> {
+          long bits = word(tape, cursor + 1, words);
+          if (javaSink != null) javaUnsigned(javaSink, bits);
+          else java.util.Objects.requireNonNull(sink).unsignedValue(bits);
+        }
+        case ValueTape.F64 -> {
+          double value = Double.longBitsToDouble(word(tape, cursor + 1, words));
+          if (javaSink != null) javaDouble(javaSink, value);
+          else java.util.Objects.requireNonNull(sink).doubleValue(value);
+        }
         case ValueTape.STRING -> {
           text.bind(cursor, word);
-          sink.stringValue(text);
+          if (javaSink != null) javaString(javaSink, text);
+          else java.util.Objects.requireNonNull(sink).stringValue(text);
           text.unbind();
         }
         case ValueTape.DECIMAL -> {
           text.bind(cursor, word);
-          sink.decimalValue(text);
+          if (javaSink != null) javaDecimal(javaSink, text);
+          else java.util.Objects.requireNonNull(sink).decimalValue(text);
           text.unbind();
         }
         default -> {

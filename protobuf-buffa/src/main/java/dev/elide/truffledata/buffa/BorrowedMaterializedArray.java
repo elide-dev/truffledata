@@ -1,6 +1,7 @@
 package dev.elide.truffledata.buffa;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
+import com.oracle.truffle.api.dsl.Cached;
 import com.oracle.truffle.api.interop.*;
 import com.oracle.truffle.api.library.*;
 import dev.elide.truffledata.*;
@@ -64,8 +65,9 @@ final class BorrowedMaterializedArray implements BorrowedArray, TruffleObject {
   }
 
   @ExportMessage
-  Object readArrayElement(long index) throws InvalidArrayIndexException {
+  Object readArrayElement(long index, @Cached TruffleData.ProjectNode project)
+      throws InvalidArrayIndexException {
     if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
-    return TruffleData.guest(element((int) index));
+    return project.execute(element((int) index));
   }
 }

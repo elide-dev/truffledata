@@ -18,7 +18,7 @@ public interface RowStorage {
    * Allocation-free/PE-safe read of non-text slots; returns {@code null} when a slow path (such as
    * UTF-8 string decoding) is required.
    */
-  default @Nullable Object readFast(int ordinal) {
+  default @Nullable Object readFast(int ordinal, Field.Kind expected) {
     return null;
   }
 

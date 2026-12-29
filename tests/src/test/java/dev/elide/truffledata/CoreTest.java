@@ -67,7 +67,9 @@ class CoreTest {
             };
             for (SnapshotStorage storage : List.of(layout.create(values), row(schema, values))) {
               assertPayloadLimits((AbstractRow) storage, 18, 14);
-              assertPayloadLimits(new SnapshotFacade(schema, storage, values), 18, 14);
+              var facade = new SnapshotFacade(schema, storage, values);
+              assertEquals(absent != Missing.INSTANCE, facade.hasValue(0));
+              assertPayloadLimits(facade, 18, 14);
             }
           }
         }
@@ -79,6 +81,15 @@ class CoreTest {
         var wrongSchema = new SnapshotFacade(otherSchema, stored, new Object[] {1000L, "x"});
         assertThrows(
             ContractViolation.class, () -> new PayloadBudget(Limits.DEFAULT).accept(wrongSchema));
+        var plainRow =
+            new AbstractRow(childSchema) {
+              @Override
+              public Object readValue(int index) {
+                return index == 0 ? 1L : Missing.INSTANCE;
+              }
+            };
+        assertTrue(plainRow.hasValue(0));
+        assertFalse(plainRow.hasValue(1));
       } finally {
         context.leave();
       }
