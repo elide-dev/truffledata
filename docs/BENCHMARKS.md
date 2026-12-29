@@ -408,6 +408,7 @@ run_apple_bench --sweep --suite http --output runs/controls
 run_apple_bench --sweep --case get-60 --case get-32 --forks 16 --scale 3 --output runs/short
 run_apple_bench --split --case json-generic-peak --case json-generic-ingest \
   --case json-generic-plan-open --output runs/dispatch
+run_apple_bench --suite protobuf --forks 8 --output runs/protobuf-all
 run_apple_bench --case full-peak --case full-heap --case full-resident --case full-plan-open \
   --case text-ascii-256-resident --case text-ascii-4096-resident --output runs/protobuf
 python3 tools/bench/darwin_profile.py --images images --scores runs/dispatch --output profiles/dispatch \
@@ -456,8 +457,9 @@ python3 tools/bench/darwin_memory.py --images images --scores runs/protobuf --ou
   with compilation tracing. Diagnostic runs never enter the scoreboards.
 
 See the [first arm64 measurements](../benchmarks/results/arm64-20261229/),
-the [paired adoption results](../benchmarks/results/arm64-adoption-20261229/)
-and the [follow-up on JSON strings, protobuf decoding and HTTP headers](../benchmarks/results/arm64-followup-20261229/).
+the [paired adoption results](../benchmarks/results/arm64-adoption-20261229/),
+the [follow-up on JSON strings, protobuf decoding and HTTP headers](../benchmarks/results/arm64-followup-20261229/)
+and the [protobuf matrix with matched plan setup](../benchmarks/results/arm64-protobuf-20261229/).
 
 ## Build-time plan matrix
 

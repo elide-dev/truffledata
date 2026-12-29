@@ -1,0 +1,422 @@
+{
+  "revision": "339398c33ddc3fd1159dd3dc844f51818be66b37+06546216a9e928ef55dfb59b46885345aa922fcbd8823c4e3307e2e7cc8146d2",
+  "sha256": {
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/finish/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/finish/images/truffledata-consumer-macos": "3103500b9541e8d4dd02740a76fd4e5db2e6ddc695d4e5f36624a79d8a8d72a7",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/finish/tools/bench/darwin_work.py": "1385ea68d5d54f6f39cff0d4da3640de6b962ab889250797a665f5b1a0b9c886",
+    "/Users/elide/benchmarks/td-arm64.XfpYb3Ch/next/goal/finish/tools/bench/fixed_work.py": "cf2961094c6590bba58cd21eb0376a261a89a5d4f88ab90a36669740046661c7"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 8,
+  "smoke": false,
+  "skipped": [],
+  "cases": [
+    {
+      "suite": "protobuf",
+      "name": "full-plan-open",
+      "args": [
+        "full",
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 285,
+      "candidates": [
+        "generated-static"
+      ],
+      "rivals": [
+        "generated-owned"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-decode",
+      "args": [
+        "full",
+        "decode"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-heap",
+      "args": [
+        "full",
+        "heap"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-interpret",
+      "args": [
+        "full",
+        "interpret"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host"
+      ],
+      "rivals": [
+        "stock",
+        "stock-interop"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-peak",
+      "args": [
+        "full",
+        "peak"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host"
+      ],
+      "rivals": [
+        "stock",
+        "stock-interop"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "sparse-resident",
+      "args": [
+        "sparse",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 3860,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session",
+        "slab-projected",
+        "slab-lazy",
+        "slab-session-projected"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "sparse-heap",
+      "args": [
+        "sparse",
+        "heap"
+      ],
+      "iterations": 8192,
+      "checksum": 3860,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-projected",
+        "slab-lazy"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "holdout-resident",
+      "args": [
+        "holdout",
+        "resident"
+      ],
+      "iterations": 2048,
+      "checksum": 129642,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "holdout-sparse-resident",
+      "args": [
+        "holdout-sparse",
+        "resident"
+      ],
+      "iterations": 2048,
+      "checksum": 10371,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session",
+        "slab-projected",
+        "slab-lazy",
+        "slab-session-projected"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-decode",
+      "args": [
+        "large",
+        "decode"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-resident",
+      "args": [
+        "large",
+        "resident"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-16-resident",
+      "args": [
+        "text-ascii-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2815,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-256-resident",
+      "args": [
+        "text-ascii-256",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 10495,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-4096-resident",
+      "args": [
+        "text-ascii-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 133375,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-16-resident",
+      "args": [
+        "text-utf8-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2559,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-256-resident",
+      "args": [
+        "text-utf8-256",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 6399,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-4096-resident",
+      "args": [
+        "text-utf8-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-varied-4096-resident",
+      "args": [
+        "text-varied-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-owned",
+        "generated-static",
+        "slab",
+        "generated-getters",
+        "generated-host",
+        "slab-session"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    }
+  ],
+  "started": 1798572662.8506591,
+  "load": [
+    0.8857421875,
+    1.08056640625,
+    1.12841796875
+  ]
+}
