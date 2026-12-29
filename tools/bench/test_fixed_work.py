@@ -7,7 +7,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
-from fixed_profile import leaf_name, main as profile_main, profile_plan, read_memory, run_window
+from fixed_profile import kernel_samples, leaf_name, main as profile_main, profile_plan, read_memory, run_window
 from fixed_work import METRICS, counters, matrix, scoreboard, select_cases, summarize, winners
 
 
@@ -123,6 +123,14 @@ class FixedWorkTest(unittest.TestCase):
         caller = "123 clock_gettime (libc.so)"
         self.assertEqual(leaf_name(["456 [unknown] ([vdso])", caller]), "[vdso] via clock_gettime")
         self.assertEqual(leaf_name(["456 [unknown] (image)", caller]), "[unknown]")
+
+    def test_kernel_samples_are_counted_separately_from_unresolved_user_frames(self):
+        report = ("# Overhead   Samples  Command  Shared Object  Symbol\n"
+                  "    60.97%       342  consumer  image      [.] decode\n"
+                  "     3.16%        19  consumer  [unknown]  [k] 0000000000000000\n"
+                  "     0.18%         1  JFR recorder  [unknown]  [k] scheduler\n"
+                  "     0.18%         1  consumer  [unknown]  [.] 0000000000000000\n")
+        self.assertEqual(kernel_samples(report), 20)
         self.assertEqual(leaf_name(["456 [unknown] ([vdso])"]), "[unknown]")
 
     def test_memory_breakdown(self):

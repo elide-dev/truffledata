@@ -351,8 +351,11 @@ python3 tools/bench/fixed_profile.py --images images --scores build/baseline \
 ```
 
 The first pass records user cycles at 997 Hz with frame pointers and
-injects Truffle JIT symbols from jitdump. The driver increases work equally
-within a selection to collect useful samples. Inspect `flat.txt`, `calls.txt`,
+injects Truffle JIT symbols from jitdump. It requests user call chains.
+For samples that land in the kernel, `flat.txt` retains the kernel count
+reported as `kernel_samples`. The application stack can show the
+interrupted user frame for those samples. The driver increases work equally
+within an explicit selection to collect useful samples. Inspect `flat.txt`, `calls.txt`,
 `stacks.txt.gz` and the original perf data in place. `process.jfr` and the
 Native Image memory report in `record.log` include startup. Native memory
 tracking does not cover every external allocator. Two additional passes

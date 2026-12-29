@@ -69,7 +69,7 @@ def run_window(case, image, engine, iterations, directory, perf, events=None):
     if events is None:
         name = "record"
         args = [perf, "record", "-k", "1", "-F", "997", "-e", "cycles:u", "-m", "64",
-                "--call-graph", "fp", "-o", str(directory / "perf.data")]
+                "--user-callchains", "--call-graph", "fp", "-o", str(directory / "perf.data")]
         command[1:1] = ["-XX:+PrintNMTStatistics",
                         f"-XX:StartFlightRecording=filename={directory}/process.jfr,settings=profile,dumponexit=true"]
     else:
@@ -114,6 +114,12 @@ def leaf_name(stack):
     return leaf.rsplit(" (", 1)[0]
 
 
+def kernel_samples(flat):
+    # Even cycles:u can skid into the kernel. perf script with user call
+    # chains attributes those samples to the interrupted application frame.
+    return sum(int(n) for n in re.findall(r"^\s*[\d.]+%\s+(\d+)\s+.*?\s\[k\]\s", flat, re.M))
+
+
 def profile(case, engine, image, iterations, directory, args):
     directory.mkdir(parents=True)
     record = run_window(case, image, engine, iterations, directory, args.perf)
@@ -122,11 +128,13 @@ def profile(case, engine, image, iterations, directory, args):
     if list(directory.glob("jitdump/jit-*.dump")):
         checked([args.perf, "inject", "-j", "-i", data, "-o", "jit.data"], directory, env)
         data = "jit.data"
-    for name, options in (("flat", ["--no-children", "-g", "none"]),
-                          ("calls", ["--children", "-g", "graph,1,caller"])):
-        report = checked([args.perf, "report", "--stdio", "--no-inline", "--percent-limit", "0.5",
+    for name, options in (("flat", ["--no-children", "--show-nr-samples", "--percent-limit", "0", "-g", "none"]),
+                          ("calls", ["--children", "--percent-limit", "0.5", "-g", "graph,1,caller"])):
+        report = checked([args.perf, "report", "--stdio", "--no-inline",
                           "-i", data, *options], directory, env)
         (directory / f"{name}.txt").write_text(report.stdout)
+        if name == "flat":
+            kernel = kernel_samples(report.stdout)
         if "# Total Lost Samples: 0" not in report.stdout:
             raise ValueError(f"Check lost samples in {directory}")
     script = checked([args.perf, "script", "--no-inline", "-i", data, "-F", "ip,sym,dso"],
@@ -151,7 +159,7 @@ def profile(case, engine, image, iterations, directory, args):
                 for group in (("cycles", "instructions", "branches", "branch-misses"),
                               ("cycles", "instructions", "cache-references", "cache-misses"))]
     return dict(command=record, samples=len(stacks), unknown_leaves=unknown, vdso_by_caller=vdso, guest_frames=guest,
-                top_leaves=leaves.most_common(10), counters_per_item=counters)
+                kernel_samples=kernel, top_leaves=leaves.most_common(10), counters_per_item=counters)
 
 
 def profile_plan(manifest, records, cells, rss_only=False):
