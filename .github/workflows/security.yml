@@ -20,6 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {format: HTTP, module: http, target: heads, arch: amd64, runner: ubuntu-24.04}
+          - {format: HTTP, module: http, target: heads, arch: arm64, runner: ubuntu-24.04-arm}
           - {format: TOML, module: toml, target: document, arch: amd64, runner: ubuntu-24.04}
           - {format: Arrow, module: arrow, target: ipc, arch: amd64, runner: ubuntu-24.04}
           - {format: Arrow, module: arrow, target: ipc, arch: arm64, runner: ubuntu-24.04-arm}

@@ -16,6 +16,22 @@ class PublicationTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.meta = Path(self.temp.name)
 
+    @patch('automatic.checked_payloads', return_value=[])
+    @patch('automatic.payload_names', return_value=set())
+    @patch('automatic.TRIPLES', {})
+    def test_grpc_crate_enters_signed_download_inventory(self, names, payloads):
+        bundles = self.meta / 'repo.bundles'
+        bundles.mkdir()
+        name = 'truffledata-grpc-1.2.3.crate'
+        (bundles / name).write_bytes(b'packaged crate')
+        output = self.meta / 'assets'
+        automatic.prepare(self.meta / 'repo', '1.2.3', 'a' * 40, output)
+        downloads = output / 'downloads'
+        record = json.loads((downloads / 'release-assets.json').read_text())['files'][name]
+        self.assertEqual(record['kind'], 'cargo')
+        self.assertEqual(record['sha256'], automatic.digest(bundles / name))
+        self.assertIn(automatic.entry(downloads / name), (downloads / 'SHA256SUMS').read_text())
+
     @patch('automatic.subprocess.run')
     def test_release_must_be_a_full_commit_on_main(self, run):
         tested, newer = '1' * 40, '2' * 40

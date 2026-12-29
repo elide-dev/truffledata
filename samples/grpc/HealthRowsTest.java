@@ -9,23 +9,83 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.google.protobuf.DescriptorProtos.FileDescriptorSet;
 import dev.elide.truffledata.Limits;
+import dev.elide.truffledata.grpc.GrpcFrames;
 import dev.elide.truffledata.protobuf.ProtoDescriptors;
 import dev.elide.truffledata.protobuf.ProtoRow;
 import dev.elide.truffledata.protobuf.RpcReply;
 import io.grpc.CallOptions;
+import io.grpc.MethodDescriptor.Marshaller;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.health.v1.HealthCheckRequest;
 import io.grpc.health.v1.HealthCheckResponse;
 import io.grpc.health.v1.HealthGrpc;
 import io.grpc.stub.ClientCalls;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.foreign.Arena;
+import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.HostAccess;
 import org.junit.jupiter.api.Test;
 
 final class HealthRowsTest {
+  @Test
+  void streamingGuestCalls() throws Exception {
+    HealthRows.loopback(StreamingRows::exercise);
+  }
+
+  static final Marshaller<byte[]> PAYLOAD =
+      new Marshaller<>() {
+        @Override
+        public InputStream stream(byte[] bytes) {
+          return new ByteArrayInputStream(bytes);
+        }
+
+        @Override
+        public byte[] parse(InputStream input) {
+          try {
+            return input.readNBytes(HealthRows.MAX_BYTES + 1);
+          } catch (IOException e) {
+            throw Status.INTERNAL.withCause(e).asRuntimeException();
+          }
+        }
+      };
+
+  @Test
+  void nativeEnvelopeUsesSameGuestAfterInputRelease() throws Exception {
+    try (var arena = Arena.ofConfined();
+        var context = Context.newBuilder("js").allowHostAccess(HostAccess.NONE).build()) {
+      var frames = GrpcFrames.load(Path.of(System.getProperty("grpc.library")), arena);
+      var handlers = HealthRows.handlers(context, Runnable::run);
+      var binding =
+          java.util.Objects.requireNonNull(handlers.lookup("/grpc.health.v1.Health/Check"));
+      org.junit.jupiter.api.Assertions.assertNull(handlers.lookup("/grpc.health.v1.Health/List"));
+      var method = binding.method();
+      ProtoRow request;
+      try (var input = Arena.ofConfined()) {
+        var bytes = HealthCheckRequest.newBuilder().setService("demo").build().toByteArray();
+        var frame = input.allocate(5 + bytes.length);
+        frame.asByteBuffer().put((byte) 0).putInt(bytes.length).put(bytes);
+        request = frames.decode(method.request(), frame.asReadOnly());
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> frames.decode(method.request(), frame.asSlice(0, frame.byteSize() - 1)));
+      }
+      try (var replies = binding.open(request, () -> false)) {
+        var response = java.util.Objects.requireNonNull(replies.next());
+        var frame = frames.encode(method.response(), response, arena.allocate(128));
+        var wire = frame.asByteBuffer();
+        assertEquals(0, wire.get());
+        assertEquals((int) frame.byteSize() - 5, wire.getInt());
+        assertEquals(SERVING, HealthCheckResponse.parseFrom(wire).getStatus());
+        org.junit.jupiter.api.Assertions.assertNull(replies.next());
+      }
+    }
+  }
+
   @Test
   void guestReadsAfterNativeInputIsReleased() throws Exception {
     var descriptors =
@@ -98,7 +158,7 @@ final class HealthRowsTest {
   void rejectsTruncatedStringOverTheWire() throws Exception {
     HealthRows.loopback(channel -> {
       var method = HealthGrpc.getCheckMethod();
-      var raw = method.toBuilder(HealthRows.PAYLOAD, method.getResponseMarshaller()).build();
+      var raw = method.toBuilder(PAYLOAD, method.getResponseMarshaller()).build();
       var options = CallOptions.DEFAULT.withDeadlineAfter(10, TimeUnit.SECONDS);
       var failure =
           assertThrows(

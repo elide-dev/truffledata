@@ -45,6 +45,8 @@ def prepare(repo, version, revision, output):
     for triple in TRIPLES.values():
         name = f'truffledata-csv-native-{version}-{triple}.tar.zst'
         manifest[name] = ('sdk-bundle', f'staging:bundles/{name}', Path(str(repo) + '.bundles') / name)
+    name = f'truffledata-grpc-{version}.crate'
+    manifest[name] = ('cargo', f'staging:bundles/{name}', Path(str(repo) + '.bundles') / name)
     inventory = {}
     for name, (kind, source, path) in manifest.items():
         shutil.copyfile(path, downloads / name)

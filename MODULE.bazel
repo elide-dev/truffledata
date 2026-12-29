@@ -230,11 +230,11 @@ maven.artifact(
     ]
 ]
 
-# Only //samples/grpc uses grpc-java, including the generated Health service.
+# The adapter needs only grpc-api. Transports and generated services are test fixtures.
 [
     maven.artifact(
         name = "maven",
-        testonly = True,
+        testonly = artifact != "grpc-api",
         artifact = artifact,
         # The full protobuf runtime already provides the lite classes.
         exclusions = ["com.google.protobuf:protobuf-javalite"],

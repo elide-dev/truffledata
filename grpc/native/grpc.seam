@@ -1,0 +1,15 @@
+module truffledata_grpc abi=1 target=x86_64-unknown-linux-gnu java_package=dev.elide.truffledata.grpc.generated java_class=GrpcNative c_library=truffledata_grpc c_library_static=true
+borrow inspect input length=length lifetime=call
+borrow prefix output length=capacity lifetime=call
+import fingerprint symbol=td_grpc_v1_fingerprint return=ptr<u8> error=no_failure native_leaf=true@explicit_contract
+end
+import inspect symbol=td_grpc_v1_inspect return=i64 error=no_failure native_leaf=false@explicit_contract nounwind=true@explicit_contract
+  param input type=ptr<u8> nullable=false ownership=borrowed access=read nocapture=true@explicit_contract readonly=true@explicit_contract
+  param length type=u64
+  param maximum type=u32
+end
+import prefix symbol=td_grpc_v1_prefix return=i32 error=no_failure native_leaf=false@explicit_contract nounwind=true@explicit_contract
+  param output type=ptr<u8> nullable=false ownership=borrowed access=write nocapture=true@explicit_contract
+  param capacity type=u64
+  param size type=u32
+end
