@@ -12,6 +12,8 @@ import org.jspecify.annotations.Nullable;
 public final class GeneratedInput {
   private static final VarHandle WORD =
       MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.nativeOrder());
+  private static final VarHandle QUAD =
+      MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
   private static final long ONES = 0x0101010101010101L;
   private static final long HIGH_BITS = 0x8080808080808080L;
   private static final byte[] EMPTY = new byte[0];
@@ -108,9 +110,13 @@ public final class GeneratedInput {
         throw bad("Generated payload budget exceeded");
       return new String(source, start, count, StandardCharsets.UTF_8);
     }
-    if (count >= 512) {
+    if (count >= 512 && ((long) WORD.get(source, start) & HIGH_BITS) != 0) {
       String repeated = repeatedText(source, start, count);
       if (repeated != null) return repeated;
+      if ((count & 3) == 0 && TextHolder.FACTORY != null) {
+        String paired = pairedText(source, start, count, TextHolder.FACTORY);
+        if (paired != null) return paired;
+      }
     }
     // The UTF-8 constructor replaces every malformed sequence with U+FFFD.
     // Only a decoded replacement character (possibly literal) needs a second pass.
@@ -124,7 +130,6 @@ public final class GeneratedInput {
   // string falls back to the general decoder. No input survives the call.
   private static @Nullable String repeatedText(byte[] source, int start, int count) {
     long prefix = (long) WORD.get(source, start);
-    if ((prefix & HIGH_BITS) == 0) return null; // Already cheap in the JDK.
     // Reject eight widths at a time when none starts with the opening byte.
     // A zero byte in the XOR is necessary, never sufficient, for a match.
     long first = (source[start] & 255L) * ONES;
@@ -146,6 +151,76 @@ public final class GeneratedInput {
       return new String(source, start, width, StandardCharsets.UTF_8).repeat(count / width);
     }
     return null;
+  }
+
+  /** Optional bulk conversion of validated, detached UTF-16 into a Java string. */
+  public interface TextFactory {
+    String create(char[] chars);
+  }
+
+  private static final class TextHolder {
+    // Resolve the optional stateless Truffle provider once during image building.
+    @SuppressWarnings("TruffleHostValueInImageHeap")
+    static final @Nullable TextFactory FACTORY =
+        java.util.ServiceLoader.load(TextFactory.class, GeneratedInput.class.getClassLoader())
+            .findFirst()
+            .orElse(null);
+  }
+
+  // Four UTF-8 bytes can encode exactly two UTF-16 units in four ways:
+  // two 2-byte scalars, ASCII next to a 3-byte scalar in either order, or
+  // one supplementary scalar. Such fields can be decoded directly into
+  // exact-sized storage. On a different layout the JDK handles the field.
+  private static @Nullable String pairedText(
+      byte[] source, int start, int count, TextFactory factory) {
+    int end = start + count;
+    // Avoid allocating a large temporary for irregular text.
+    if (!pairShape((int) QUAD.get(source, start))
+        || !pairShape((int) QUAD.get(source, start + 4))
+        || !pairShape((int) QUAD.get(source, end - 4))) return null;
+    char[] output = new char[count / 2];
+    for (int i = 0; i < output.length; i += 2) {
+      int word = (int) QUAD.get(source, start + i * 2);
+      if ((word & 0xf8c0c0c0) == 0xf0808080) {
+        int cp =
+            ((word >>> 6) & 0x1c0000) | ((word >>> 4) & 0x3f000)
+                | ((word >>> 2) & 0xfc0) | (word & 63);
+        if (!Character.isSupplementaryCodePoint(cp)) throw bad("Invalid supplementary scalar");
+        output[i] = Character.highSurrogate(cp);
+        output[i + 1] = Character.lowSurrogate(cp);
+      } else if ((word & 0x80f0c0c0) == 0x00e08080) {
+        int cp = ((word >>> 4) & 0xf000) | ((word >>> 2) & 0xfc0) | (word & 63);
+        if (cp < 0x800 || (cp & 0xf800) == 0xd800) throw bad("Invalid Unicode scalar");
+        output[i] = (char) (word >>> 24);
+        output[i + 1] = (char) cp;
+      } else if ((word & 0xf0c0c080) == 0xe0808000) {
+        output[i] = triple(word >>> 8);
+        output[i + 1] = (char) (word & 127);
+      } else if ((word & 0xe0c0e0c0) == 0xc080c080) {
+        output[i] = pair(word >>> 16);
+        output[i + 1] = pair(word);
+      } else return null;
+    }
+    return factory.create(output);
+  }
+
+  private static boolean pairShape(int word) {
+    return (word & 0xf8c0c0c0) == 0xf0808080
+        || (word & 0x80f0c0c0) == 0x00e08080
+        || (word & 0xf0c0c080) == 0xe0808000
+        || (word & 0xe0c0e0c0) == 0xc080c080;
+  }
+
+  private static char pair(int word) {
+    char cp = (char) (((word >>> 2) & 0x7c0) | (word & 63));
+    if (cp < 0x80) throw bad("Overlong UTF-8");
+    return cp;
+  }
+
+  private static char triple(int word) {
+    char cp = (char) (((word >>> 4) & 0xf000) | ((word >>> 2) & 0xfc0) | (word & 63));
+    if (cp < 0x800 || Character.isSurrogate(cp)) throw bad("Invalid Unicode scalar");
+    return cp;
   }
 
   static int utf16Length(byte[] source, int start, int count) {

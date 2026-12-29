@@ -11,6 +11,7 @@ import com.oracle.truffle.api.library.CachedLibrary;
 import com.oracle.truffle.api.library.ExportLibrary;
 import com.oracle.truffle.api.library.ExportMessage;
 import com.oracle.truffle.api.nodes.UnexpectedResultException;
+import com.oracle.truffle.api.strings.TruffleString;
 import dev.elide.truffledata.*;
 import org.jspecify.annotations.Nullable;
 
@@ -63,6 +64,13 @@ public final class ProtoTruffleExports {
 
   public static Object readSlabBytes(OwnedArray raw, int index) {
     return CompilerDirectives.castExact(raw, SlabBytes.class).get(index);
+  }
+
+  public static final class TextFactory implements GeneratedInput.TextFactory {
+    @Override
+    public String create(char[] chars) {
+      return TruffleString.fromCharArrayUTF16Uncached(chars, 0, chars.length).toJavaStringUncached();
+    }
   }
 
   public static final class SlabBoundary implements SlabMessage.Boundary {
