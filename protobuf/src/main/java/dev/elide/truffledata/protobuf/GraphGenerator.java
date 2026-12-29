@@ -146,9 +146,28 @@ final class GraphGenerator {
               .append("L;\n");
   }
 
-  private static void accept(StringBuilder out, ProtoPlan.Type type, int i) throws Exception {
+  // Complete messages can keep short repeated payloads in locals until their final size
+  // is known. Merge states and unfinished children still need their mutable collections.
+  private boolean shortList(ProtoPlan.FieldPlan field, boolean complete) {
+    return complete && field.repeated() && (!field.kind().message() || directChild(field));
+  }
+
+  private void accept(StringBuilder out, ProtoPlan.Type type, int i, boolean complete) throws Exception {
     var field = type.fields().get(i);
-    if (field.repeated())
+    if (shortList(field, complete)) {
+      out.append(String.format(Locale.ROOT, """
+           input.cells(1);
+           if (f%1$d != null) f%1$d.add(value);
+           else if (first%1$d == null) first%1$d = value;
+           else if (second%1$d == null) second%1$d = value;
+           else {
+             f%1$d = new ArrayList<>(8);
+             f%1$d.add(first%1$d);
+             f%1$d.add(second%1$d);
+             f%1$d.add(value);
+           }
+          """, i));
+    } else if (field.repeated())
       out.append(" input.cells(1); if(f")
           .append(i)
           .append("==null) f")
@@ -165,7 +184,7 @@ final class GraphGenerator {
     out.append(" presence |= ").append(1L << i).append("L;\n");
   }
 
-  private static void scalar(StringBuilder out, ProtoPlan.Type type, int i, boolean packed)
+  private void scalar(StringBuilder out, ProtoPlan.Type type, int i, boolean packed, boolean complete)
       throws Exception {
     var f = type.fields().get(i);
     if (f.kind().wire == 0) out.append(" long encoded=input.varint();\n");
@@ -195,9 +214,9 @@ final class GraphGenerator {
           .append(
               packed ? "enumeration(unknown," + f.number() + ",value)" : "retain(unknown,start)")
           .append("; } else {\n");
-      accept(out, type, i);
+      accept(out, type, i, complete);
       out.append(" }\n");
-    } else accept(out, type, i);
+    } else accept(out, type, i, complete);
   }
 
   private static String scalarType(ProtoPlan.FieldPlan f) {
@@ -253,7 +272,9 @@ final class GraphGenerator {
           .append(",depth); long presence=0;\n")
           .append(
               " java.io.ByteArrayOutputStream unknown=null;\n");
-      for (int i = 0; i < fields.size(); i++)
+      for (int i = 0; i < fields.size(); i++) {
+        if (shortList(fields.get(i), true))
+          out.append(" Object first").append(i).append("=null, second").append(i).append("=null;\n");
         out.append(' ')
             .append(mutable(fields.get(i), true))
             .append(" f")
@@ -261,6 +282,7 @@ final class GraphGenerator {
             .append('=')
             .append(fallback(fields.get(i), i))
             .append(";\n");
+      }
       body(out, type, true);
     }
     out.append(" }\n");
@@ -296,7 +318,7 @@ final class GraphGenerator {
             .append(".direct(plan.nested(")
             .append(i)
             .append("),input,depth+1); input.limit(parent);\n");
-        accept(out, type, i);
+        accept(out, type, i, complete);
       } else if (f.kind().message()) {
         if (!f.repeated()) select(out, type, i);
         out.append(" var child=");
@@ -314,9 +336,9 @@ final class GraphGenerator {
         if (f.map())
           out.append(" if(child.invalidMapEnum) {unknown=input.retain(unknown,start);} else {\n");
         out.append(" var value=child;\n");
-        accept(out, type, i);
+        accept(out, type, i, complete);
         if (f.map()) out.append(" }\n");
-      } else scalar(out, type, i, false);
+      } else scalar(out, type, i, false, complete);
       out.append(" }\n");
       if (f.repeated() && f.kind().packable()) {
         out.append(" case ")
@@ -330,7 +352,7 @@ final class GraphGenerator {
               .append("L)!=0) input.discardEncodedSize();\n");
         else out.append(" input.discardEncodedSize();\n");
         out.append(" while(input.remaining()) {\n");
-        scalar(out, type, i, true);
+        scalar(out, type, i, true, complete);
         out.append(" } input.limit(parent); }\n");
       }
     }
@@ -371,7 +393,12 @@ final class GraphGenerator {
             .append(i)
             .append("==null) value")
             .append(i)
-            .append("=EMPTY_REPEATED; else {\n");
+            .append('=');
+        if (shortList(f, complete))
+          out.append(String.format(Locale.ROOT,
+              "first%1$d!=null ? (second%1$d==null ? DataArray.of(first%1$d)"
+                  + " : DataArray.of(first%1$d,second%1$d)) : ", i));
+        out.append("EMPTY_REPEATED; else {\n");
         if (trackRetained && !f.map()) {
           out.append(" cellCount=input.retainedCells(cellCount,f").append(i).append(".size());\n");
           if (!f.kind().message()) {

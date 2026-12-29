@@ -9,6 +9,19 @@ public final class DataArray implements OwnedArray {
     for (Object v : (Object[]) this.values) Values.requireInterop(v);
   }
 
+  /** Store one normalized element without an intermediate collection. */
+  public static DataArray of(Object first) {
+    Values.requireInterop(first);
+    return new DataArray((Object) new Object[] {first});
+  }
+
+  /** Store two normalized elements without an intermediate collection. */
+  public static DataArray of(Object first, Object second) {
+    Values.requireInterop(first);
+    Values.requireInterop(second);
+    return new DataArray((Object) new Object[] {first, second});
+  }
+
   /** Copy normalized collection elements into owned storage without an intermediate array. */
   public static DataArray copyOf(java.util.Collection<?> source) {
     // Collection.toArray guarantees a fresh array owned by its caller.

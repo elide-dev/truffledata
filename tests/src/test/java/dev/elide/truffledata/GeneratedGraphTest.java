@@ -287,6 +287,41 @@ class GeneratedGraphTest {
   }
 
   @Test
+  void smallRepeatedFieldsKeepOrderOwnershipAndBudgetsWhenTheyGrow() {
+    var plan = model().type(PREFIX + "ProjectedTree");
+    var access = new TruffleDataContracts.Access_truffledata$lossless$ProjectedTree(plan);
+    for (int count : new int[] {0, 1, 2, 3, 4, 8, 9, 32}) {
+      var out = new ByteArrayOutputStream();
+      for (int i = 1; i <= count; i++) {
+        out.writeBytes(region(5, new byte[] {8, (byte) i}));
+        byte number = (byte) (2 * i);
+        out.writeBytes(i % 2 == 0 ? region(6, new byte[] {number}) : new byte[] {48, number});
+        out.writeBytes(region(7, new byte[] {(byte) ('A' + i)}));
+      }
+      byte[] wire = out.toByteArray();
+      var row = access.decode(wire);
+      equivalent(plan, wire, row);
+      assertEquals(count, row.get_children().size());
+      assertEquals(count, row.get_numbers().size());
+      assertEquals(count, row.get_texts().size());
+      Arrays.fill(wire, (byte) 0);
+      for (int i = 0; i < count; i++) {
+        assertEquals(i + 1L, ((ProtoAccess) row.get_children().get(i)).getLong(0));
+        assertEquals(i + 1L, row.get_numbers().get(i));
+        assertEquals(Character.toString('B' + i), row.get_texts().get(i));
+      }
+    }
+    var limits = new Limits(1024, 256, plan.size() + 2, 1024);
+    var limited =
+        new TruffleDataContracts.Access_truffledata$lossless$ProjectedTree(
+            new ProtoPlan.Model(null, List.of(plan.definition()), limits, 8, 1000).type(plan.name()));
+    assertDoesNotThrow(() -> limited.decode(region(6, new byte[] {2, 4})));
+    assertThrows(ContractViolation.class, () -> limited.decode(region(6, new byte[] {2, 4, 6})));
+    assertThrows(ContractViolation.class, () -> DataArray.of(new Object()));
+    assertThrows(ContractViolation.class, () -> DataArray.of(1L, new Object()));
+  }
+
+  @Test
   void repeatedMessagesFinishIndependentlyAndSingularOccurrencesStillMerge() {
     var plan = model().type(PREFIX + "ProjectedTree");
     var access = new TruffleDataContracts.Access_truffledata$lossless$ProjectedTree(plan);
