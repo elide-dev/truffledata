@@ -26,6 +26,19 @@ typed helper. For `generated-host` and `stock`, `guest_compiled` describes the
 outer call target and the boundary flags identify the host computation. Neither
 getter control adds a decode-only case. The fixed-work suite includes both.
 The time and allocation driver accepts both through explicit `--engines` selection.
+Both stock engines use the build-time plan for common fixture setup, so
+their lifetime RSS excludes a redundant runtime TruffleData binding.
+They still use protobuf-java for parsing and access.
+
+For the reused-plan comparison, Native Image prepares the wire bytes and
+reference checksums at image build time. Building the inputs with
+protobuf-java at startup would load its message builders even for a
+TruffleData-only decode. Each process copies the same bytes into ordinary
+heap arrays and prepares the native fixtures before warmup. The image smoke
+regenerates every input through protobuf-java and checks the bytes and
+checksums. No decoded row is stored in the image. The JVM builds the
+requested inputs on demand. Plan opening keeps its separate single-row
+fixture.
 
 The original 4 KiB mixed Unicode fixture repeats a short block inside each
 field. The `text-varied-4096` control changes its ASCII, three-byte and
@@ -53,7 +66,7 @@ copying and verification are inside decode/resident windows. On SVM it intention
 same native producer as the default slab engine, providing a duplicate-route consistency check.
 Historical binaries explicitly omit this new engine.
 
-Plan/input setup, context startup and guest compilation are outside measurement. All controls prepare identical native plan/input fixtures even when their engine does not use them. Row order rotates, and every batch is checked against an independent checksum. Session cells consume each borrow before reset, and smoke tests verify expired-row rejection. Owning rows remain durable.
+Plan/input setup, context startup and guest compilation are outside the timed loop. They count towards process peak RSS. All controls prepare identical native plan/input fixtures even when their engine does not use them. Row order rotates, and every batch is checked against an independent checksum. Session cells consume each borrow before reset, and smoke tests verify expired-row rejection. Owning rows remain durable.
 
 ## Acceptance and measurement
 
