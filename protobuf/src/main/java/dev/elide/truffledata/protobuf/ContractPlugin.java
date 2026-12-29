@@ -112,8 +112,18 @@ public final class ContractPlugin {
             + "::generatedSlabRows);\n }\n");
     for (int i = 0; i < definitions.size(); i++) {
       var type = definitions.get(i);
+      // Models own storage, limits and graph links. Only the immutable schema is shared.
+      // Keep construction in separate methods so large types stay out of <clinit>.
       source
-          .append(" private static ProtoPlan.Type type")
+          .append(" private static final ProtoPlan.Type TYPE_")
+          .append(i)
+          .append(" = define")
+          .append(i)
+          .append("();\n private static ProtoPlan.Type type")
+          .append(i)
+          .append("() { return TYPE_")
+          .append(i)
+          .append("; }\n private static ProtoPlan.Type define")
           .append(i)
           .append("() { return new ProtoPlan.Type(")
           .append(quote(type.name()))

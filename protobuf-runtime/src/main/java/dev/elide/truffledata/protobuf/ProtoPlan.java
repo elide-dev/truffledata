@@ -594,6 +594,7 @@ public final class ProtoPlan {
   /** Structural contract comparison, including byte defaults by value rather than identity. */
   public boolean matchesDefinition(Type expected) {
     Type actual = definition();
+    if (actual == expected) return true;
     if (!actual.name().equals(expected.name())
         || actual.mapEntry() != expected.mapEntry()
         || actual.fields().size() != expected.fields().size()) return false;
