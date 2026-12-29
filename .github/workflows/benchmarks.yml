@@ -1,4 +1,4 @@
-name: Benchmark - CodSpeed simulation
+name: Benchmark - Native Image
 on:
   workflow_call:
     secrets:
@@ -54,7 +54,68 @@ jobs:
           # Codecov is a reporting dashboard; its availability (or the repository being deactivated
           # there) must not fail correctness CI; the tests and coverage_contract.py are the gates.
           fail_ci_if_error: false
+      - name: Remove BuildBuddy credentials
+        if: always()
+        run: rm -f user.bazelrc
+      - name: Preserve native JIT reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-native-jit
+          path: build/reports/native-jit/
+          retention-days: 14
+      - name: Stage checked Linux binaries and symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-benchmark-inputs
+          path: build/simulation/
+          if-no-files-found: error
+          retention-days: 2
+
+  measure:
+    # Never execute fork code or its artifacts on persistent hardware.
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    needs: simulation
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [linux-amd64-hwbench, macos-arm64-hwbench]
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 100
+    env:
+      TD_HWBENCH: ${{ matrix.host }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download Linux images from this run
+        if: matrix.host == 'linux-amd64-hwbench'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-benchmark-inputs
+          path: build/simulation/
+      - name: Verify Linux images and relocate the memory configuration
+        if: matrix.host == 'linux-amd64-hwbench'
+        run: python3 tools/bench/bench.py restore
+      - name: Install Bazelisk
+        if: matrix.host == 'macos-arm64-hwbench'
+        run: .github/scripts/install-bazelisk.sh
+      - name: Build the arm64 plan image locally and cool down
+        if: matrix.host == 'macos-arm64-hwbench'
+        run: |
+          python3 tools/bench/bench.py prepare-plans
+          sleep 90
+      - name: Measure static-plan wall time and Java heap allocation
+        env:
+          CODSPEED_PROFILER_ENABLED: "false"  # PlanMeasurement supplies per-row walltime samples.
+        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
+        with:
+          mode: walltime
+          runner-version: '5.2.1'
+          run: python3 tools/bench/plan_metrics.py codspeed
       - name: Measure fixed-work CPU simulation cases
+        if: matrix.host == 'linux-amd64-hwbench'
         uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
         with:
           mode: simulation
@@ -64,28 +125,23 @@ jobs:
             trap 'mkdir -p build/simulation/profiles; cp -R "$CODSPEED_PROFILE_FOLDER"/. build/simulation/profiles/' EXIT
             python3 tools/bench/bench.py run
       - name: Measure static-plan and Arrow process memory
+        if: matrix.host == 'linux-amd64-hwbench'
         uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
         with:
           mode: memory
           runner-version: '5.2.1'
           config: build/simulation/plan-memory.yml
-      - name: Measure static-plan wall time and Java heap allocation
-        env:
-          CODSPEED_PROFILER_ENABLED: "false"  # PlanMeasurement supplies per-row walltime samples.
-        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
-        with:
-          mode: walltime
-          runner-version: '5.2.1'
-          run: python3 tools/bench/plan_metrics.py codspeed
-      - name: Remove BuildBuddy credentials
+      - name: Summarize measurements
         if: always()
-        run: rm -f user.bazelrc
+        run: |
+          if test -f build/simulation/hardware.md; then
+            cat build/simulation/hardware.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Preserve measurements and native symbols
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: codspeed-simulation
-          path: |
-            build/simulation/
-            build/reports/native-jit/
+          name: codspeed-${{ matrix.host }}
+          path: build/simulation/
+          if-no-files-found: error
           retention-days: 14
