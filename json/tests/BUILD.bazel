@@ -83,6 +83,7 @@ java_test(
     name = "jvm",
     srcs = [
         "FfmAcceptanceTest.java",
+        "JsonArenaTemplateTest.java",
         "JsonCodecAndSubtreeTest.java",
         "JsonExportTest.java",
         "JsonInteropTest.java",
@@ -91,6 +92,8 @@ java_test(
     args = [
         "--class",
         "dev.elide.truffledata.json.tests.FfmAcceptanceTest",
+        "--class",
+        "dev.elide.truffledata.json.JsonArenaTemplateTest",
         "--class",
         "dev.elide.truffledata.json.tests.JsonCodecAndSubtreeTest",
         "--class",

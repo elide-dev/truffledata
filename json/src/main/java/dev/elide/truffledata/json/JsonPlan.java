@@ -78,7 +78,8 @@ public final class JsonPlan implements AutoCloseable {
 
   static JsonPlan bind(TypedLayout layout, @Nullable JsonArenaTemplate template) {
     JsonSvm.requireRuntime();
-    if (template == null) return create(layout);
+    // A virtual thread may resume on another stack. Use the existing unmanaged table there.
+    if (template == null || Thread.currentThread().isVirtual()) return create(layout);
     return new JsonPlan(layout, SvmBackend.create(template));
   }
 

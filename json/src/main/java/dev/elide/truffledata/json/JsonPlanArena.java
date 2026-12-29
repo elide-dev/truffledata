@@ -1,6 +1,6 @@
 package dev.elide.truffledata.json;
 
-import dev.elide.truffledata.json.arena.JsonSchemaWriter;
+import dev.elide.truffledata.json.generated.arena.JsonSchemaWriter;
 import dev.elide.truffledata.tape.TypedLayout;
 import java.util.Arrays;
 

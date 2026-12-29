@@ -54,6 +54,7 @@ ACCESS_SOURCES = (
     # The format-neutral classes moved to //tape (YAML plan Task 4) and are listed below.
     f'json/src/main/java/dev/elide/truffledata/json/{name}.java' for name in (
         'DuplicateKeyPolicy', 'JsonCellsRoute', 'JsonCodec', 'JsonDecoder', 'JsonFormatOptions',
+        'JsonArenaTemplate', 'JsonPlanArena',
         'JsonInput', 'JsonInputFeature', 'JsonJvm', 'JsonLimits', 'JsonMessage', 'JsonPlan', 'JsonStaticPlan',
         'JsonReader', 'JsonWriter', 'TapeJsonReader', 'TextJsonReader',
         'JsonSession', 'JsonStream', 'JsonStreamOptions', 'JsonSvm', 'SurrogatePolicy',
@@ -398,13 +399,19 @@ SVM_ONLY_METHODS = {
         'JsonPlan',
         'JsonPlan::compile (Ldev/elide/truffledata/Schema;)Ldev/elide/truffledata/json/JsonPlan;',
         'JsonPlan::compile (Ldev/elide/truffledata/Schema;Ljava/util/Map;)Ldev/elide/truffledata/json/JsonPlan;',
-        'JsonPlan::bind (Ldev/elide/truffledata/tape/TypedLayout;)Ldev/elide/truffledata/json/JsonPlan;',
+        'JsonPlan::bind (Ldev/elide/truffledata/tape/TypedLayout;Ldev/elide/truffledata/json/JsonArenaTemplate;)'
+        'Ldev/elide/truffledata/json/JsonPlan;',
+        'JsonPlan$SvmBackend::create (Ldev/elide/truffledata/json/JsonArenaTemplate;)'
+        'Ldev/elide/truffledata/json/JsonPlan$SvmBackend;',
         'JsonPlan::create (Ldev/elide/truffledata/tape/TypedLayout;)Ldev/elide/truffledata/json/JsonPlan;',
         'JsonPlan$SvmBackend::create (Ldev/elide/truffledata/tape/TypedLayout;)'
         'Ldev/elide/truffledata/json/JsonPlan$SvmBackend;',
         'JsonPlan$SvmBackend::decode ([B[Ldev/elide/truffledata/Schema;)Ldev/elide/truffledata/tape/TypedOwner;',
         'JsonPlan$SvmBackend::release ()V',
     ),
+    # The image template uses a stack value and a pinned reference only on SVM.
+    **_json_methods('JsonArenaTemplate',
+        'JsonArenaTemplate::bind (Ldev/elide/truffledata/json/generated/Json$JsonPlan;)V'),
     # Direct static binding is covered by //tests/jsonplans:native_test through JsonSvm.
     **_json_methods('JsonStaticPlan',
         'JsonStaticPlan::bind ()Ldev/elide/truffledata/json/JsonPlan;'),

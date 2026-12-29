@@ -2,8 +2,8 @@ package dev.elide.truffledata.json;
 
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.comparison.MixedJsonPlan;
-import dev.elide.truffledata.json.arena.JsonSchemaNativeSnapshot;
-import dev.elide.truffledata.json.arena.JsonSchemaSnapshot;
+import dev.elide.truffledata.json.generated.arena.JsonSchemaNativeSnapshot;
+import dev.elide.truffledata.json.generated.arena.JsonSchemaSnapshot;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.tape.TypedLayout;
 import dev.elide.truffledata.tape.TypedOwner;

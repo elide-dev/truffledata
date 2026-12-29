@@ -1,13 +1,14 @@
 package dev.elide.truffledata.json;
 
-import dev.elide.truffledata.json.arena.JsonSchemaSnapshot;
+import dev.elide.truffledata.json.generated.arena.JsonSchemaSnapshot;
 import dev.elide.truffledata.json.generated.Json;
 import dev.elide.truffledata.json.generated.JsonFFM;
 import dev.elide.truffledata.tape.TypedLayout;
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import org.graalvm.nativeimage.StackValue;
 import org.graalvm.nativeimage.PinnedObject;
+import org.graalvm.nativeimage.StackValue;
 import org.graalvm.word.Pointer;
 import org.jspecify.annotations.Nullable;
 
@@ -22,7 +23,7 @@ final class JsonArenaTemplate {
   private final int recordCount;
   private final int recordOffset;
   private final long[] words;
-  private final byte[] snapshot;
+  private final byte[] keys;
 
   // Limit image-heap duplication and keep temporary descriptor storage bounded.
   static @Nullable JsonArenaTemplate prepare(TypedLayout layout) {
@@ -40,8 +41,11 @@ final class JsonArenaTemplate {
   }
 
   private JsonArenaTemplate(byte[] snapshot) {
-    this.snapshot = snapshot;
     var frame = JsonSchemaSnapshot.fromBytes(snapshot);
+    // Only retain descriptor words and exact key bytes in the image. A present empty key
+    // can always borrow the first byte with a zero length, including in an otherwise empty plan.
+    var names = new ByteArrayOutputStream();
+    names.write(0);
     fieldCount = frame.fieldPlanCount();
     recordCount = frame.recordPlanCount();
     recordOffset = Math.multiplyExact(FIELD, Math.max(1, fieldCount));
@@ -61,14 +65,17 @@ final class JsonArenaTemplate {
       int row = fields.row();
       int at = FIELD * row;
       int length = frame.fieldPlan_keyLength(row);
-      // A relative byte offset only. Empty names use the start of the frame with zero length.
-      out.putLong(at + NAME, length == 0 ? 0 : frame.fieldPlan_keyOffset(row));
+      out.putLong(at + NAME, length == 0 ? 0 : names.size());
+      if (length > 0) {
+        names.write(snapshot, Math.toIntExact(frame.fieldPlan_keyOffset(row)), length);
+      }
       out.putLong(at + (int) JsonFFM.JsonScalarField_name_length_OFFSET, length);
       out.putInt(at + (int) JsonFFM.JsonScalarField_kind_OFFSET, fields.scalar());
       out.putInt(at + (int) JsonFFM.JsonScalarField_flags_OFFSET, fields.attributes());
       out.putLong(at + (int) JsonFFM.JsonScalarField_minimum_OFFSET, fields.minimum());
       out.putLong(at + (int) JsonFFM.JsonScalarField_maximum_OFFSET, fields.maximum());
-      out.putLong(at + (int) JsonFFM.JsonScalarField_unsigned_maximum_OFFSET, TypedLayout.UNSIGNED_MAXIMUM);
+      out.putLong(
+          at + (int) JsonFFM.JsonScalarField_unsigned_maximum_OFFSET, TypedLayout.UNSIGNED_MAXIMUM);
       out.putLong(at + (int) JsonFFM.JsonScalarField_max_utf8_bytes_OFFSET, TypedLayout.MAX_UTF8_BYTES);
       out.putInt(at + (int) JsonFFM.JsonScalarField_float_bits_OFFSET, fields.floatBits());
       out.putInt(at + (int) JsonFFM.JsonScalarField_length_unit_OFFSET, fields.lengthUnit());
@@ -76,19 +83,20 @@ final class JsonArenaTemplate {
       out.putLong(at + (int) JsonFFM.JsonScalarField_maximum_length_OFFSET, fields.maxLength());
       out.putInt(at + (int) JsonFFM.JsonScalarField_child_OFFSET, fields.child());
     }
+    keys = names.toByteArray();
     words = new long[bytes / Long.BYTES];
     out.asLongBuffer().get(words);
   }
 
   void bind(Json.JsonPlan handle) {
     Pointer table = StackValue.get(STACK_BYTES);
-    try (var pin = PinnedObject.create(snapshot)) {
-      Pointer frame = pin.addressOfArrayElement(0);
+    try (var pin = PinnedObject.create(keys)) {
+      Pointer base = pin.addressOfArrayElement(0);
       // Only this thread's temporary table holds native addresses. plan_create copies the keys.
       for (int i = 0; i < words.length; i++) table.writeLong(i * Long.BYTES, words[i]);
       for (int i = 0; i < fieldCount; i++) {
         int at = FIELD * i + NAME;
-        table.writeLong(at, frame.rawValue() + words[at / Long.BYTES]);
+        table.writeLong(at, base.rawValue() + words[at / Long.BYTES]);
       }
       JsonSvm.checkStatus(
           Json.plan_create(

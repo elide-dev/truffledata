@@ -47,7 +47,16 @@ public final class Acceptance {
     public void close() {}
   }
 
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
+    if (ImageInfo.inImageRuntimeCode()) {
+      var run = new java.util.concurrent.FutureTask<>(() -> {
+        try (var plan = Event.PLAN.bind(); var row = plan.decode(EVENT)) {
+          return row.longValue(0);
+        }
+      });
+      Thread.startVirtualThread(run);
+      check(run.get() == 42L);
+    }
     try (var decoder = ImageInfo.inImageCode() ? JsonSvm.open() : JsonJvm.open(Path.of(args[0]));
         var plan = Event.PLAN.bind(decoder)) {
       try (var record = plan.decode(EVENT)) {
