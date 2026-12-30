@@ -17,6 +17,7 @@ final class TextJsonReader extends JsonReader {
   private final String src;
   private final int len;
   private final JsonFormatOptions options;
+  private final JsonCodec.ReadOptions syntax;
   private int pos;
   private byte[] stack = new byte[16];
   private int depth;
@@ -25,6 +26,11 @@ final class TextJsonReader extends JsonReader {
   private boolean bool;
 
   TextJsonReader(String src, JsonFormatOptions options) {
+    this(src, options, JsonCodec.ReadOptions.STRICT);
+  }
+
+  TextJsonReader(String src, JsonFormatOptions options, JsonCodec.ReadOptions syntax) {
+    this.syntax = syntax;
     this.src = src;
     this.len = src.length();
     this.options = options;
@@ -112,9 +118,11 @@ final class TextJsonReader extends JsonReader {
         if (state == KEY) {
           if (!match(',')) throw fail("Expected ',' or '}'");
           skipWhitespace();
+          if (syntax.trailingComma() && match('}')) return Token.END_OBJECT;
         }
-        if (pos == len || src.charAt(pos) != '"') throw fail("Expected JSON object key");
-        text = readName();
+        if (pos < len && src.charAt(pos) == '"') text = readName();
+        else if (syntax.unquoted()) text = bare();
+        else throw fail("Expected JSON object key");
         skipWhitespace();
         if (!match(':')) throw fail("Expected ':' after JSON object key");
         stack[depth] = VALUE;
@@ -125,6 +133,7 @@ final class TextJsonReader extends JsonReader {
         if (state == ITEM) {
           if (!match(',')) throw fail("Expected ',' or ']'");
           skipWhitespace();
+          if (syntax.trailingComma() && match(']')) return Token.END_ARRAY;
         }
         stack[depth] = ITEM;
       }
@@ -133,6 +142,17 @@ final class TextJsonReader extends JsonReader {
       default -> throw new AssertionError(state);
     }
     if (pos == len) throw fail("Unexpected end of JSON input");
+    if (syntax.unquoted() && "{[\"".indexOf(src.charAt(pos)) < 0) {
+      text = bare();
+      return switch (text) {
+        case "true", "false" -> {
+          bool = text.equals("true");
+          yield Token.BOOLEAN;
+        }
+        case "null" -> Token.NULL;
+        default -> numericLiteral(text) ? Token.NUMBER : Token.STRING;
+      };
+    }
     return switch (src.charAt(pos)) {
       case '{', '[' -> {
         if (depth >= options.maxDepth()) throw fail("JSON nesting limit exceeded");
@@ -159,6 +179,36 @@ final class TextJsonReader extends JsonReader {
     };
   }
 
+  private String bare() {
+    int start = pos;
+    while (pos < len) {
+      char c = src.charAt(pos);
+      if (c <= ' '
+          || "{}[],:\"\\".indexOf(c) >= 0
+          || (syntax.comments() && (src.startsWith("//", pos) || src.startsWith("/*", pos)))) break;
+      if (Character.isSurrogate(c)) {
+        if (!Character.isHighSurrogate(c)
+            || pos + 1 == len
+            || !Character.isLowSurrogate(src.charAt(pos + 1))) throw fail("Unpaired surrogate");
+        pos++;
+      }
+      pos++;
+    }
+    if (pos == start) throw fail("Expected unquoted string");
+    return src.substring(start, pos);
+  }
+
+  private static boolean numericLiteral(String value) {
+    if ("-0123456789".indexOf(value.charAt(0)) < 0) return false;
+    TextJsonReader probe = new TextJsonReader(value, JsonFormatOptions.STRICT);
+    try {
+      probe.readNumber();
+      return probe.pos == value.length();
+    } catch (IllegalArgumentException invalid) {
+      return false;
+    }
+  }
+
   private void literal(String expected) {
     if (!src.startsWith(expected, pos)) throw fail("Invalid JSON token");
     pos += expected.length();
@@ -168,7 +218,14 @@ final class TextJsonReader extends JsonReader {
     while (pos < len) {
       char c = src.charAt(pos);
       if (c == ' ' || c == '\t' || c == '\n' || c == '\r') pos++;
-      else break;
+      else if (syntax.comments() && src.startsWith("//", pos)) {
+        pos += 2;
+        while (pos < len && src.charAt(pos) != '\n' && src.charAt(pos) != '\r') pos++;
+      } else if (syntax.comments() && src.startsWith("/*", pos)) {
+        int end = src.indexOf("*/", pos + 2);
+        if (end < 0) throw fail("Unterminated block comment");
+        pos = end + 2;
+      } else break;
     }
   }
 

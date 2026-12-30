@@ -57,10 +57,11 @@ class PublicationTest(unittest.TestCase):
         pom = next((base / 'core/dev/elide/truffledata-core').glob('*/*.pom'))
         version = pom.parent.name
         lock = json.loads(Path('maven_install.json').read_text())
-        # The two Kotlin jars are pinned by http_file in MODULE.bazel.
+        # The Kotlin jars are pinned by http_file in MODULE.bazel.
         locked_versions = {
             'org.jetbrains.kotlin:kotlin-stdlib': '2.2.0',
             'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm': '1.9.0',
+            'org.jetbrains.kotlinx:kotlinx-serialization-json-jvm': '1.9.0',
         }
         for coordinate, pinned in locked_versions.items():
             self.assertIn(f'/{coordinate.split(":")[1]}/{pinned}/', Path('MODULE.bazel').read_text())
@@ -153,7 +154,8 @@ class PublicationTest(unittest.TestCase):
                                      'org.graalvm.sdk:nativeimage'))
                 if module == 'kotlinx':
                     expected.update(('dev.elide:truffledata-json', 'org.jetbrains.kotlin:kotlin-stdlib',
-                                     'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm'))
+                                     'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm',
+                                     'org.jetbrains.kotlinx:kotlinx-serialization-json-jvm'))
                 if module == 'snakeyaml':
                     expected.update(('dev.elide:truffledata-yaml', 'dev.elide:truffledata-tape'))
                 if module == 'yaml-snakeyaml':

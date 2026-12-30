@@ -348,6 +348,34 @@ http_file(
 )
 
 http_file(
+    name = "adapter_ksp",
+    downloaded_file_path = "symbol-processing-api-2.3.16.jar",
+    sha256 = "ea63d2eb7469451adc34369c8742ca79b91fc0f61395c39429ef914a6401dc41",
+    urls = ["https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-api/2.3.16/symbol-processing-api-2.3.16.jar"],
+)
+
+http_file(
+    name = "adapter_ksp_aa_embeddable",
+    downloaded_file_path = "symbol-processing-aa-embeddable-2.3.16.jar",
+    sha256 = "a06c9852c4bff8ffcc43532d0e8f2e77f4dea3b2a038eab36411e1ab867dfb2e",
+    urls = ["https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-aa-embeddable/2.3.16/symbol-processing-aa-embeddable-2.3.16.jar"],
+)
+
+http_file(
+    name = "adapter_ksp_common_deps",
+    downloaded_file_path = "symbol-processing-common-deps-2.3.16.jar",
+    sha256 = "ed4cdfa6a9f0f4bbcc83e9c2e1156472118ad2caee095464fab3b2fbdf351f87",
+    urls = ["https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-common-deps/2.3.16/symbol-processing-common-deps-2.3.16.jar"],
+)
+
+http_file(
+    name = "adapter_json",
+    downloaded_file_path = "kotlinx-serialization-json-jvm-1.9.0.jar",
+    sha256 = "d94cc34cae39246a1af74fda63f9c4812ce12216ef641d5fa3bbbb539a6922d8",
+    urls = ["https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.9.0/kotlinx-serialization-json-jvm-1.9.0.jar"],
+)
+
+http_file(
     name = "cbor_test_core",
     downloaded_file_path = "kotlinx-serialization-core-jvm-1.9.0.jar",
     sha256 = "1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c",

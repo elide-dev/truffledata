@@ -24,7 +24,7 @@ The current build packages forty-six libraries and a dependency-management BOM, 
 | `dev.elide:truffledata-yaml-native:<version>` | Static SVM backend over the linked YAML archive (`YamlSvm`); depends on truffledata-yaml and truffledata-yaml-bindings. Add it only to native images that link the archive |
 | `dev.elide:truffledata-yaml-bindings:<version>` | Generated YAML ABI bindings |
 | `dev.elide:truffledata-yaml-java:<version>` | Pure-Java YAML kernel behind the same sessions (JVMs without `yaml_shared`, images without the archive); depends on truffledata-yaml |
-| `dev.elide:truffledata-kotlinx:<version>` | Experimental JSON StringFormat with Kotlin serialization core |
+| `dev.elide:truffledata-kotlinx:<version>` | Experimental Kotlin serialization StringFormat and BinaryFormat for JSON |
 | `dev.elide:truffledata-jackson:<version>` | Experimental JSON parser factory for Jackson core 2 |
 | `dev.elide:truffledata-snakeyaml:<version>` | Experimental plain-data YAML facade. Select a backend separately |
 | `dev.elide:truffledata-yaml-snakeyaml:<version>` | SnakeYAML Engine event source for the Java kernel; depends on truffledata-yaml-java and snakeyaml-engine |

@@ -1,0 +1,17 @@
+load("@rules_elide//elide:defs.bzl", "elide_kotlin_library")
+load("@rules_java//java:defs.bzl", "java_import")
+
+java_import(
+    name = "api",
+    jars = ["@adapter_ksp//file"],
+    neverlink = True,
+)
+
+elide_kotlin_library(
+    name = "ksp",
+    srcs = ["PlanProvider.kt"],
+    resource_strip_prefix = "adapters/ksp",
+    resources = ["META-INF/services/com.google.devtools.ksp.processing.SymbolProcessorProvider"],
+    visibility = ["//visibility:public"],
+    deps = [":api"],
+)

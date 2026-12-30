@@ -1,5 +1,6 @@
+load("@rules_elide//elide:defs.bzl", "elide_kotlin_library")
 load("@rules_graalvm//graalvm:defs.bzl", "native_image")
-load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_java//java:defs.bzl", "java_binary", "java_import", "java_library", "java_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 MAIN = "dev.elide.truffledata.adapters.AdapterChecks"
@@ -57,11 +58,11 @@ native_image(
         "//bazel/platforms:linux_arm64": "@graalvm_linux_aarch64//:gvm",
         "//conditions:default": "@graalvm_linux_amd64//:gvm",
     }),
-    main_class = MAIN,
+    main_class = "NativeModels",
     optimization_mode = "2",
     tags = ["manual"],
     deps = [
-        ":checks",
+        ":models",
         "//yaml:svm",
     ],
 )
@@ -73,4 +74,95 @@ sh_test(
     args = ["$(rootpath :native)"],
     data = [":native"],
     tags = ["manual"],
+)
+
+java_import(
+    name = "ksp_cli",
+    testonly = True,
+    jars = [
+        "@adapter_ksp//file",
+        "@adapter_ksp_aa_embeddable//file",
+        "@adapter_ksp_common_deps//file",
+        "@cbor_test_std//file",
+    ],
+)
+
+java_binary(
+    name = "process",
+    testonly = True,
+    main_class = "com.google.devtools.ksp.cmdline.KSPJvmMain",
+    runtime_deps = [":ksp_cli"],
+)
+
+genrule(
+    name = "plans",
+    testonly = True,
+    srcs = [
+        "Generated.kt",
+        "//adapters/ksp",
+        "@adapter_json//file",
+        "@cbor_test_core//file",
+        "@cbor_test_std//file",
+    ],
+    outs = [
+        "ChildJsonPlan.kt",
+        "CreatedJsonPlan.kt",
+        "META-INF/native-image/dev.elide.truffledata/ChildJsonPlan/native-image.properties",
+    ],
+    cmd = """
+        base=$$(mktemp -d)
+        trap 'rm -rf "$$base"' EXIT
+        $(location :process) -module-name models -source-roots "$$PWD/$(location Generated.kt)" \
+          -libraries "$(location @cbor_test_std//file):$(location @cbor_test_core//file):$(location @adapter_json//file)" \
+          -project-base-dir "$$PWD" -output-base-dir "$$base" -caches-dir "$$base/cache" \
+          -class-output-dir "$$base/classes" -java-output-dir "$$base/java" \
+          -kotlin-output-dir "$$base/kotlin" -resource-output-dir "$$base/resources" \
+          -language-version 2.2 -api-version 2.2 -jvm-target 21 "$$PWD/$(location //adapters/ksp)"
+        for model in Manifest OpenModel Aliased; do
+            test ! -f "$$base/kotlin/$${model}JsonPlan.kt"
+        done
+        cp "$$base/resources/META-INF/native-image/dev.elide.truffledata/ChildJsonPlan/native-image.properties" "$(@D)/META-INF/native-image/dev.elide.truffledata/ChildJsonPlan/"
+        cp "$$base/kotlin/ChildJsonPlan.kt" "$$base/kotlin/CreatedJsonPlan.kt" "$(@D)"
+    """,
+    tools = [":process"],
+)
+
+elide_kotlin_library(
+    name = "models",
+    testonly = True,
+    srcs = [
+        "ChildJsonPlan.kt",
+        "CreatedJsonPlan.kt",
+        "Generated.kt",
+        "Plans.kt",
+    ],
+    builtin_plugins = ["serialization"],
+    resource_strip_prefix = "adapters/tests",
+    resources = ["META-INF/native-image/dev.elide.truffledata/ChildJsonPlan/native-image.properties"],
+    deps = [
+        ":checks",
+        "//adapters:kotlinx",
+        "//adapters:serialization",
+        "//core",
+        "//json",
+        "//json:jvm",
+        "//tape",
+    ],
+)
+
+java_test(
+    name = "generated",
+    main_class = "GeneratedKt",
+    use_testrunner = False,
+    runtime_deps = [":models"],
+)
+
+java_test(
+    name = "typed",
+    args = ["$(rootpath //json/native:json_shared.so)"],
+    data = ["//json/native:json_shared.so"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "PlansKt",
+    use_testrunner = False,
+    runtime_deps = [":models"],
 )
