@@ -34,7 +34,9 @@ class StaticProbe {
     "h2",
     "httparse",
     "batch",
-    "frame"
+    "frame",
+    "buffered",
+    "buffered"
   };
 
   static long run(int i, MemorySegment b, int len, int step, int count) throws Throwable {
@@ -68,6 +70,7 @@ class StaticProbe {
         int[] variants =
             h ? new int[] {6, 7, 10} : client ? new int[] {8, 9} : new int[] {0, 1, 2, 3, 4, 5};
         if (isolated) {
+          if (!h && args[1].equals("buffered")) variants = new int[] {client ? 12 : 11};
           int count = Integer.parseInt(args[2]);
           if (count < 1) throw new IllegalArgumentException("COUNT must be positive");
           for (int variant : variants) {

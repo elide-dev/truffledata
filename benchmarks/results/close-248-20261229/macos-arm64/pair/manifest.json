@@ -1,0 +1,208 @@
+{
+  "revision": "0129afadff2a3e12075d59ec9a7d6ac2de97c700",
+  "before": {
+    "json": "7f1f36c924d33707d3a0a4f696b2cc53c30cb861",
+    "protobuf": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe",
+    "http": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe"
+  },
+  "sha256": {
+    "pair.py": "8cc7a368a4376de0b7d82ac005984f32dd6c5de2cd7ddc99c595a25f2c2d5730",
+    "tools/bench/fixed_work.py": "0f925e87e94536e6e2781dc001826cdbe9a1f63ccf504cf33969cbcb8c3957f5",
+    "REVISION": "80d0d8a613ce48ba25bd33cdff3e57c42fb83836e3352c46faf09ffbffffa6fd",
+    "tools/bench/darwin_work.py": "7846e45a8fc57ddd2d0434c2f26b2df9012fc3524db0437aa8c8aec8a216b079",
+    "before/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "before/json-comparison-macos": "94deba477c70edfa611f2a3d41a84b9e60372aedee4bc2b5da28b7e6b112c713",
+    "before/truffledata-consumer-macos": "31aa34fcd9e8a61bc18d4aeaf18fcfc928c0476aa06daae259616a72002c7911",
+    "before/http-4": "a40c8b2388842fb6a7eb70e29e922faf6a23ef0be0cbc584f37f0b40ca92d546",
+    "images/json-comparison-macos": "eb951567316fef466c015e89180244a20775aa11ced86b9d62f1bf2eaa84a953",
+    "images/truffledata-consumer-macos": "a7ae2124614a44053d6cf05520ab63be6831b3794657c4a9c863077d1e60c5ad",
+    "images/http-4": "5cdd68ed037367f84dcecd80a80784d7ddc138beb43ea7a08a2111c1b1218887",
+    "images/head-probe-4": "4c79ca5791c549afd1245dae1aae8ca7c0411f342a10f0097493c4e51324d025",
+    "benchmarks/http/inputs/cookie-32": "5867403c21d8d31842f8460e00f1ad59b6022a8a2f2d5524a31124e0d5b89bd5",
+    "benchmarks/http/inputs/cookie-4145": "5867403c21d8d31842f8460e00f1ad59b6022a8a2f2d5524a31124e0d5b89bd5",
+    "benchmarks/http/inputs/cookie-8": "5867403c21d8d31842f8460e00f1ad59b6022a8a2f2d5524a31124e0d5b89bd5",
+    "benchmarks/http/inputs/get-32": "88934e6a764ffaaba81cd135da561c93a69c4d48d1ef45077a2a1846cd0cc22b",
+    "benchmarks/http/inputs/get-60": "88934e6a764ffaaba81cd135da561c93a69c4d48d1ef45077a2a1846cd0cc22b",
+    "benchmarks/http/inputs/get-8": "88934e6a764ffaaba81cd135da561c93a69c4d48d1ef45077a2a1846cd0cc22b",
+    "benchmarks/http/inputs/headers-1817": "33b91cc3c00b117ab895b42d5d86505eda56e5c3f260f1c4340121674c0a3efe",
+    "benchmarks/http/inputs/headers-32": "33b91cc3c00b117ab895b42d5d86505eda56e5c3f260f1c4340121674c0a3efe",
+    "benchmarks/http/inputs/headers-8": "33b91cc3c00b117ab895b42d5d86505eda56e5c3f260f1c4340121674c0a3efe",
+    "benchmarks/http/inputs/large-1821": "7d322552312f1a8594012ab5ef11daa4b3b67c1dd67ce1bd92fece5628892052",
+    "benchmarks/http/inputs/large-32": "7d322552312f1a8594012ab5ef11daa4b3b67c1dd67ce1bd92fece5628892052",
+    "benchmarks/http/inputs/large-8": "7d322552312f1a8594012ab5ef11daa4b3b67c1dd67ce1bd92fece5628892052",
+    "benchmarks/http/inputs/post-212": "8575a259a0d5797f73d91711d59ab0f385dc391ce4cdf80532b6b5d51934ab8b",
+    "benchmarks/http/inputs/post-32": "8575a259a0d5797f73d91711d59ab0f385dc391ce4cdf80532b6b5d51934ab8b",
+    "benchmarks/http/inputs/post-8": "8575a259a0d5797f73d91711d59ab0f385dc391ce4cdf80532b6b5d51934ab8b",
+    "benchmarks/http/inputs/response-106": "a7738d54ea9f170ea756aec7953e07b07c73b00f0efc1ba591c416a0d88103c9",
+    "benchmarks/http/inputs/response-32": "a7738d54ea9f170ea756aec7953e07b07c73b00f0efc1ba591c416a0d88103c9",
+    "benchmarks/http/inputs/response-8": "a7738d54ea9f170ea756aec7953e07b07c73b00f0efc1ba591c416a0d88103c9"
+  },
+  "hostname": "macos-arm64",
+  "kernel": "27.3.0",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra",
+  "cpu": null,
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected-host",
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected-host",
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-16-resident",
+      "args": [
+        "text-ascii-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2815,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-256-resident",
+      "args": [
+        "text-ascii-256",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 10495,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-4096-resident",
+      "args": [
+        "text-ascii-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 133375,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-4096-resident",
+      "args": [
+        "text-utf8-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-varied-4096-resident",
+      "args": [
+        "text-varied-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "http",
+      "name": "large-1821",
+      "args": [],
+      "iterations": 100000,
+      "checksum": 0,
+      "candidates": [
+        "batch"
+      ],
+      "rivals": [
+        "batch-before"
+      ]
+    },
+    {
+      "suite": "http",
+      "name": "large-32",
+      "args": [],
+      "iterations": 20000,
+      "checksum": 0,
+      "candidates": [
+        "batch"
+      ],
+      "rivals": [
+        "batch-before"
+      ]
+    },
+    {
+      "suite": "http",
+      "name": "large-8",
+      "args": [],
+      "iterations": 20000,
+      "checksum": 0,
+      "candidates": [
+        "batch"
+      ],
+      "rivals": [
+        "batch-before"
+      ]
+    }
+  ],
+  "started": 1798588935.420139,
+  "load": [
+    1.39990234375,
+    1.935546875,
+    2.19384765625
+  ],
+  "original_samples_sha256": "bd313fe3ddf553da7debf676bd5bd1ba5c5c3c768248b20eb810701a955d0594",
+  "samples_sha256": "02c6eb2596ddef5220a7d86fd3ca960a07013aa73e2d74562f219201d0b86ed7"
+}

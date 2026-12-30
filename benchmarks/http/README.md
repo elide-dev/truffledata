@@ -23,6 +23,7 @@ To substitute a trusted compatible `parse_head` source, pass
 | inc25, re24 | Same two algorithms with parser dependencies exchanged |
 | httparse | 1.10.1 with uninitialized header slots, converted to spans |
 | batch | TruffleData's request or response parser with resumable 2.5.0 header blocks |
+| buffered | Isolated replays only. The same parser lends its field index until the next call |
 | peek | Bemo PR 124 DATA-header probe |
 | h2 | h2 0.4.21 frame head plus length and matching DATA checks |
 | frame | TruffleData frame prefix projected to the same packed DATA result |
@@ -48,6 +49,7 @@ path to Bemo.
 benchmarks/http/run.sh --prepare "$BEMO_REPO"
 cd benchmarks/http
 ./static-only get-60 batch 1000000
+./static-only get-60 buffered 1000000
 ./static-only get-60 httparse 1000000
 ./static-only data-9 frame 1000000
 ```
@@ -59,6 +61,12 @@ equal counts across variants within a case. Peak process RSS includes
 startup, input loading and warmup. HTTP/1 head variants return zero
 after consuming the result in Rust, so the preparation checks establish
 parity. For `data-9`, the probe checks the sum of the packed DATA headers.
+Both TruffleData variants produce an ordered index. `batch` owns that
+index. `buffered` consumes it before parser reuse and excludes detachment.
+The httparse control builds its original vector of 32-bit spans. Each
+reader starts with a fresh parser for each replay. The 24-round legacy
+comparison keeps its original variants.
+
 The static probe measures one native call per replay, including all
 prefixes. It excludes transport I/O and the Java snapshot API.
 

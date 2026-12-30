@@ -1,0 +1,120 @@
+--- a/tools/bench/fixed_work.py
++++ b/tools/bench/fixed_work.py
+@@ -124,7 +124,7 @@
+         for step in (length, 32, 8):
+             n = replays if step == length else min(replays, 20000 if length > 1000 else 200000)
+             yield Case("http", f"{name}-{step}", (), n, 0, ("batch", "buffered"),
+-                       ("httparse",) if name in ("response", "large") else requests)
++                       ("httparse-inline",) if name in ("response", "large") else requests)
+     yield Case("http", "data-9", (), 8000000, (16 << 32) | (1 << 31) | 3, ("frame",), ("peek", "h2"))
+
+
+--- a/benchmarks/http/src/batch.rs
++++ b/benchmarks/http/src/batch.rs
+@@ -77,7 +77,8 @@
+     )
+ }
+
+-pub fn reference(b: &[u8], step: usize) -> Summary {
++pub fn reference<const CHECK: bool>(b: &[u8], step: usize) -> Summary {
++    assert!(b.len() <= truffledata_http::MAX_BYTES);
+     let mut storage = [MaybeUninit::uninit(); 100];
+     let mut end = step.min(b.len());
+     let range = |s: &[u8]| {
+@@ -97,8 +98,9 @@
+             httparse::Status::Complete(len) => {
+                 let mut close = false;
+                 let mut keep = false;
+-                let mut headers = Vec::new();
+-                for h in res.headers.iter() {
++                let mut slots = [MaybeUninit::<[u16; 4]>::uninit(); 100];
++                let count = res.headers.len();
++                for (slot, h) in slots[..count].iter_mut().zip(res.headers.iter()) {
+                     if h.name.eq_ignore_ascii_case("connection") {
+                         close |= h
+                             .value
+@@ -109,19 +111,33 @@
+                             .split(|&x| x == b',')
+                             .any(|v| v.trim_ascii().eq_ignore_ascii_case(b"keep-alive"));
+                     }
+-                    headers.push((range(h.name.as_bytes()), range(h.value)));
++                    let n = range(h.name.as_bytes());
++                    let v = range(h.value);
++                    slot.write([n.start as u16, n.end as u16, v.start as u16, v.end as u16]);
+                 }
+                 let code = res.code.unwrap();
+                 let ver = res.version.unwrap();
+-                return Summary(
+-                    len,
+-                    code as u8,
+-                    0..code as u32,
+-                    range(res.reason.unwrap().as_bytes()),
++                let reason = range(res.reason.unwrap().as_bytes());
++                let alive = !close && (ver != 0 || keep);
++                // SAFETY: one span was written per header in this exact slice.
++                let spans = unsafe { slots[..count].assume_init_ref() };
++                bb(&(
++                    &b[..len],
++                    code,
+                     ver,
+-                    !close && (ver != 0 || keep),
+-                    headers,
+-                );
++                    reason.start as u16,
++                    reason.end as u16,
++                    alive,
++                    spans,
++                ));
++                if !CHECK {
++                    return Summary::default();
++                }
++                let headers = spans
++                    .iter()
++                    .map(|&[a, b, c, d]| (a as u32..b as u32, c as u32..d as u32))
++                    .collect();
++                return Summary(len, code as u8, 0..code as u32, reason, ver, alive, headers);
+             }
+         }
+     }
+--- a/benchmarks/http/src/lib.rs
++++ b/benchmarks/http/src/lib.rs
+@@ -19,7 +19,7 @@
+     }
+     if i >= 8 {
+         let parser = match i {
+-            8 => batch::reference,
++            8 => batch::reference::<false>,
+             9 => batch::run::<true, false>,
+             12 => batch::buffered::<true, false>,
+             _ => unreachable!(),
+--- a/benchmarks/http/src/main.rs
++++ b/benchmarks/http/src/main.rs
+@@ -107,7 +107,7 @@
+         let b = s.as_bytes();
+         for step in [b.len(), 32, 8] {
+             std::fs::write(format!("inputs/{}-{}", name, step), b).unwrap();
+-            let reference = batch::reference(b, step);
++            let reference = batch::reference::<true>(b, step);
+             assert_eq!(reference, batch::run::<true, true>(b, step));
+             assert_eq!(reference, batch::buffered::<true, true>(b, step));
+             if prepare {
+@@ -118,7 +118,7 @@
+                 &["httparse", "batch"],
+                 1,
+                 |i, n| {
+-                    let parser = [batch::reference, batch::run::<true, false>][i];
++                    let parser = [batch::reference::<false>, batch::run::<true, false>][i];
+                     for _ in 0..n {
+                         bb(parser(bb(b), bb(step)));
+                     }
+--- a/benchmarks/http/StaticProbe.java
++++ b/benchmarks/http/StaticProbe.java
+@@ -32,7 +32,7 @@
+     "batch",
+     "peek",
+     "h2",
+-    "httparse",
++    "httparse-inline",
+     "batch",
+     "frame",
+     "buffered",

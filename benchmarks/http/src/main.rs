@@ -67,6 +67,7 @@ fn main() {
             assert_eq!(a, incremental_swap::run::<true>(b, step));
             assert_eq!(a, reparse_swap::run::<true>(b, step));
             assert_eq!(a, batch::run::<false, true>(b, step));
+            assert_eq!(a, batch::buffered::<false, true>(b, step));
             assert_eq!(a, standard::<true>(b, step));
             if prepare {
                 continue;
@@ -106,7 +107,9 @@ fn main() {
         let b = s.as_bytes();
         for step in [b.len(), 32, 8] {
             std::fs::write(format!("inputs/{}-{}", name, step), b).unwrap();
-            assert_eq!(batch::reference(b, step), batch::run::<true, true>(b, step));
+            let reference = batch::reference(b, step);
+            assert_eq!(reference, batch::run::<true, true>(b, step));
+            assert_eq!(reference, batch::buffered::<true, true>(b, step));
             if prepare {
                 continue;
             }

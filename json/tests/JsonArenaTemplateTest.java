@@ -8,12 +8,38 @@ import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.generated.arena.JsonSchemaSnapshot;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Image-builder checks on the JVM. The actual pin and native call run in the SVM suite. */
 public final class JsonArenaTemplateTest {
+  @Test
+  void staticPlansPreserveSchemaIdentityAndSnapshotRecordTypes() {
+    var root = Schema.of(new Field("child", Field.Kind.RECORD, false, false,
+        Constraints.NONE.withRecordType("Child")));
+    var child = new Schema("Child", List.of(Field.requiredLong("value")));
+    var types = new HashMap<String, Schema>();
+    types.put("Child", child);
+    var first = new JsonStaticPlan(root, types);
+    var originalTypes = first.recordTypes();
+
+    var otherRoot = Schema.of(root.field(0));
+    var otherChild = new Schema("Child", List.of(child.field(0)));
+    types.put("Child", otherChild);
+    var second = new JsonStaticPlan(otherRoot, types);
+    types.clear();
+
+    assertSame(root, first.rootSchema());
+    assertSame(originalTypes, first.recordTypes());
+    assertSame(child, first.recordTypes().get("Child"));
+    assertSame(otherRoot, second.rootSchema());
+    assertSame(otherChild, second.recordTypes().get("Child"));
+    assertThrows(UnsupportedOperationException.class,
+        () -> first.recordTypes().put("Child", otherChild));
+  }
+
   @Test
   void preparesOnlySmallPlansAndPreservesRawKeys() {
     var plan = new JsonStaticPlan(

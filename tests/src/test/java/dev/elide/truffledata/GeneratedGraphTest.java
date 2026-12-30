@@ -715,7 +715,7 @@ class GeneratedGraphTest {
   @Test
   void generatedBulkTextRequiresAnEntireAsciiField() {
     var plan = model().type(PREFIX + "Sample");
-    for (int size : new int[] {127, 128, 129, 159, 160, 257, 4099}) {
+    for (int size : new int[] {127, 128, 129, 159, 160, 257, 4096, 4099}) {
       String text = "0123456789ab\0def".repeat((size + 15) / 16).substring(0, size);
       byte[] payload = text.getBytes(StandardCharsets.UTF_8);
       byte[] wire = concat(varint(size), payload, new byte[] {(byte) 0xff});
@@ -723,6 +723,7 @@ class GeneratedGraphTest {
       String value = cursor.string();
       assertEquals(wire.length - 1, cursor.position());
       assertEquals(text, value);
+      assertEquals(text, new GeneratedInput(plan, wire).string());
       for (int offset : new int[] {0, 7, 8, 31, 32, size - 9, size - 2, size - 1}) {
         int index = wire.length - 1 - size + offset;
         wire[index] = (byte) 0x80;
@@ -732,9 +733,11 @@ class GeneratedGraphTest {
       }
       Arrays.fill(wire, (byte) 0);
       assertEquals(text, value);
-      String mixed = text.substring(2) + "λ";
-      byte[] late = concat(varint(size), mixed.getBytes(StandardCharsets.UTF_8));
-      assertEquals(mixed, new GeneratedGraphInput(plan, late).string());
+      for (String mixed : List.of(text.substring(2) + "λ", text.substring(3) + "\ufffd")) {
+        byte[] late = concat(varint(size), mixed.getBytes(StandardCharsets.UTF_8));
+        assertEquals(mixed, new GeneratedGraphInput(plan, late).string());
+        assertEquals(mixed, new GeneratedInput(plan, late).string());
+      }
     }
   }
 

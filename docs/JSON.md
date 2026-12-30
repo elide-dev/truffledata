@@ -598,6 +598,28 @@ returns a fresh byte array.
 compiled primitive reads that walk the record table without intermediate
 `TypedRecord`s; keep it in a final node field. Records outlive their plans.
 
+A `JsonStaticPlan` exposes its immutable `rootSchema()` and `recordTypes()`
+before binding. Prepare accessors from these schemas at image build time
+and reuse them across workers. Each worker still binds its own plan.
+For example, given a generated plan with an array named `tags`,
+
+```java
+static final JsonStaticPlan PLAN = MyPlan.PLAN;
+static final Schema ROOT = PLAN.rootSchema();
+static final TypedAccess.Metadata TAGS =
+    new TypedAccess.Metadata(ROOT, ROOT.indexOf("tags"));
+
+static int tagCount(TypedRecord row) {
+  return TAGS.arraySize(row);
+}
+```
+
+`TypedAccess.Metadata` also supports `isString(row)` and `isNull(row)`.
+Both return false for missing fields. The accessor checks the owner, thread
+and schema identity on every read. A schema of the same shape constructed
+independently does not match. To inspect a nested field, prepare the accessor
+with its record type and pass the nested record.
+
 ### Pass a typed record to a guest
 
 Use `row.isString(i)` for a type probe and `row.arraySize(i)` for a count without

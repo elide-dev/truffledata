@@ -106,6 +106,7 @@ public final class JsonComparison {
           "simdjson-typed-churn");
   static final String GUEST = "simdjson-generic-guest";
   static final String PROJECTED = "simdjson-generic-projected";
+  static final String PROJECTED_HOST = "simdjson-generic-projected-host";
   private static final String PROJECTED_RUNTIME = "simdjson-generic-projected-runtime";
   static final String BORROWED = "simdjson-generic-borrowed";
   static final String PREPARED = "simdjson-generic-prepared";
@@ -113,7 +114,7 @@ public final class JsonComparison {
   static final String VALIDATE = "simdjson-generic-validate";
   static final List<String> GENERIC =
       List.of("gson-tree", "simdjson-generic-java", "simdjson-generic-interop", "simdjson-snapshot",
-          "simdjson-generic-runtime-plan", "simdjson-generic-static", GUEST, PROJECTED);
+          "simdjson-generic-runtime-plan", "simdjson-generic-static", GUEST, PROJECTED, PROJECTED_HOST);
   // Smoke-only: export into a constant non-materializing sink, so the graph holds only the walk.
   static final String WALK = "simdjson-export-walk";
   // Ingest-only: borrowed JsonSession.parse straight into a JavaSink (nothing retained natively).
@@ -472,7 +473,7 @@ public final class JsonComparison {
 
   private static JsonPlan mixedPlan(String engine) {
     return switch (engine) {
-      case "simdjson-generic-static", GUEST, PROJECTED -> MixedJsonPlan.PLAN.bind();
+      case "simdjson-generic-static", GUEST, PROJECTED, PROJECTED_HOST -> MixedJsonPlan.PLAN.bind();
       case "simdjson-generic-runtime-plan", PROJECTED_RUNTIME -> MixedJsonPlanLayout.create().bind();
       default -> throw new IllegalArgumentException(engine);
     };
@@ -525,7 +526,8 @@ public final class JsonComparison {
       case BORROWED, LENT -> GenericReads.BORROWED;
       case PREPARED -> GenericReads.PREPARED;
       case VALIDATE -> GenericReads.VALIDATE;
-      case "simdjson-generic-static", "simdjson-generic-runtime-plan", GUEST, PROJECTED, PROJECTED_RUNTIME ->
+      case "simdjson-generic-static", "simdjson-generic-runtime-plan", GUEST, PROJECTED,
+          PROJECTED_HOST, PROJECTED_RUNTIME ->
           GenericReads.PLANNED;
       default -> STREAMS.contains(engine)
           ? GenericReads.STREAM_GSON + STREAMS.indexOf(engine)
@@ -880,32 +882,43 @@ public final class JsonComparison {
   /** Resolve the projection once from the same plan as the measured records. */
   private static final class MixedProjection {
     private final TypedAccess id, price, active, w, h;
-    private final int tags, scores, note, parent;
+    private final TypedAccess.Metadata tags, scores, note, parent;
 
-    MixedProjection(JsonPlan plan) {
+    static final MixedProjection STATIC =
+        new MixedProjection(MixedJsonPlan.PLAN.rootSchema(), MixedJsonPlan.PLAN.recordTypes());
+
+    MixedProjection(Schema schema, Map<String, Schema> types) {
+      int dims = schema.indexOf("dims");
+      Schema child = Objects.requireNonNull(types.get(schema.field(dims).constraints().recordType()));
+      id = new TypedAccess(schema, schema.indexOf("id"));
+      price = new TypedAccess(schema, schema.indexOf("price"));
+      active = new TypedAccess(schema, schema.indexOf("active"));
+      w = new TypedAccess(schema, types, dims, child.indexOf("w"));
+      h = new TypedAccess(schema, types, dims, child.indexOf("h"));
+      tags = new TypedAccess.Metadata(schema, schema.indexOf("tags"));
+      scores = new TypedAccess.Metadata(schema, schema.indexOf("scores"));
+      note = new TypedAccess.Metadata(schema, schema.indexOf("note"));
+      parent = new TypedAccess.Metadata(schema, schema.indexOf("parent"));
+    }
+
+    static MixedProjection resolve(JsonPlan plan) {
       try (var sample = plan.decode(JsonFixture.document(0))) {
         Schema schema = sample.schema();
-        int dims = schema.indexOf("dims");
-        Schema child = sample.record(dims).schema();
-        String childName = Objects.requireNonNull(child.typeName());
-        Map<String, Schema> types = Map.of(childName, child);
-        id = new TypedAccess(schema, schema.indexOf("id"));
-        price = new TypedAccess(schema, schema.indexOf("price"));
-        active = new TypedAccess(schema, schema.indexOf("active"));
-        w = new TypedAccess(schema, types, dims, child.indexOf("w"));
-        h = new TypedAccess(schema, types, dims, child.indexOf("h"));
-        tags = schema.indexOf("tags");
-        scores = schema.indexOf("scores");
-        note = schema.indexOf("note");
-        parent = schema.indexOf("parent");
+        Schema child = sample.record(schema.indexOf("dims")).schema();
+        return new MixedProjection(schema, Map.of(Objects.requireNonNull(child.typeName()), child));
       }
+    }
+
+    @CompilerDirectives.TruffleBoundary
+    static long readHost(TypedRecord row) {
+      return STATIC.read(row);
     }
 
     long read(TypedRecord row) {
       return id.longValue(row) + (long) price.doubleValue(row) + (active.booleanValue(row) ? 1 : 0)
           + w.longValue(row) + (long) h.doubleValue(row)
-          + row.arraySize(tags) + row.arraySize(scores)
-          + (row.isString(note) ? 1 : 0) + (row.isNull(parent) ? 1 : 0);
+          + tags.arraySize(row) + scores.arraySize(row)
+          + (note.isString(row) ? 1 : 0) + (parent.isNull(row) ? 1 : 0);
     }
   }
 
@@ -924,6 +937,7 @@ public final class JsonComparison {
     static final int DECODE = 11, PLANNED = 12, BORROWED = 13, VALIDATE = 14;
     static final int PREPARED = 15;
     private final @Nullable MemberReads prepared;
+    private final boolean hostProjection;
     private final boolean guestView;
     private final @Nullable MixedProjection projection;
     private static final byte[] NDJSON = JsonFixture.ndjson(ROWS);
@@ -950,8 +964,10 @@ public final class JsonComparison {
       typedPlan = mode == PLANNED && !engine.equals("plan-open") ? mixedPlan(base) : null;
       prepared = mode == PREPARED || engine.equals(LENT) ? new MemberReads() : null;
       guestView = engine.equals(GUEST);
-      projection = engine.equals(PROJECTED) || engine.equals(PROJECTED_RUNTIME)
-          ? new MixedProjection(Objects.requireNonNull(typedPlan)) : null;
+      hostProjection = engine.equals(PROJECTED_HOST);
+      projection = hostProjection || engine.equals(PROJECTED) ? MixedProjection.STATIC
+          : engine.equals(PROJECTED_RUNTIME)
+              ? MixedProjection.resolve(Objects.requireNonNull(typedPlan)) : null;
       this.competitor = mode == COMPETITOR ? JsonCompetitors.engine(engine) : null;
       this.mode = mode;
       this.session = session;
@@ -1045,7 +1061,13 @@ public final class JsonComparison {
           export.execute((TapeValue) doc, counting);
           return counting.sum;
         case PLANNED:
-          if (projection != null) return projection.read((TypedRecord) doc);
+          if (projection != null) {
+            // Keep warmup small. Specialize the static projection in the last tier only.
+            if (hostProjection || (projection == MixedProjection.STATIC
+                && CompilerDirectives.inCompiledCode() && CompilerDirectives.hasNextTier()))
+              return MixedProjection.readHost((TypedRecord) doc);
+            return projection.read((TypedRecord) doc);
+          }
           return reader.read(doc);
         default:
           return reader.read(doc);

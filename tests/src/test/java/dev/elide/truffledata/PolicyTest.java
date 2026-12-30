@@ -53,7 +53,8 @@ class PolicyTest {
             Map.entry("TruffleSink.java", 10),
             Map.entry("TruffleTape.java", 7),
             Map.entry("TruffleValues.java", 6),
-            Map.entry("TypedAccess.java", 3),
+            // Two scalar constructors, Metadata construction and the record-type error path.
+            Map.entry("TypedAccess.java", 4),
             Map.entry("TypedGuest.java", 6));
     Pattern limit = Pattern.compile("limit\\s*=\\s*\"(\\d+)\"");
     // Bound accessor hooks skip the layout check, so only a guard-dominated accessed
@@ -134,6 +135,11 @@ class PolicyTest {
               budgets.getOrDefault(path.getFileName().toString(), 0).intValue(),
               boundaries,
               "Review the boundary budget for " + path);
+          if (path.getFileName().toString().equals("TypedAccess.java")) {
+            assertTrue(
+                Pattern.compile("@TruffleBoundary\\s+public Metadata\\(").matcher(source).find(),
+                "The metadata boundary belongs on setup, outside field reads");
+          }
           var hooks = boundCall.matcher(source);
           while (hooks.find()) {
             assertTrue(

@@ -292,62 +292,72 @@ these results do not establish an overall performance win.
 
 ## Performance
 
-The December 29 **GraalVM Native Image** run used TruffleData with Myna
+The December 29 **GraalVM Native Image** runs used TruffleData with Myna
 0.31.0. Each speedup compares the same workload on the same machine across
-four paired runs. Wall time and instructions cover the measured loop.
+12 paired runs for HTTP and four for JSON and protobuf.
+Wall time and instructions cover the measured loop.
 Peak RSS includes process startup and warmup.
 
 | Workload | Compared with | Linux amd64 | macOS arm64 |
 | --- | --- | ---: | ---: |
-| Protobuf · decode and read a full message | protobuf-java | 1.33× | 1.25× |
-| Protobuf · 4 KiB repeated UTF-8 | protobuf-java | **8.13×** | **7.12×** |
-| Protobuf · 4 KiB varied UTF-8 | protobuf-java | 1.61× | 1.42× |
-| Protobuf · open a plan and read once | TruffleData runtime plan | **11.23×** | **14.03×** |
-| JSON · open a plan and read once | TruffleData runtime plan | 2.23× | 1.93× |
-| JSON · parse and read a typed projection | fastjson2 tree | 1.38× | 1.27× |
-| JSON · read a retained projection | Jackson tree | **9.91×** | **9.52×** |
-| HTTP/1 · intact response head | httparse | 1.21× | 2.35× |
-| HTTP/1 · same head in 32-byte chunks | httparse | 12.96× | 29.72× |
-| HTTP/1 · same head in 8-byte chunks | httparse | **25.89×** | **58.73×** |
+| Protobuf · decode and read a full message | protobuf-java | 1.37× | 1.25× |
+| Protobuf · 4 KiB ASCII | protobuf-java | 1.18× | 1.18× |
+| Protobuf · 4 KiB repeated UTF-8 | protobuf-java | **8.24×** | **7.09×** |
+| Protobuf · 4 KiB varied UTF-8 | protobuf-java | 1.61× | 1.40× |
+| Protobuf · open a plan and read once | TruffleData runtime plan | **11.04×** | **13.90×** |
+| JSON · open a plan and read once | TruffleData runtime plan | 2.60× | 2.32× |
+| JSON · parse and read a typed projection | fastjson2 tree | 1.47× | 1.27× |
+| JSON · retained reads with a host call | Jackson tree | 4.30× | 3.33× |
+| JSON · retained reads in compiled guest code | Jackson tree | **11.68×** | **11.31×** |
+| HTTP/1 · intact response head | httparse | 1.22× | 2.54× |
+| HTTP/1 · same head in 32-byte chunks | httparse | 14.17× | 37.34× |
+| HTTP/1 · same head in 8-byte chunks | httparse | **28.58×** | **70.74×** |
 
 [Linux amd64 results](docs/images/myna-0.31.0/linux-amd64/measurements.tsv) ·
 [macOS arm64 results](docs/images/myna-0.31.0/macos-arm64/measurements.tsv) ·
-[Raw measurements and reproduction](benchmarks/results/myna-0.31.0/)
+[JSON and protobuf evidence](benchmarks/results/close-248-20261229/) ·
+[HTTP evidence](benchmarks/results/http-buffered-20261229/)
 
-**[Protobuf](#protobuf-and-generated-access).** The generated reader decodes
-a `google.protobuf.Type` message and consumes it through typed getters. On
-each host, TruffleData led on all three metrics in 18 of 19 cases by paired
-median. Linux peak RSS was 0.04% higher on 16-byte ASCII. On macOS,
-protobuf-java was faster on 4 KiB ASCII.
+**[Protobuf](#protobuf-and-generated-access).** TruffleData led on time,
+instructions and peak RSS by paired median in all 19 cases on both hosts,
+including the plan comparison. Four Linux cases had overlapping RSS
+ranges across pairs. The generated reader consumes a
+`google.protobuf.Type` message through typed getters.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/linux-amd64/protobuf-dark.svg">
-  <img alt="Protobuf decode and typed reads on repeated and varied 4 KiB UTF-8 fields compared with protobuf-java on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/protobuf-light.svg">
+  <img alt="Protobuf decode and typed reads on ASCII, repeated and varied 4 KiB UTF-8 fields compared with protobuf-java on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/protobuf-light.svg">
 </picture>
 
 **[Planning](docs/STATIC_PLANS.md).** Both paths open a TruffleData plan
 and read one record. Generating the plan at build time cut peak RSS by
-58–67% for protobuf and 49–60% for JSON.
+57–67% for protobuf and 52–64% for JSON.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/planning-dark.svg">
   <img alt="Opening a TruffleData protobuf or JSON plan and reading one record with build-time or runtime binding on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/planning-light.svg">
 </picture>
 
-**[JSON](docs/JSON.md).** Ingest includes parsing. Retained reads use a
-compiled loop over documents prepared in advance. Each workload uses its
-fastest measured external reader by wall time as the reference for all
-three metrics. Projection cut peak RSS by 43–50% at ingest and used
-8–16% more peak RSS for repeated reads.
+**[JSON](docs/JSON.md).** The host and guest projections read the same
+fields from the same 32 retained documents. One host call per document
+beat Jackson on all three metrics, with **9.5% lower peak RSS on Linux
+and 16.5% lower on macOS**. Compiling the field reads into the guest loop
+was faster and used 0.3% and 3.2% more peak RSS than Jackson, respectively.
+Ingest includes parsing and beat every measured external reader on all
+three metrics in every pair.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/linux-amd64/json-dark.svg">
-  <img alt="JSON typed projection compared with the fastest measured external reader for ingest and retained reads on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/json-light.svg">
+  <img alt="JSON ingest and retained host and guest projections compared with the fastest measured external reader on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/json-light.svg">
 </picture>
 
-**[HTTP/1](http/).** TruffleData resumes parsing as bytes arrive. The httparse
-driver starts again on each longer prefix. The benchmark covers the
-response head only and excludes network I/O and body transfer.
+**[HTTP/1](http/).** TruffleData resumes parsing and borrows its field
+index. The httparse driver reparses each prefix and returns an owned index.
+Both exclude network I/O and body transfer. TruffleData led on all three
+paired medians for all three inputs on both hosts. A Linux [24-pair repeat](benchmarks/results/http-buffered-20261229/#one-head-per-replay)
+confirmed the time and instruction leads and found peak RSS effectively
+tied. With [4,096 fragmented heads held at once](benchmarks/results/http-buffered-20261229/#holding-4096-independent-response-heads),
+optional index packing cut peak RSS by 8.9% versus our owning parser.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/http-dark.svg">
@@ -359,7 +369,7 @@ response head only and excludes network I/O and body transfer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/protobuf-dark.svg">
-  <img alt="Protobuf decode and typed reads on repeated and varied 4 KiB UTF-8 fields compared with protobuf-java on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/protobuf-light.svg">
+  <img alt="Protobuf decode and typed reads on ASCII, repeated and varied 4 KiB UTF-8 fields compared with protobuf-java on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/protobuf-light.svg">
 </picture>
 
 <picture>
@@ -369,7 +379,7 @@ response head only and excludes network I/O and body transfer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/json-dark.svg">
-  <img alt="JSON typed projection compared with the fastest measured external reader for ingest and retained reads on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/json-light.svg">
+  <img alt="JSON ingest and retained host and guest projections compared with the fastest measured external reader on macOS arm64" src="docs/images/myna-0.31.0/macos-arm64/json-light.svg">
 </picture>
 
 <picture>
