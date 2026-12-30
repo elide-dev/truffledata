@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 from fixed_work import summarize
-from plot_highlights import CASES, Capture, badge, cards, validate
+from plot_highlights import CASES, Capture, badge, cards, http_updates, render_platform, validate
 
 
 class HighlightTest(unittest.TestCase):
@@ -35,7 +36,6 @@ class HighlightTest(unittest.TestCase):
         self.samples = [record for row in rounds for record in row.values()]
 
     def test_retained_readers_stay_in_separate_rows(self):
-        from unittest.mock import Mock
         pb, http, js = (Mock() for _ in range(3))
         for c in (pb, http, js):
             c.panels.side_effect = lambda group, title, engine, *_: [(group, engine)] * 3
@@ -46,6 +46,7 @@ class HighlightTest(unittest.TestCase):
             ('json-generic-ingest', self.reader), ('json-generic-peak', host),
             ('json-generic-peak', self.reader)])
         self.assertEqual(pb.panels.call_args_list[0].args[0], 'text-ascii-4096-resident')
+        self.assertEqual([call.args[2] for call in http.panels.call_args_list], ['batch'] * 3)
 
     def test_one_control_and_paired_ratios(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -83,3 +84,50 @@ class HighlightTest(unittest.TestCase):
         self.summary['json-generic-peak'][self.reader]['jackson-tree']['ns_per_item']['td'] = 20
         with self.assertRaisesRegex(ValueError, 'Summary disagrees'):
             validate(self.manifest, self.samples, self.summary)
+
+
+class HttpUpdateTest(unittest.TestCase):
+    def setUp(self):
+        self.captures = {}
+        for platform in ('linux-amd64', 'macos-arm64'):
+            for suite in ('protobuf', 'json', 'http'):
+                revision, forks = ('new', 12) if suite == 'http' else ('base', 4)
+                m = dict(revision=revision, forks=forks, hostname=platform, cpu=12, cpuinfo='model name : AMD')
+                capture = Mock(manifest=m, measurements=[dict(revision=revision, paired_forks=forks)])
+                capture.panels.return_value = []
+                capture.summary = {'json-generic-peak': {}}
+                if suite == 'http':
+                    capture.summary = {g: {'batch': {'httparse': {}}, 'buffered': {'httparse': {}}}
+                                       for g in ('large-1821', 'large-32', 'large-8')}
+                self.captures[platform, suite] = capture
+        loader = patch('plot_highlights.Capture', side_effect=lambda path: self.captures[path.parts[-2:]])
+        loader.start()
+        self.addCleanup(loader.stop)
+
+    def test_http_only_uses_its_own_forks_and_reader(self):
+        with tempfile.TemporaryDirectory() as temp, patch('plot_highlights.render', lambda card, theme: card.source):
+            args = (Path('base'), Path(temp), 'linux-amd64', '2026-12-29', 'Myna')
+            with self.assertRaises(ValueError):
+                render_platform(*args)
+            update = http_updates(Path('new'))['linux-amd64']
+            render_platform(*args, update)
+            self.assertEqual([c.args[2] for c in update[0].panels.call_args_list], ['buffered'] * 3)
+            out = Path(temp) / 'linux-amd64'
+            for card in ('protobuf', 'json', 'planning', 'http'):
+                expected = 12 if card == 'http' else 4
+                self.assertIn(f'{expected} paired forks', (out / f'{card}-light.svg').read_text())
+            with patch.dict(update[0].manifest, cpu=7), self.assertRaises(ValueError):
+                render_platform(*args, update)
+
+    def test_http_update_requires_consistency(self):
+        for platform in ('linux-amd64', 'macos-arm64'):
+            for scores in self.captures[platform, 'http'].summary.values():
+                del scores['buffered']
+        self.assertEqual(http_updates(Path('new'))['linux-amd64'][1], 'batch')
+        http = self.captures['macos-arm64', 'http']
+        for key, value in [('revision', 'other'), ('forks', 4)]:
+            with patch.dict(http.manifest, {key: value}), self.assertRaises(ValueError):
+                http_updates(Path('new'))
+        del http.summary['large-8']['batch']['httparse']
+        with self.assertRaises(ValueError):
+            http_updates(Path('new'))

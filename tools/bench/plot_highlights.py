@@ -131,7 +131,7 @@ class Capture:
         return panels
 
 
-def cards(pb, http, js):
+def cards(pb, http, js, http_reader='batch'):
     yield pb, Card(
         'protobuf', 'Protobuf', 'Decoding 4 KiB of UTF-8',
         'Read a google.protobuf.Type message from resident input and consume the result through typed getters. '
@@ -141,15 +141,19 @@ def cards(pb, http, js):
         pb.panels('text-varied-4096-resident', 'Varied text', 'generated-host', 'TruffleData', 'message'),
         ['Repeated text uses an eight-byte block. Varied Unicode exercises the general decoder. '
          'The generated reader uses a schema-specific contract.', FOOTER], columns=3)
+    http_note = ('TruffleData resumes parsing. The httparse driver starts again on each longer prefix. '
+                 'Both receive the same bytes in the same sequence.')
+    if http_reader == 'buffered':
+        http_note = ('TruffleData resumes parsing with a borrowed index. The httparse driver reparses each '
+                     'prefix and builds an owned index on completion.')
     yield http, Card(
         'http', 'HTTP/1', 'The cost of parsing a fragmented response',
         'Parse the same 1,821-byte response head in one piece or in progressively smaller chunks. '
         'The measurement excludes networking and body processing.',
-        http.panels('large-1821', 'Intact head', 'batch', 'TruffleData', 'response head') +
-        http.panels('large-32', '32-byte chunks', 'batch', 'TruffleData', 'response head') +
-        http.panels('large-8', '8-byte chunks', 'batch', 'TruffleData', 'response head'),
-        ['TruffleData resumes parsing. The httparse driver starts again on each longer prefix. '
-         'Both receive the same bytes in the same sequence.', FOOTER], columns=3)
+        http.panels('large-1821', 'Intact head', http_reader, 'TruffleData', 'response head') +
+        http.panels('large-32', '32-byte chunks', http_reader, 'TruffleData', 'response head') +
+        http.panels('large-8', '8-byte chunks', http_reader, 'TruffleData', 'response head'),
+        [http_note, FOOTER], columns=3)
     host = 'simdjson-generic-projected-host'
     rows = js.panels('json-generic-ingest', 'Ingest and read', 'simdjson-generic-projected', 'TD projection', 'document')
     if host in js.summary['json-generic-peak']:
@@ -171,18 +175,41 @@ def cards(pb, http, js):
          'Build-time generation occurs before measurement.', FOOTER], columns=3)
 
 
-def render_platform(results, output, platform, measured, label):
-    captures = [Capture(results / platform / suite) for suite in ('protobuf', 'http', 'json')]
+def http_updates(root):
+    """A separate HTTP campaign must use one reader and revision across both hosts."""
+    if root is None:
+        return {}
+    captures = {platform: Capture(root / platform / 'http') for platform in PLATFORMS}
+    campaigns = set()
+    for capture in captures.values():
+        for group in ('large-1821', 'large-32', 'large-8'):
+            candidates = capture.summary.get(group, {})
+            reader = 'buffered' if 'buffered' in candidates else 'batch'
+            if 'httparse' not in candidates.get(reader, {}):
+                raise ValueError(f'Missing {reader} and httparse comparison for {group}')
+            campaigns.add((capture.manifest['revision'], capture.manifest['forks'], reader))
+    if len(campaigns) != 1:
+        raise ValueError('Inconsistent HTTP revision, fork count or reader')
+    _, _, reader = campaigns.pop()
+    return {platform: (capture, reader) for platform, capture in captures.items()}
+
+
+def render_platform(results, output, platform, measured, label, http_update=None):
+    base = results / platform
+    http, reader = http_update or (Capture(base / 'http'), 'batch')
+    captures = [Capture(base / 'protobuf'), http, Capture(base / 'json')]
     manifests = [capture.manifest for capture in captures]
+    primary = manifests if http_update is None else (manifests[0], manifests[2])
     cpu_key = 'model name' if platform == 'linux-amd64' else 'machdep.cpu.brand_string'
     models = [line.split(':', 1)[1].strip() for m in manifests
               for line in m['cpuinfo'].splitlines() if line.startswith(cpu_key)]
     if (len(models) != len(manifests) or len(set(models)) != 1
-            or len({(m['hostname'], m['revision'], m.get('cpu'), m['forks']) for m in manifests}) != 1):
+            or len({(m['hostname'], m.get('cpu')) for m in manifests}) != 1
+            or len({(m['revision'], m['forks']) for m in primary}) != 1):
         raise ValueError(f'Inconsistent platform, CPU, host, revision or fork count for {platform}')
     folder = output / platform
     folder.mkdir(parents=True, exist_ok=True)
-    for capture, card in cards(*captures):
+    for capture, card in cards(*captures, http_reader=reader):
         card.eyebrow += '   /   ' + PLATFORMS[platform]
         card.source = (f'Native Image  ·  {label}  ·  {PLATFORMS[platform]}  ·  {models[0]}  ·  '
                        f'{capture.manifest["forks"]} paired forks per case  ·  {measured}')
@@ -199,9 +226,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('results', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--http-results', type=Path, help='Separate results root with <platform>/http captures')
     parser.add_argument('--measured', required=True, type=datetime.date.fromisoformat)
     parser.add_argument('--label', required=True)
     args = parser.parse_args()
     os.environ['SOURCE_DATE_EPOCH'] = str(calendar.timegm(args.measured.timetuple()))
+    updates = http_updates(args.http_results)
     for platform in PLATFORMS:
-        render_platform(args.results, args.output, platform, args.measured, args.label)
+        render_platform(args.results, args.output, platform, args.measured, args.label, updates.get(platform))
