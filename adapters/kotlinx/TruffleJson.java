@@ -1,12 +1,22 @@
 package dev.elide.truffledata.kotlinx;
 
 import dev.elide.truffledata.json.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Objects;
 import kotlinx.serialization.*;
 import kotlinx.serialization.descriptors.*;
 import kotlinx.serialization.encoding.*;
+import kotlinx.serialization.json.*;
+import kotlinx.serialization.json.JsonDecoder;
 import kotlinx.serialization.modules.SerializersModule;
 import kotlinx.serialization.modules.SerializersModuleBuildersKt;
 import org.jspecify.annotations.NullMarked;
@@ -14,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Strict JSON for generated kotlinx serializers. Immutable and shareable across workers. */
 @NullMarked
-public final class TruffleJson implements StringFormat {
+public final class TruffleJson implements StringFormat, BinaryFormat {
   public static final TruffleJson Default =
       new TruffleJson(SerializersModuleBuildersKt.EmptySerializersModule(), false, false);
 
@@ -28,11 +38,40 @@ public final class TruffleJson implements StringFormat {
   private final SerializersModule module;
   private final boolean ignoreUnknownKeys;
   private final boolean encodeDefaults;
+  private final Json json;
+  private final JsonConfiguration config;
+  private final JsonCodec.ReadOptions syntax;
+  private final boolean relaxed;
 
   public TruffleJson(SerializersModule module, boolean ignoreUnknownKeys, boolean encodeDefaults) {
-    this.module = Objects.requireNonNull(module);
-    this.ignoreUnknownKeys = ignoreUnknownKeys;
-    this.encodeDefaults = encodeDefaults;
+    this(
+        JsonKt.Json(
+            Json.Default,
+            builder -> {
+              builder.setSerializersModule(module);
+              builder.setIgnoreUnknownKeys(ignoreUnknownKeys);
+              builder.setEncodeDefaults(encodeDefaults);
+              return kotlin.Unit.INSTANCE;
+            }));
+  }
+
+  /** Use a Kotlin Json builder for configuration and JSON-specific serializer contracts. */
+  public TruffleJson(Json json) {
+    this.json = json;
+    module = json.getSerializersModule();
+    config = json.getConfiguration();
+    ignoreUnknownKeys = config.getIgnoreUnknownKeys();
+    encodeDefaults = config.getEncodeDefaults();
+    syntax =
+        new JsonCodec.ReadOptions(
+            config.getAllowComments(), config.getAllowTrailingComma(), config.isLenient());
+    relaxed = !syntax.equals(JsonCodec.ReadOptions.STRICT);
+    if (config.getNamingStrategy() != null
+        || config.getAllowStructuredMapKeys()
+        || config.getAllowSpecialFloatingPointValues()
+        || config.getCoerceInputValues()
+        || config.getClassDiscriminatorMode() == ClassDiscriminatorMode.ALL_JSON_OBJECTS)
+      throw new IllegalArgumentException("Unsupported TruffleJson configuration");
   }
 
   @Override
@@ -41,38 +80,50 @@ public final class TruffleJson implements StringFormat {
   }
 
   @Override
-  public <T> T decodeFromString(DeserializationStrategy<? extends T> strategy, String input) {
-    return read(strategy, JsonCodec.reader(input));
+  public <T extends @Nullable Object> T decodeFromString(
+      DeserializationStrategy<? extends T> strategy, String input) {
+    return read(strategy, JsonCodec.reader(input, syntax));
   }
 
   /** Decode UTF-8 using the build-selected backend. */
-  public <T> T decodeFromByteArray(DeserializationStrategy<? extends T> strategy, byte[] input) {
+  @Override
+  public <T extends @Nullable Object> T decodeFromByteArray(
+      DeserializationStrategy<? extends T> strategy, byte[] input) {
+    if (relaxed) {
+      try {
+        return read(strategy, JsonCodec.reader(input, syntax));
+      } catch (IllegalArgumentException e) {
+        throw failure(e);
+      }
+    }
     try (JsonInput document = JsonInput.open(input, 0, input.length)) {
       return read(strategy, document.reader());
     } catch (IllegalArgumentException e) {
-      throw failure(e);
+      throw byteFailure(input, e);
     }
   }
 
   /** Reuse a worker's native session without moving its tape or retaining its input. */
-  public <T> T decodeFromByteArray(
+  public <T extends @Nullable Object> T decodeFromByteArray(
       DeserializationStrategy<? extends T> strategy, byte[] input, JsonSession session) {
+    if (relaxed) throw new SerializationException("A native session requires strict JSON");
     try {
       return JsonCodec.withReader(session, input, reader -> read(strategy, reader));
     } catch (IllegalArgumentException e) {
-      throw failure(e);
+      throw byteFailure(input, e);
     }
   }
 
   /** Read an already parsed document. The caller owns the message. */
-  public <T> T decodeFromMessage(
+  public <T extends @Nullable Object> T decodeFromMessage(
       DeserializationStrategy<? extends T> strategy, JsonMessage message) {
     return read(strategy, JsonCodec.reader(message));
   }
 
-  private <T> T read(DeserializationStrategy<? extends T> strategy, JsonReader reader) {
+  private <T extends @Nullable Object> T read(
+      DeserializationStrategy<? extends T> strategy, JsonReader reader) {
     try {
-      T result = strategy.deserialize(new Input(reader));
+      T result = new Input(reader).decodeSerializableValue(strategy);
       reader.finish();
       return result;
     } catch (IllegalArgumentException e) {
@@ -81,20 +132,73 @@ public final class TruffleJson implements StringFormat {
   }
 
   @Override
-  public <T> String encodeToString(SerializationStrategy<? super T> strategy, T value) {
+  public <T extends @Nullable Object> String encodeToString(
+      SerializationStrategy<? super T> strategy, T value) {
     try {
       Output output = new Output(shape);
-      strategy.serialize(output, value);
+      output.encodeSerializableValue(strategy, value);
       return output.finish();
     } catch (IllegalArgumentException e) {
       throw failure(e);
     }
   }
 
+  public JsonElement parseToJsonElement(String input) {
+    return decodeFromString(JsonElement.Companion.serializer(), input);
+  }
+
+  public <T extends @Nullable Object> JsonElement encodeToJsonElement(
+      SerializationStrategy<? super T> strategy, T value) {
+    return json.encodeToJsonElement(strategy, value);
+  }
+
+  public <T extends @Nullable Object> T decodeFromJsonElement(
+      DeserializationStrategy<? extends T> strategy, JsonElement tree) {
+    return json.decodeFromJsonElement(strategy, tree);
+  }
+
+  @Override
+  public <T extends @Nullable Object> byte[] encodeToByteArray(
+      SerializationStrategy<? super T> strategy, T value) {
+    return encodeToString(strategy, value).getBytes(StandardCharsets.UTF_8);
+  }
+
+  /** Buffer one bounded UTF-8 document. The stream remains caller-owned. */
+  public <T extends @Nullable Object> T decodeFromStream(
+      DeserializationStrategy<? extends T> strategy, InputStream stream) throws IOException {
+    int limit = 64 * 1024 * 1024;
+    byte[] bytes = stream.readNBytes(limit + 1);
+    if (bytes.length > limit) throw new SerializationException("JSON input exceeds 64 MiB");
+    return decodeFromByteArray(strategy, bytes);
+  }
+
+  public <T extends @Nullable Object> void encodeToStream(
+      SerializationStrategy<? super T> strategy, T value, OutputStream stream) throws IOException {
+    stream.write(encodeToByteArray(strategy, value));
+  }
+
+  // The native parser reports a status code. Recover a position on malformed input
+  // without retrying a serializer or bypassing a native resource limit.
+  private static SerializationException byteFailure(byte[] input, IllegalArgumentException error) {
+    if (!(error instanceof SerializationException)
+        && input.length <= 64 * 1024 * 1024
+        && (input.length == 0
+            || String.valueOf(error.getMessage()).startsWith("Invalid JSON input or contract"))) {
+      try {
+        JsonReader diagnostic = JsonCodec.reader(input, 0, input.length);
+        diagnostic.skipValue();
+        diagnostic.finish();
+      } catch (IllegalArgumentException syntax) {
+        return new SerializationException("Invalid JSON: " + syntax.getMessage(), error);
+      }
+    }
+    return failure(error);
+  }
+
   private static SerializationException failure(IllegalArgumentException e) {
     return e instanceof SerializationException s
         ? s
-        : new SerializationException("Invalid JSON", e);
+        : new SerializationException("Invalid JSON: " + e.getMessage(), e);
   }
 
   private static void checkKind(SerialDescriptor descriptor) {
@@ -108,7 +212,109 @@ public final class TruffleJson implements StringFormat {
     }
   }
 
-  private final class Input extends AbstractDecoder {
+  private int lookup(SerialDescriptor descriptor, String name) {
+    int field = descriptor.getElementIndex(name);
+    if (field != CompositeDecoder.UNKNOWN_NAME || !config.getUseAlternativeNames()) return field;
+    for (int i = 0; i < descriptor.getElementsCount(); i++) {
+      for (var annotation : descriptor.getElementAnnotations(i)) {
+        if (annotation instanceof JsonNames aliases) {
+          for (String alias : aliases.names()) {
+            if (!name.equals(alias)) continue;
+            if (field >= 0 && field != i)
+              throw new SerializationException("Ambiguous JSON alias " + name);
+            field = i;
+          }
+        }
+      }
+    }
+    return field;
+  }
+
+  private int enumIndex(SerialDescriptor descriptor, String name) {
+    if (!config.getDecodeEnumsCaseInsensitive()) return lookup(descriptor, name);
+    String folded = name.toLowerCase(Locale.ROOT);
+    int match = CompositeDecoder.UNKNOWN_NAME;
+    for (int i = 0; i < descriptor.getElementsCount(); i++) {
+      boolean matches = descriptor.getElementName(i).toLowerCase(Locale.ROOT).equals(folded);
+      if (config.getUseAlternativeNames()) {
+        for (var annotation : descriptor.getElementAnnotations(i)) {
+          if (annotation instanceof JsonNames aliases) {
+            for (String alias : aliases.names())
+              matches |= alias.toLowerCase(Locale.ROOT).equals(folded);
+          }
+        }
+      }
+      if (matches) {
+        if (match >= 0) throw new SerializationException("Ambiguous enum value " + name);
+        match = i;
+      }
+    }
+    return match;
+  }
+
+  private static boolean unsigned(SerialDescriptor descriptor) {
+    return descriptor.isInline()
+        && switch (descriptor.getSerialName()) {
+          case "kotlin.UByte", "kotlin.UShort", "kotlin.UInt", "kotlin.ULong" -> true;
+          default -> false;
+        };
+  }
+
+  private static JsonElement tree(JsonReader reader, int depth) {
+    if (depth >= 128
+        && (reader.peek() == JsonReader.Token.BEGIN_OBJECT
+            || reader.peek() == JsonReader.Token.BEGIN_ARRAY))
+      throw new SerializationException("JSON tree nesting limit exceeded");
+    return switch (reader.peek()) {
+      case BEGIN_OBJECT -> {
+        reader.beginObject();
+        var fields = new LinkedHashMap<String, JsonElement>();
+        while (reader.hasNext()) fields.put(reader.nextName(), tree(reader, depth + 1));
+        reader.endObject();
+        yield new JsonObject(fields);
+      }
+      case BEGIN_ARRAY -> {
+        reader.beginArray();
+        var items = new ArrayList<JsonElement>();
+        while (reader.hasNext()) items.add(tree(reader, depth + 1));
+        reader.endArray();
+        yield new JsonArray(items);
+      }
+      case NULL -> {
+        reader.nextNull();
+        yield JsonNull.INSTANCE;
+      }
+      case NUMBER -> JsonElementKt.JsonUnquotedLiteral(reader.nextNumber());
+      case BOOLEAN -> JsonElementKt.JsonPrimitive(reader.nextBoolean());
+      case STRING -> JsonElementKt.JsonPrimitive(reader.nextString());
+      default -> throw new SerializationException("Expected JSON value");
+    };
+  }
+
+  private final class Input extends AbstractDecoder implements JsonDecoder {
+    private @Nullable BitSet seen;
+    private int missing;
+    private boolean implicitNull;
+
+    @Override
+    public Json getJson() {
+      return json;
+    }
+
+    @Override
+    public JsonElement decodeJsonElement() {
+      return tree(reader, 0);
+    }
+
+    @Override
+    public <T extends @Nullable Object> T decodeSerializableValue(
+        DeserializationStrategy<? extends T> strategy) {
+      if (strategy instanceof SealedClassSerializer<?>
+          || strategy instanceof PolymorphicSerializer<?>)
+        return json.decodeFromJsonElement(strategy, decodeJsonElement());
+      return strategy.deserialize(this);
+    }
+
     private final JsonReader reader;
     private int index;
     private @Nullable Input child;
@@ -130,6 +336,12 @@ public final class TruffleJson implements StringFormat {
       Input next = child;
       if (next == null) child = next = new Input(reader);
       next.index = 0;
+      next.implicitNull = false;
+      next.missing = 0;
+      next.seen =
+          !config.getExplicitNulls() && descriptor.getKind() == StructureKind.CLASS.INSTANCE
+              ? new BitSet(descriptor.getElementsCount())
+              : null;
       return next;
     }
 
@@ -140,14 +352,31 @@ public final class TruffleJson implements StringFormat {
         return reader.hasNext() ? index++ : DECODE_DONE;
       while (true) {
         String name = reader.tryName();
-        if (name == null) return DECODE_DONE;
+        if (name == null) {
+          while (seen != null && missing < descriptor.getElementsCount()) {
+            int slot = missing++;
+            if (!seen.get(slot)
+                && !descriptor.isElementOptional(slot)
+                && descriptor.getElementDescriptor(slot).isNullable()) {
+              implicitNull = true;
+              return slot;
+            }
+          }
+          return DECODE_DONE;
+        }
         int field =
             index < descriptor.getElementsCount() && descriptor.getElementName(index).equals(name)
                 ? index
-                : descriptor.getElementIndex(name);
-        if (field >= 0) index = field + 1;
+                : lookup(descriptor, name);
+        if (field >= 0) {
+          index = field + 1;
+          if (seen != null) seen.set(field);
+        }
         if (field != UNKNOWN_NAME) return field;
-        if (!ignoreUnknownKeys) throw new SerializationException("Unknown key " + name);
+        if (!ignoreUnknownKeys
+            && descriptor.getAnnotations().stream()
+                .noneMatch(JsonIgnoreUnknownKeys.class::isInstance))
+          throw new SerializationException("Unknown key " + name);
         reader.skipValue();
       }
     }
@@ -160,17 +389,58 @@ public final class TruffleJson implements StringFormat {
 
     @Override
     public Decoder decodeInline(SerialDescriptor descriptor) {
-      throw new SerializationException("Unsupported inline type " + descriptor.getSerialName());
+      if (!unsigned(descriptor)) return this;
+      // The compiler uses signed storage for unsigned value classes. Keep the
+      // conversion local to this scalar, including when nested inside another inline class.
+      return new AbstractDecoder() {
+        @Override
+        public SerializersModule getSerializersModule() {
+          return module;
+        }
+
+        @Override
+        public int decodeElementIndex(SerialDescriptor ignored) {
+          throw new SerializationException("Expected unsigned scalar");
+        }
+
+        private int narrow(int max) {
+          int value = Integer.parseInt(reader.nextNumber());
+          if (value < 0 || value > max)
+            throw new SerializationException("Unsigned integer overflow");
+          return value;
+        }
+
+        @Override
+        public byte decodeByte() {
+          return (byte) narrow(255);
+        }
+
+        @Override
+        public short decodeShort() {
+          return (short) narrow(65535);
+        }
+
+        @Override
+        public int decodeInt() {
+          return Integer.parseUnsignedInt(reader.nextNumber());
+        }
+
+        @Override
+        public long decodeLong() {
+          return Long.parseUnsignedLong(reader.nextNumber());
+        }
+      };
     }
 
     @Override
     public boolean decodeNotNullMark() {
-      return reader.peek() != JsonReader.Token.NULL;
+      return !implicitNull && reader.peek() != JsonReader.Token.NULL;
     }
 
     @Override
     public @Nullable Void decodeNull() {
-      reader.nextNull();
+      if (!implicitNull) reader.nextNull();
+      implicitNull = false;
       return null;
     }
 
@@ -215,6 +485,11 @@ public final class TruffleJson implements StringFormat {
 
     @Override
     public String decodeString() {
+      if (syntax.unquoted()) {
+        if (reader.peek() == JsonReader.Token.NUMBER) return reader.nextNumber();
+        if (reader.peek() == JsonReader.Token.BOOLEAN)
+          return Boolean.toString(reader.nextBoolean());
+      }
       String value = reader.tryString();
       return value != null ? value : reader.nextName();
     }
@@ -229,7 +504,7 @@ public final class TruffleJson implements StringFormat {
     @Override
     public int decodeEnum(SerialDescriptor descriptor) {
       String name = reader.nextString();
-      int ordinal = descriptor.getElementIndex(name);
+      int ordinal = enumIndex(descriptor, name);
       if (ordinal == UNKNOWN_NAME) throw new SerializationException("Unknown enum value " + name);
       return ordinal;
     }
@@ -253,7 +528,60 @@ public final class TruffleJson implements StringFormat {
     }
   }
 
-  private final class Output extends AbstractEncoder {
+  private JsonWriter writer() {
+    return new JsonWriter(
+        OUTPUT_OPTIONS, config.getPrettyPrint() ? config.getPrettyPrintIndent() : null);
+  }
+
+  private final class Output extends AbstractEncoder implements JsonEncoder {
+    @Override
+    public Json getJson() {
+      return json;
+    }
+
+    @Override
+    public <T extends @Nullable Object> void encodeSerializableValue(
+        SerializationStrategy<? super T> strategy, T value) {
+      if (value instanceof JsonElement element
+          && (strategy == JsonElement.Companion.serializer()
+              || strategy == JsonPrimitive.Companion.serializer()
+              || strategy == JsonArray.Companion.serializer()
+              || strategy == JsonObject.Companion.serializer())) encodeJsonElement(element);
+      else if (strategy instanceof SealedClassSerializer<?>
+          || strategy instanceof PolymorphicSerializer<?>)
+        encodeJsonElement(json.encodeToJsonElement(strategy, value));
+      else strategy.serialize(this, value);
+    }
+
+    @Override
+    public void encodeJsonElement(JsonElement element) {
+      if (writer == null) writer = replay(Objects.requireNonNull(plan));
+      recording = null;
+      writeTree(writer, element);
+    }
+
+    private void writeTree(JsonWriter out, JsonElement element) {
+      if (element instanceof JsonObject object) {
+        out.beginObject();
+        for (var entry : object.entrySet()) {
+          out.name(entry.getKey());
+          writeTree(out, entry.getValue());
+        }
+        out.endObject();
+      } else if (element instanceof JsonArray array) {
+        out.beginArray();
+        for (var item : array) writeTree(out, item);
+        out.endArray();
+      } else if (element instanceof JsonNull) out.value(null);
+      else {
+        JsonPrimitive primitive = (JsonPrimitive) element;
+        String text = primitive.getContent();
+        if (primitive.isString()) out.value(text);
+        else if (text.equals("true") || text.equals("false")) out.value(Boolean.valueOf(text));
+        else out.number(text);
+      }
+    }
+
     private boolean key;
     private final @Nullable Shape plan;
     private int index, field, count;
@@ -266,7 +594,7 @@ public final class TruffleJson implements StringFormat {
       this.plan = plan;
       values = new Object[plan == null ? 0 : plan.parts.length - 1];
       if (plan == null) {
-        writer = new JsonWriter(OUTPUT_OPTIONS);
+        writer = writer();
         recording = new char[MAX_EVENTS];
         names = new String[MAX_FIELDS];
       }
@@ -313,7 +641,7 @@ public final class TruffleJson implements StringFormat {
     }
 
     private JsonWriter replay(Shape layout) {
-      JsonWriter fallback = new JsonWriter(OUTPUT_OPTIONS);
+      JsonWriter fallback = writer();
       int f = 0, v = 0;
       for (int i = 0; i < index; i++) {
         char op = layout.events[i];
@@ -325,7 +653,7 @@ public final class TruffleJson implements StringFormat {
     // JsonWriter has already checked depth, duplicates, keys and structure. Re-emit
     // just the syntax with JSON null placeholders, then split at those known offsets.
     private void learn(char[] ops) {
-      JsonWriter syntax = new JsonWriter(OUTPUT_OPTIONS);
+      JsonWriter syntax = writer();
       byte[][] parts = new byte[count + 1][];
       int[] cuts = new int[count + 1];
       int f = 0, v = 0;
@@ -421,31 +749,60 @@ public final class TruffleJson implements StringFormat {
     }
 
     @Override
-    public <T> void encodeSerializableElement(
+    public <T extends @Nullable Object> void encodeSerializableElement(
         SerialDescriptor descriptor,
         int index,
         SerializationStrategy<? super T> serializer,
         T value) {
       encodeElement(descriptor, index);
       if (serializer == STRING) encodeString((String) value);
-      else serializer.serialize(this, value);
+      else encodeSerializableValue(serializer, value);
     }
 
     @Override
-    public <T> void encodeNullableSerializableElement(
+    public <T extends @Nullable Object> void encodeNullableSerializableElement(
         SerialDescriptor descriptor,
         int index,
         SerializationStrategy<? super T> serializer,
         @Nullable T value) {
+      if (value == null
+          && !config.getExplicitNulls()
+          && descriptor.getKind() == StructureKind.CLASS.INSTANCE) return;
       encodeElement(descriptor, index);
       if (value == null) encodeNullableSerializableValue(serializer, value);
       else if (serializer == STRING) encodeString((String) value);
-      else serializer.serialize(this, value);
+      else encodeSerializableValue(serializer, value);
     }
 
     @Override
     public Encoder encodeInline(SerialDescriptor descriptor) {
-      throw new SerializationException("Unsupported inline type " + descriptor.getSerialName());
+      if (!unsigned(descriptor)) return this;
+      return new AbstractEncoder() {
+        @Override
+        public SerializersModule getSerializersModule() {
+          return module;
+        }
+
+        @Override
+        public void encodeByte(byte value) {
+          event(VALUE, Byte.toUnsignedInt(value));
+        }
+
+        @Override
+        public void encodeShort(short value) {
+          event(VALUE, Short.toUnsignedInt(value));
+        }
+
+        @Override
+        public void encodeInt(int value) {
+          event(VALUE, Integer.toUnsignedLong(value));
+        }
+
+        @Override
+        public void encodeLong(long value) {
+          event(VALUE, value < 0 ? new BigInteger(Long.toUnsignedString(value)) : value);
+        }
+      };
     }
 
     @Override

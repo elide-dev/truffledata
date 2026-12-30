@@ -24,11 +24,49 @@ val text = json.encodeToString(codec, item)
 val again = json.decodeFromString(codec, text)
 ```
 
-The format implements `StringFormat` against kotlinx.serialization core 1.9.0. Use explicit generated serializer references in native applications to keep lookup static. Nested objects, signed primitives, finite floating point, characters, enums, lists, string-keyed maps, nullable fields, defaults and serial names are supported. The default rejects unknown keys and omits defaults. Pass a serializers module and the two booleans in order to configure them, for example `TruffleJson(module, true, false)` skips unknown values. Generated serializers handle required fields. Duplicate names reach the serializer in order.
+The adapter implements `StringFormat` and `BinaryFormat` and depends on kotlinx.serialization core and JSON 1.9.0. Use explicit serializer references for static lookup in native applications. The default rejects unknown keys and omits defaults. The original constructor still works, for example `TruffleJson(module, true, false)` skips unknown values. For more options, pass a configured `kotlinx.serialization.json.Json`.
 
-Use the upstream format for code requiring the concrete `kotlinx.serialization.json.Json` type, JsonElement, JSON-specific serializers, polymorphic discriminators or inline and unsigned types. Error messages and numeric coercions differ. Kotlin writes use the Java JSON writer with a depth limit of 128. Strings are decoded directly in Java.
+```kotlin
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+val manifests = TruffleJson(kotlinx.serialization.json.Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    prettyPrint = true
+    allowComments = true
+    allowTrailingComma = true
+})
 
-Each format can learn one compact output layout from a successful write. It keeps at most 512 serializer events and 256 field names, including string map keys of up to 64 UTF-16 units. Later writes compare every event and name, then emit fresh scalar values. Changed shapes, escaping, unsupported scalars and output beyond 2 KiB go through the checked writer without invoking the serializer twice. Use separate format instances when field names must remain isolated.
+val tree = manifests.parseToJsonElement(text)
+val model = manifests.decodeFromJsonElement(Item.serializer(), tree)
+val updated = manifests.encodeToJsonElement(Item.serializer(), model)
+manifests.encodeToStream(Item.serializer(), model, outputStream)
+```
+
+- TruffleData reads and writes JSON syntax. The adapter implements `JsonEncoder` and `JsonDecoder` for custom serializers and `JsonElement` fields. It uses kotlinx's in-memory tree conversion for typed tree calls and polymorphic subtrees. Sealed and registered polymorphic types support the default `type`, `classDiscriminator`, `@JsonClassDiscriminator` write-side `ClassDiscriminatorMode.NONE` and `useArrayPolymorphism`. Reading a polymorphic value still needs a way to identify its concrete type.
+- Direct model reads deliver duplicate names in order. A tree keeps the last value per name. `@JsonNames` aliases apply on read, with primary names taking precedence. `decodeEnumsCaseInsensitive` also applies to enum aliases. Ambiguous matches fail. `@JsonIgnoreUnknownKeys` affects only the annotated class. Generated serializers enforce required fields and defaults. With `explicitNulls = false`, null object properties are omitted and missing required nullable fields become null. List and map values retain nulls. Use `Item.serializer().nullable` from `kotlinx.serialization.builtins` for nullable roots.
+- Pretty output uses four spaces by default and accepts `prettyPrintIndent`. Compact and pretty output keep empty containers on one line. Output and parsed trees have a depth limit of 128.
+- Strict text reads reject raw control characters, unpaired surrogates even in skipped fields and quoted numbers for numeric fields. Text syntax errors report a UTF-16 offset. Malformed UTF-8 reports a byte offset. Comments, trailing commas and unquoted strings (`isLenient`) are independent opt-ins. Relaxed inputs use the Java text reader. Explicit native sessions require strict syntax.
+- `decodeFromStream` buffers one UTF-8 document up to 64 MiB before byte decoding. `encodeToByteArray` and `encodeToStream` buffer the encoded result. Neither stream method closes the caller's stream.
+- Direct model support includes nested objects, value classes, signed and unsigned integers, finite floats, characters, enums, lists and string-keyed maps. Use upstream JSON for structured keys, naming strategies, special floats, coercion or discriminators on all objects.
+
+Each format can learn one output layout from a successful write. It keeps at most 512 serializer events and 256 field names, including string map keys of up to 64 UTF-16 units. Later writes compare every event and name, then emit fresh scalar values. Changed shapes, escaping, unsupported scalars and output beyond 2 KiB go through the checked writer without invoking the serializer twice. Use separate format instances when field names must remain isolated.
+
+### Generate a typed JSON reader with KSP
+
+Build the experimental processor with `bazel build //adapters/ksp`. Add the resulting `bazel-bin/adapters/ksp/ksp.jar` to the KSP processor path alongside the usual Kotlin serialization compiler plugin. For example, in a Gradle JVM project with KSP and Kotlin serialization enabled, use `ksp(files("path/to/ksp.jar"))`. Keep the processor off the application runtime classpath. The processor is a repository build target. It has no separate Maven publication.
+
+For the `Item` above, KSP generates `ItemJsonPlan.PLAN` and an internal worker in the model package. Include generated resources so Native Image sees the initialization metadata. The immutable [static plan](STATIC_PLANS.md#json-schema) lives in the image heap. Bind once per worker thread and close on that thread. Each decode closes the typed row after the Kotlin serializer constructs the model.
+
+```kotlin
+// JVM with an open JsonJvm decoder. Use ItemJsonPlan.bind() for static Native Image.
+ItemJsonPlan.bind(decoder).use { worker ->
+    for (document in documents) {
+        consume(worker.decodeFromByteArray(document))
+    }
+}
+```
+
+This is an explicit closed-schema byte reader. Each bind checks the generated field order, names, scalar types, nullability and optionality against the serializer before allocating a native handle. The reader rejects unknown and duplicate keys. It supports top-level non-generic serializable data classes with 1–64 constructor properties of type `String`, `Boolean`, `Byte`, `Short`, `Int`, `Long` or `Double`, including nullability, defaults and `@SerialName`. Models with aliases, custom serialization, collections or nested fields should use the ordinary adapter. The processor leaves existing serializer calls unchanged. See the [Bazel consumer](../adapters/tests/BUILD.bazel) and [worker tests](../adapters/tests/Plans.kt).
 
 ## Jackson 2
 
@@ -80,8 +118,8 @@ Use binary class names, quoting dollar signs in nested types. The record feature
 
 For repeated reads, open a [JSON session](JSON.md) per worker at runtime. Use `JsonSession.open()` in an image linked with the JSON archive or `JsonJvm.openSession(library, JsonLimits.DEFAULT)` with the JVM FFM artifact. Pass it to `json.decodeFromByteArray(codec, bytes, session)` or `new TruffleJsonFactory(session)`. Kotlin reads within a scoped borrow. Jackson transfers each tape to its parser so that early close and nested reads have independent ownership. The caller owns the JSON session. Keep session-backed mappers on that worker. The session overloads call the selected backend directly and do not require JsonInputFeature.
 
-Native paths reuse TruffleData's generated Myna bindings, ABI verification and existing limits. The default native JSON limit is 64 MiB of input and depth 128. The Java text reader allows depth 1024. Existing opt-in cells flags retain their defaults. These are generic readers, with no automatic translation of serializer metadata into closed [static plans](STATIC_PLANS.md). See the [paired codec measurements](../benchmarks/results/adapters-20261229-optimized/README.md) for the individual workload results.
+Native paths reuse TruffleData's generated Myna bindings, ABI verification and existing limits. The default native JSON limit is 64 MiB of input and depth 128. The Java text reader allows depth 1024. Existing opt-in cells flags retain their defaults. The Kotlin KSP reader is opt-in. See the [paired codec measurements](../benchmarks/results/adapters-20261229-optimized/README.md) for the individual workload results.
 
 ## Checks
 
-Run `bazel test //adapters/tests:jvm //adapters/tests:native_test` for both runtime paths. The [native target](../adapters/tests/BUILD.bazel) shows static linkage and feature selection. The [runtime benchmark harness](../benchmarks/adapters/README.md) includes a smoke mode with stock library comparisons. The [generated Kotlin consumer](../adapters/tests/Generated.kt) can also be compiled with the Kotlin serialization compiler plugin and the adapter's runtime classpath and run as `GeneratedKt`.
+Run `bazel test //adapters/tests:jvm //adapters/tests:generated //adapters/tests:typed //adapters/tests:native_test` for both runtime paths. The [native target](../adapters/tests/BUILD.bazel) shows static linkage and feature selection. The [runtime benchmark harness](../benchmarks/adapters/README.md) includes a smoke mode with stock library comparisons. The [generated Kotlin consumer](../adapters/tests/Generated.kt) can also be compiled with the Kotlin serialization compiler plugin and the adapter's runtime classpath and run as `GeneratedKt`.

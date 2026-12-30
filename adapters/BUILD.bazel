@@ -1,22 +1,38 @@
-load("@rules_java//java:defs.bzl", "java_import")
+load("@rules_java//java:defs.bzl", "java_library")
 load("//bazel:java.bzl", "data_java_library")
+load(":kotlin.bzl", "kotlin_import")
 
-java_import(
+[kotlin_import(
+    name = name,
+    jar = "@" + name + "//file",
+) for name in [
+    "adapter_json",
+    "cbor_test_core",
+    "cbor_test_std",
+]]
+
+java_library(
     name = "serialization",
-    jars = [
-        "@cbor_test_core//file",
-        "@cbor_test_std//file",
-    ],
     visibility = ["//visibility:public"],
+    exports = [
+        ":adapter_json",
+        ":cbor_test_core",
+        ":cbor_test_std",
+    ],
 )
 
 data_java_library(
     name = "kotlinx",
-    srcs = ["kotlinx/TruffleJson.java"],
+    srcs = [
+        "kotlinx/RecordDecoder.java",
+        "kotlinx/TruffleJson.java",
+    ],
     visibility = ["//visibility:public"],
     deps = [
         ":serialization",
+        "//core",
         "//json",
+        "//tape",
     ],
 )
 

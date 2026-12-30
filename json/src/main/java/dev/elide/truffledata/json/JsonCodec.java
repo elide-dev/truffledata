@@ -9,8 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -19,9 +17,9 @@ import org.jspecify.annotations.Nullable;
  * SurrogatePolicy#PRESERVE_UNPAIRED_CODE_UNITS}, {@link DuplicateKeyPolicy#REJECT}, configurable
  * {@code maxDepth}, and deterministic compact or indented output across JVM and Native Image.
  *
- * <p>Decoded trees consist exclusively of immutable {@code Map<String, Object>} (insertion-ordered),
- * immutable {@code List<Object>}, {@link String}, {@link BigDecimal}, {@link Boolean}, and {@code
- * null}. Arbitrary reflective object binding is never performed.
+ * <p>Decoded trees consist exclusively of immutable {@code Map<String, Object>}
+ * (insertion-ordered), immutable {@code List<Object>}, {@link String}, {@link BigDecimal}, {@link
+ * Boolean}, and {@code null}. Arbitrary reflective object binding is never performed.
  */
 public final class JsonCodec {
   private static final char[] HEX = "0123456789abcdef".toCharArray();
@@ -58,6 +56,19 @@ public final class JsonCodec {
     return new TextJsonReader(Objects.requireNonNull(json), STREAM_OPTIONS);
   }
 
+  /** Independently opt into extensions for hand-edited documents. */
+  public record ReadOptions(boolean comments, boolean trailingComma, boolean unquoted) {
+    public static final ReadOptions STRICT = new ReadOptions(false, false, false);
+  }
+
+  public static JsonReader reader(String json, ReadOptions options) {
+    return new TextJsonReader(json, STREAM_OPTIONS, options);
+  }
+
+  public static JsonReader reader(byte[] utf8, ReadOptions options) {
+    return reader(decodeUtf8Strict(ByteBuffer.wrap(utf8)), options);
+  }
+
   /** Strict UTF-8 cursor for callers without a native session. */
   public static JsonReader reader(byte[] utf8, int offset, int length) {
     return reader(decodeUtf8Strict(ByteBuffer.wrap(utf8, offset, length)));
@@ -69,7 +80,8 @@ public final class JsonCodec {
     return session.with(utf8, root -> action.apply(new TapeJsonReader(root)));
   }
 
-  private static final JsonFormatOptions STREAM_OPTIONS = JsonFormatOptions.STRICT.withMaxDepth(1024);
+  private static final JsonFormatOptions STREAM_OPTIONS =
+      JsonFormatOptions.STRICT.withMaxDepth(1024);
 
   /** Traverse a parsed native document without reparsing. The owner must remain open throughout. */
   public static JsonReader reader(JsonMessage message) {
@@ -145,7 +157,8 @@ public final class JsonCodec {
           .decode(utf8)
           .toString();
     } catch (CharacterCodingException malformed) {
-      throw new IllegalArgumentException("Invalid UTF-8 in JSON input", malformed);
+      throw new IllegalArgumentException(
+          "Invalid UTF-8 at byte offset " + utf8.position(), malformed);
     }
   }
 

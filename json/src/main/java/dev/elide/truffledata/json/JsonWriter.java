@@ -24,13 +24,22 @@ public final class JsonWriter {
   }
 
   private final JsonFormatOptions options;
+  private final @Nullable String indentation;
   private final StringBuilder out = new StringBuilder(128);
   // Reuse state across siblings, including arrays of many similarly shaped records.
   private final ArrayList<Scope> scopes = new ArrayList<>();
   private int depth;
 
   public JsonWriter(JsonFormatOptions options) {
+    this(options, options.indent() == 0 ? null : " ".repeat(options.indent()));
+  }
+
+  /** A null indent selects compact output. Non-null indentation must be JSON whitespace. */
+  public JsonWriter(JsonFormatOptions options, @Nullable String indentation) {
     this.options = Objects.requireNonNull(options);
+    if (indentation != null && !indentation.chars().allMatch(c -> " \t\r\n".indexOf(c) >= 0))
+      throw new IllegalArgumentException("Invalid JSON indentation");
+    this.indentation = indentation;
   }
 
   public void beginObject() {
@@ -85,7 +94,7 @@ public final class JsonWriter {
     }
     separate(scope);
     quote(name);
-    out.append(options.indent() == 0 ? ":" : ": ");
+    out.append(indentation == null ? ":" : ": ");
     scope.pendingName = true;
   }
 
@@ -107,7 +116,7 @@ public final class JsonWriter {
   }
 
   private void indent() {
-    if (options.indent() > 0) out.append('\n').repeat(' ', depth * options.indent());
+    if (indentation != null) out.append('\n').repeat(indentation, depth);
   }
 
   private void quote(String text) {
@@ -158,6 +167,12 @@ public final class JsonWriter {
                 "Unsupported JSON value type: " + value.getClass().getName());
       }
     }
+  }
+
+  /** Preserve a JSON number's spelling without allowing arbitrary raw tokens. */
+  public void number(String spelling) {
+    beforeValue();
+    writeCheckedNumber(spelling);
   }
 
   private void writeCheckedNumber(String spelling) {
