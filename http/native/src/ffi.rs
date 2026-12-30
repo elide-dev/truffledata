@@ -1,6 +1,6 @@
 //! Experimental native-order index for JVM consumers. All ranges are half-open
 //! offsets into the caller's input. No pointers or leases survive a call.
-use super::{Error, FrameHeader, Kind, MAX_BYTES, Parser, Start};
+use super::{BufferedParser, Error, FrameHeader, Kind, MAX_BYTES, Start};
 
 /// ABI version of the native-order HTTP index.
 #[unsafe(no_mangle)]
@@ -47,7 +47,8 @@ pub unsafe extern "C" fn td_http_index_v1(
         }
         _ => return -3,
     };
-    let h = match Parser::new(kind).parse(bytes) {
+    let mut parser = BufferedParser::new(kind);
+    let h = match parser.parse(bytes) {
         Ok(Some(head)) => head,
         Ok(None) => return 0,
         Err(Error::Limit) => return -2,

@@ -12,7 +12,7 @@ HTTP = ROOT / "benchmarks/http"
 NATIVE = ROOT / "http/native"
 LIB = NATIVE / "src/lib.rs"
 CAPACITIES = (2, 4, 8)
-ORIGINAL = b"fields: smallvec::SmallVec<[(Span, Span); 4]>,"
+ORIGINAL = b"type OwnedIndex = smallvec::SmallVec<[Field; 4]>;"
 
 
 def stage(output):
@@ -35,9 +35,9 @@ def stage(output):
     ]
     # Freeze even the ignored, extracted Bemo sources before staging any arm.
     snapshot = {source: source.read_bytes() for source in sources}
-    if snapshot[LIB].count(ORIGINAL) != 2:
+    if snapshot[LIB].count(ORIGINAL) != 1:
         raise ValueError(
-            "Expected two inline field declarations, one in Parser and one in Head"
+            "Expected the shared inline field declaration for Parser and Head"
         )
 
     output.mkdir(parents=True, exist_ok=True)

@@ -44,9 +44,11 @@ incremental parsing and typed requests and responses.
   unchanged. Drop the parser on error. A complete `Head` borrows exactly
   the head bytes. Advance by `head.wire().len()`. The transport must
   resolve body framing before parsing a subsequent message.
-* The parser caps a head at 16 KiB and 100 fields. It keeps up to four
-  name and value pairs inline using 16-bit offsets. The C index still
-  returns 32-bit words. The parser accepts HTTP/1.0
+* Both parsers cap a head at 16 KiB and 100 fields. `Parser` keeps up to
+  four name and value pairs inline using 16-bit offsets. `BufferedParser`
+  reserves 800 bytes in place and lends the populated spans. Call
+  `detach_index()` to keep a head across reuse. The C adapter uses
+  the buffered parser and still returns 32-bit words. The parser accepts HTTP/1.0
   and HTTP/1.1 with CRLF. Fields are ordered byte views, including
   repeated names and non-UTF8 values. The connection preference alone
   cannot decide whether a socket can be reused.

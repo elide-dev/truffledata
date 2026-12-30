@@ -1,6 +1,6 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use truffledata_http::{FrameHeader, Kind, Parser};
+use truffledata_http::{BufferedParser, FrameHeader, Kind, Parser};
 fuzz_target!(|b: &[u8]| {
     let mut index = [0u32; 408];
     for mode in 0..3 {
@@ -38,10 +38,13 @@ fuzz_target!(|b: &[u8]| {
             }
         }
         let mut p = Parser::new(kind);
+        let mut buffered = BufferedParser::new(kind);
         let step = 1 + b.last().copied().unwrap_or(0) as usize % 31;
         let mut end = step.min(b.len());
         loop {
             let actual = p.parse(&b[..end]);
+            let borrowed = buffered.parse(&b[..end]);
+            assert_eq!(borrowed.map(|h| h.map(|head| head.detach_index())), actual);
             if end == b.len() || !matches!(actual, Ok(None)) {
                 match (actual, reference) {
                     (Err(_), Err(_)) => {}
