@@ -166,3 +166,13 @@ java_test(
     use_testrunner = False,
     runtime_deps = [":models"],
 )
+
+filegroup(
+    name = "consumer_sources",
+    testonly = True,
+    srcs = [
+        "ChildJsonPlan.kt",
+        "Generated.kt",
+    ],
+    visibility = ["//tools/release:__pkg__"],
+)

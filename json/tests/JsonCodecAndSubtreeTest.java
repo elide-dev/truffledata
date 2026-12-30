@@ -49,6 +49,52 @@ class JsonCodecAndSubtreeTest {
   }
 
   @Test
+  void relaxedReadersRequireExplicitOptionsAndPreserveScalarKinds() {
+    var options = new JsonCodec.ReadOptions(true, true, true);
+    var copy = new JsonCodec.ReadOptions(true, true, true);
+    assertEquals(options, copy);
+    assertEquals(options.hashCode(), copy.hashCode());
+    assertNotEquals(JsonCodec.ReadOptions.STRICT, options);
+    assertTrue(options.toString().contains("trailingComma=true"));
+
+    String text = "/* header */ {key: [a😀, -1.20E+3, 01, true, null,], // end\n}";
+    for (var reader :
+        List.of(
+            JsonCodec.reader(text, options),
+            JsonCodec.reader(text.getBytes(StandardCharsets.UTF_8), options))) {
+      reader.beginObject();
+      assertEquals("key", reader.nextName());
+      reader.beginArray();
+      assertEquals("a😀", reader.nextString());
+      assertEquals("-1.20E+3", reader.nextNumber());
+      assertEquals("01", reader.nextString());
+      assertTrue(reader.nextBoolean());
+      reader.nextNull();
+      reader.endArray();
+      reader.endObject();
+      reader.finish();
+    }
+    assertThrows(IllegalArgumentException.class, () -> JsonCodec.reader(text).skipValue());
+    for (String bad : List.of("/* open", "{:1}", "[,]", "[a,,b]", "a\ud800")) {
+      assertThrows(IllegalArgumentException.class, () -> JsonCodec.reader(bad, options).skipValue());
+    }
+  }
+
+  @Test
+  void writerValidatesNumberSpellingAndCustomIndentation() {
+    var writer = new JsonWriter(JsonFormatOptions.STRICT, "\t");
+    writer.beginObject();
+    writer.name("amount");
+    writer.number("-1.20E+3");
+    writer.endObject();
+    assertEquals("{\n\t\"amount\": -1.20E+3\n}", writer.finish());
+    assertThrows(IllegalArgumentException.class, () -> new JsonWriter(JsonFormatOptions.STRICT, "x"));
+    for (String bad : List.of("1,2", "null", "01", "NaN")) {
+      assertThrows(IllegalArgumentException.class, () -> new JsonWriter(JsonFormatOptions.STRICT).number(bad));
+    }
+  }
+
+  @Test
   void stringAndTapeReadersPreserveOrderAndNumberSpelling() {
     String json = "{\"z\":[-0,1.2300e+04,true,null,{},[]],\"a\":\"\\u00e9\"}";
     try (var decoder = JsonJvm.open(sharedLibrary());
