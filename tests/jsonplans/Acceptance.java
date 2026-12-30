@@ -1,11 +1,13 @@
 package example.jsonplans;
 
+import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.json.JsonDecoder;
 import dev.elide.truffledata.json.JsonJvm;
 import dev.elide.truffledata.json.JsonLimits;
 import dev.elide.truffledata.json.JsonMessage;
 import dev.elide.truffledata.json.JsonPlan;
+import dev.elide.truffledata.json.JsonStaticPlan;
 import dev.elide.truffledata.json.JsonSvm;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +16,11 @@ import java.util.Map;
 import org.graalvm.nativeimage.ImageInfo;
 
 public final class Acceptance {
+  private static final JsonStaticPlan KEYS =
+      new JsonStaticPlan(
+          Schema.of(Field.requiredLong(""), Field.requiredLong("é"), Field.requiredLong("ab"),
+              Field.requiredLong("abc"), Field.requiredLong("a\0b")),
+          Map.of());
   private static final byte[] EVENT =
       bytes(
           "{\"active\":true,\"owner\":{\"text\":\"sam\"},\"id\":42,\"aliases\":[{\"text\":\"x\"}],\"note\":\"😀x\"}");
@@ -47,7 +54,22 @@ public final class Acceptance {
     public void close() {}
   }
 
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
+    if (ImageInfo.inImageRuntimeCode()) {
+      // A second bind can reuse the first bind's stack. Both plans must own their keys.
+      try (var plan = KEYS.bind();
+          var other = Event.PLAN.bind();
+          var row = plan.decode(bytes("{\"a\\u0000b\":5,\"abc\":4,\"ab\":3,\"é\":2,\"\":1}"))) {
+        for (int i = 0; i < 5; i++) check(row.longValue(i) == i + 1);
+      }
+      var run = new java.util.concurrent.FutureTask<>(() -> {
+        try (var plan = Event.PLAN.bind(); var row = plan.decode(EVENT)) {
+          return row.longValue(0);
+        }
+      });
+      Thread.startVirtualThread(run);
+      check(run.get() == 42L);
+    }
     try (var decoder = ImageInfo.inImageCode() ? JsonSvm.open() : JsonJvm.open(Path.of(args[0]));
         var plan = Event.PLAN.bind(decoder)) {
       try (var record = plan.decode(EVENT)) {

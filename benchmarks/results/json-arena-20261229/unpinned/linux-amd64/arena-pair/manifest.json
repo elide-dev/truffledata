@@ -1,0 +1,74 @@
+{
+  "revision": "2cdd94ca9eb53e91c64ee4caa132cdfccf27fd84",
+  "before": "ee03063f7e568edf0a7f07f2adf8c1911ac547a4",
+  "sha256": {
+    "arena_pair.py": "c68879218f042b51ebe09ee2d000a87e39dcf6e68a158365cf250675a1d5ece3",
+    "tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "images/json-comparison-v3": "09995f13088f3b198fb559674267680dd277f6b435fa6a6305f79c1ff1ab748d",
+    "after/json-comparison-v3": "9362ab05c5c540f3db6303c0d66d9a1d0090a713e919648eaeb5bceb3ca8a12c"
+  },
+  "kernel": "7.0.0-56-generic",
+  "cpuinfo": "model name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores",
+  "cpu": 12,
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected",
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before",
+        "simdjson-generic-static-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 32768,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before",
+        "simdjson-generic-runtime-plan-before"
+      ]
+    }
+  ],
+  "started": 1798587302.9866283,
+  "load": [
+    0.2734375,
+    0.2041015625,
+    0.37890625
+  ],
+  "original_samples_sha256": "57ed541fc40acee1a5d9f4f01dc851cf3df27688c90331c83b9cd4246680e4be",
+  "samples_sha256": "c3a0ffc445b85b96cba0a7a6fc8e0a7fc61376198d7c65a459f954ad736413d4"
+}

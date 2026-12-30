@@ -1,0 +1,77 @@
+{
+  "revision": "ee03063f7e568edf0a7f07f2adf8c1911ac547a4",
+  "before": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe",
+  "sha256": {
+    "arena_pair.py": "4bd9086471ec8fc883b2227c4c7c3e35fc1516868c34dcc24ef5baf978d36383",
+    "tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "tools/bench/darwin_work.py": "7846e45a8fc57ddd2d0434c2f26b2df9012fc3524db0437aa8c8aec8a216b079",
+    "images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "after/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "images/json-comparison-macos": "dbf8f4196fc88c22a8df7f764dcb5b37944250edea683cee76348e39a1527e52",
+    "after/json-comparison-macos": "ec5bde27a99558aaaca49e80101f74231a7f7b110c2e8230b511bb633c06cb16"
+  },
+  "kernel": "27.3.0",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra",
+  "cpu": null,
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected",
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before",
+        "simdjson-generic-static-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 32768,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static",
+        "simdjson-generic-runtime-plan"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before",
+        "simdjson-generic-runtime-plan-before"
+      ]
+    }
+  ],
+  "started": 1798586800.143156,
+  "load": [
+    1.04931640625,
+    1.26806640625,
+    1.95458984375
+  ],
+  "original_samples_sha256": "df1b589c37919ec47f3ca07ab42a76450bd2ac9fc029f681e310a0620ca91227",
+  "samples_sha256": "d882eac6fd891aef2c12d9ff45aa8749643d1ad30a610e770ccd4bf957801585"
+}

@@ -45,7 +45,7 @@ native_image(
     executable_name = "json_plans",
     extra_args = [
         "--gc=serial",
-        "--initialize-at-build-time=dev.elide.truffledata",
+        "--initialize-at-build-time=dev.elide.truffledata,example.jsonplans.Acceptance",
         "-march=compatibility",
         "--parallelism=8",
     ],

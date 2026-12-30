@@ -133,6 +133,25 @@ cc_test(
     ],
 )
 
+# Only the Java snapshot format is needed. Its wire layout and pin are target independent.
+genrule(
+    name = "json_arena_sources",
+    srcs = ["json_plan.seam"],
+    outs = ["arena-gen/JsonSchema%s.java" % suffix for suffix in [
+        "Exception",
+        "NativeSnapshot",
+        "Snapshot",
+        "Writer",
+    ]],
+    cmd = """set -eu
+tmp=$$(mktemp -d)
+trap 'rm -rf "$$tmp"' EXIT
+$(location @myna//:generator) generate $(location json_plan.seam) --out "$$tmp" --target x86_64-unknown-linux-gnu
+cp "$$tmp"/JsonSchema*.java $(RULEDIR)/arena-gen/
+""",
+    tools = ["@myna//:generator"],
+)
+
 filegroup(
     name = "java_bindings",
     srcs = [
@@ -141,6 +160,7 @@ filegroup(
         "generated/JsonConstants.java",
         "generated/JsonDirectives.java",
         "generated/JsonFFM.java",
+        ":json_arena_sources",
     ],
     visibility = ["//visibility:public"],
 )

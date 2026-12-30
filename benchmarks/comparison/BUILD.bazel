@@ -2180,3 +2180,72 @@ native_image(
     ],
     deps = [":unknown_comparison"],
 )
+
+# Probe the intermediate representations separately from the interop comparison.
+data_java_library(
+    name = "json_arena_probe",
+    testonly = True,
+    srcs = [
+        "FixedWork.java",
+        "arena/JsonArenaComparison.java",
+        "arena/JsonArenaNative.java",
+        "arena/JsonPlanArenaProbe.java",
+        "package-info.java",
+    ],
+    tags = ["manual"],
+    deps = [
+        ":json_fixture",
+        ":mixed_json_plan",
+        "//core",
+        "//json",
+        "//json:bindings",
+        "//tape",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+    ],
+)
+
+java_test(
+    name = "json_arena_test",
+    size = "small",
+    main_class = "dev.elide.truffledata.json.JsonPlanArenaProbe",
+    tags = ["manual"],
+    use_testrunner = False,
+    runtime_deps = [":json_arena_probe"],
+)
+
+[
+    native_image(
+        name = name,
+        testonly = True,
+        cc_deps = ["//json/native:svm"],
+        executable_name = executable,
+        extra_args = [
+            "--gc=serial",
+            "--parallelism=4",
+            "-march=compatibility",
+            "--initialize-at-build-time=dev.elide.truffledata",
+            "-H:+UnlockExperimentalVMOptions",
+        ] + (_FIXED_PROFILE if name == "json_arena_svm_profile" else _FIXED_SYMBOLS if name == "json_arena_macos_profile" else [
+            "-H:-DeleteLocalSymbols",
+            "-H:+PreserveFramePointer",
+        ]) + [
+            "-H:-UnlockExperimentalVMOptions",
+        ],
+        graalvm_sdk = sdk,
+        main_class = "dev.elide.truffledata.comparison.JsonArenaComparison",
+        optimization_mode = "2",
+        tags = ["manual"],
+        target_compatible_with = [
+            "@platforms//os:" + os,
+            "@platforms//cpu:" + cpu,
+        ],
+        deps = [":json_arena_probe"],
+    )
+    for name, executable, sdk, os, cpu in [
+        ("json_arena_svm", "json-arena-svm", _LINUX_SVM_SDK["x86_64"], "linux", "x86_64"),
+        ("json_arena_svm_profile", "json-arena-svm-profile", _LINUX_SVM_SDK["x86_64"], "linux", "x86_64"),
+        ("json_arena_macos_profile", "json-arena-macos-profile", "@graalvm_macos_aarch64//:gvm", "macos", "aarch64"),
+        ("json_arena_macos", "json-arena-macos", "@graalvm_macos_aarch64//:gvm", "macos", "aarch64"),
+    ]
+]

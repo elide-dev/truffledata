@@ -326,6 +326,8 @@ class PublicationTest(unittest.TestCase):
                         # Generated bindings; the Myna value ABI they were generated against ships in truffledata-tape.
                         self.assertIn('dev/elide/truffledata/json/generated/Json.class', names)
                         self.assertIn('dev/elide/truffledata/json/generated/JsonFFM.class', names)
+                        self.assertIn('dev/elide/truffledata/json/generated/arena/JsonSchemaSnapshot.class', names)
+                        self.assertIn('dev/elide/truffledata/json/generated/arena/JsonSchemaWriter.class', names)
                         self.assertIn('META-INF/native-image/dev.elide.myna/dev.elide.truffledata.json.generated.Json/native-image.properties', names)
                         self.assertFalse(backend)
                     elif module.startswith('json'):

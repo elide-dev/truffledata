@@ -12,6 +12,7 @@ import org.graalvm.nativeimage.PinnedObject;
 import org.graalvm.nativeimage.UnmanagedMemory;
 import org.graalvm.word.Pointer;
 import org.graalvm.word.WordFactory;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Reusable, thread-confined native typed plan: a closed root record plus the record types it
@@ -75,9 +76,11 @@ public final class JsonPlan implements AutoCloseable {
     return create(new TypedLayout(root, recordTypes, JsonMessage.FORMAT));
   }
 
-  static JsonPlan bind(TypedLayout layout) {
+  static JsonPlan bind(TypedLayout layout, @Nullable JsonArenaTemplate template) {
     JsonSvm.requireRuntime();
-    return create(layout);
+    // A virtual thread may resume on another stack. Use the existing unmanaged table there.
+    if (template == null || Thread.currentThread().isVirtual()) return create(layout);
+    return new JsonPlan(layout, SvmBackend.create(template));
   }
 
   private static JsonPlan create(TypedLayout layout) {
@@ -90,6 +93,19 @@ public final class JsonPlan implements AutoCloseable {
 
     private SvmBackend(Json.JsonPlan handle) {
       this.handle = handle;
+    }
+
+    static SvmBackend create(JsonArenaTemplate template) {
+      Json.JsonPlan handle = UnmanagedMemory.calloc(Json.JsonPlan.SIZE);
+      if (handle.isNull()) throw new OutOfMemoryError("JSON plan allocation");
+      try {
+        template.bind(handle);
+        return new SvmBackend(handle);
+      } catch (RuntimeException | Error failure) {
+        Json.plan_release(handle);
+        UnmanagedMemory.free(handle);
+        throw failure;
+      }
     }
 
     static SvmBackend create(TypedLayout layout) {
