@@ -102,11 +102,12 @@ case $host in
   Linux-aarch64) toolchain=@elide_toolchain_linux_arm64//:bin; sdk=graalvm_linux_aarch64 ;;
   *) echo "No toolchain LLVM tools for $host" >&2; exit 1 ;;
 esac
-"$bazel" build --config=local "$toolchain" "@$sdk//:jdk"
+"$bazel" build --config=local "$toolchain" "@$sdk//:jdk" //tools/release:metadata_peers
 llvm=$("$bazel" info --config=local execution_root 2> /dev/null)/$(dirname "$("$bazel" cquery --config=local "$toolchain" --output=files 2> /dev/null | grep '/bin/llvm-nm$')")
 execution=$("$bazel" info --config=local execution_root 2> /dev/null)
 java_file=$("$bazel" cquery --config=local "@$sdk//:bin-java-filegroup" --output=files 2> /dev/null)
-JAVA_HOME=$(dirname "$(dirname "$execution/$java_file")") python3 tools/release/gradle_consumer.py --repository "$repo" --version "$version"
+"$bazel" cquery --config=local //tools/release:metadata_peers --output=files | sed "s|^|$execution/|" > "$repo.peers"
+JAVA_HOME=$(dirname "$(dirname "$execution/$java_file")") python3 tools/release/metadata_consumer.py --repository "$repo" --version "$version" --peers "$repo.peers"
 python3 tools/release/check_natives.py --llvm-bin "$llvm" --version "$version" --repository "$repo" --manifests "$natives"
 bundles=$repo.bundles
 revision=$(git rev-parse HEAD)

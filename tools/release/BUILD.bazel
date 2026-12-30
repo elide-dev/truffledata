@@ -7,7 +7,20 @@ load("//bazel:jit.bzl", "LINUX_SVM_PLATFORMS", "LINUX_SVM_SDK", "TRUFFLE_JIT_CHE
 load("//bazel:maven.bzl", "classifier_attachments", "maven_publication", "native_attachments", "release_version")
 load("//bazel:maven_bom.bzl", "maven_bom")
 load("//bazel:release_archive.bzl", "release_archive")
-load(":native_consumer.bzl", "macos_pmr_check", "native_consumers")
+load(":native_consumer.bzl", "macos_pmr_check", "metadata_deps", "native_consumers")
+
+# Staged artifacts supply every dev.elide class. Only peers come from Bazel.
+metadata_deps(
+    name = "metadata_peers",
+    deps = [
+        "@maven//:io_grpc_grpc_api",
+        "@maven//:org_capnproto_runtime",
+        "@maven//:org_graalvm_sdk_nativeimage",
+        "@maven//:org_graalvm_sdk_word",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_jspecify_jspecify",
+    ],
+)
 
 release_version(
     name = "version",
@@ -757,6 +770,7 @@ sh_test(
         "licenses/simdutf-MIT",
         "licenses/simdutf-rust-MIT",
         "maven_repo.py",
+        "metadata_consumer.py",
         "native_bundle.py",
         "test_central.py",
         "test_check_natives.py",

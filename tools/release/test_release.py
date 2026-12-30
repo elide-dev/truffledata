@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from maven_repo import artifact_suffixes, built_classifiers, CLASSIFIERS, MODULES, MUSL_MODULES, NAMESPACE, NATIVE_MODULES, stage, validate_version, TRIPLES
+from metadata_consumer import resolve
 from check_natives import abi_fingerprints, abi_source, BINDINGS
 
 # The bindings jars and their generated ABI class constants (check_natives.BINDINGS, by bindings module).
@@ -80,6 +81,8 @@ class PublicationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Missing artifact'):
                 stage(base, Path(temporary) / 'all-platforms', version)
             stage(base, repo, version, classifiers=classifiers)
+            self.assertEqual(set(resolve(repo, version, 'java-api')),
+                             set(resolve(repo, version, 'java-runtime')))
             for module in MODULES:
                 artifact = 'truffledata-' + module
                 directory = repo / 'dev/elide' / artifact
