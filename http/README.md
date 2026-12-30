@@ -47,8 +47,9 @@ incremental parsing and typed requests and responses.
 * Both parsers cap a head at 16 KiB and 100 fields. `Parser` keeps up to
   four name and value pairs inline using 16-bit offsets. `BufferedParser`
   reserves 800 bytes in place and lends the populated spans. Call
-  `detach_index()` to keep a head across reuse. The C adapter uses
-  the buffered parser and still returns 32-bit words. The parser accepts HTTP/1.0
+  `detach_index()` to keep a head across reuse, or `pack_index()` to retain
+  many heads at seven bytes per field plus a per-head cost. The C adapter
+  uses the buffered parser and still returns 32-bit words. Both accept HTTP/1.0
   and HTTP/1.1 with CRLF. Fields are ordered byte views, including
   repeated names and non-UTF8 values. The connection preference alone
   cannot decide whether a socket can be reused.

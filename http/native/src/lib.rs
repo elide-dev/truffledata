@@ -72,7 +72,54 @@ impl<'a, F> Head<'a, F> {
         }
     }
 }
-impl<'a, F: AsRef<[Field]>> Head<'a, F> {
+/// Read-only, ordered pairs of name and value offsets into a head's wire bytes.
+pub trait FieldIndex {
+    fn spans(&self) -> impl ExactSizeIterator<Item = (Range<u16>, Range<u16>)> + '_;
+}
+impl FieldIndex for OwnedIndex {
+    fn spans(&self) -> impl ExactSizeIterator<Item = Field> + '_ {
+        self.iter().cloned()
+    }
+}
+impl FieldIndex for &[Field] {
+    fn spans(&self) -> impl ExactSizeIterator<Item = Field> + '_ {
+        self.iter().cloned()
+    }
+}
+
+/// A retained index with seven bytes per field, allocated at completion.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PackedIndex(Box<[[u8; 7]]>);
+
+pub type PackedHead<'a> = Head<'a, PackedIndex>;
+
+// Even the last value ends before the terminating CRLF. A head may
+// consume all 16 KiB, but each field endpoint fits in 14 bits.
+const _: () = assert!(MAX_BYTES <= 1 << 14);
+impl PackedIndex {
+    fn pack((name, value): Field) -> [u8; 7] {
+        debug_assert!(name.start <= name.end && name.end < value.start);
+        debug_assert!(value.start <= value.end && (value.end as usize) < MAX_BYTES);
+        let word = u64::from(name.start)
+            | (u64::from(name.end) << 14)
+            | (u64::from(value.start) << 28)
+            | (u64::from(value.end) << 42);
+        let [a, b, c, d, e, f, g, _] = word.to_le_bytes();
+        [a, b, c, d, e, f, g]
+    }
+}
+
+impl FieldIndex for PackedIndex {
+    fn spans(&self) -> impl ExactSizeIterator<Item = Field> + '_ {
+        self.0.iter().map(|&[a, b, c, d, e, f, g]| {
+            let word = u64::from_le_bytes([a, b, c, d, e, f, g, 0]);
+            let at = |shift: u8| ((word >> shift) & 0x3fff) as u16;
+            (at(0)..at(14), at(28)..at(42))
+        })
+    }
+}
+
+impl<'a, F: FieldIndex> Head<'a, F> {
     pub fn wire(&self) -> &'a [u8] {
         self.bytes
     }
@@ -97,9 +144,16 @@ impl<'a, F: AsRef<[Field]>> Head<'a, F> {
     }
     pub fn fields(&self) -> impl ExactSizeIterator<Item = (&'a [u8], &'a [u8])> + '_ {
         self.fields
-            .as_ref()
-            .iter()
-            .map(|(n, v)| (view(self.bytes, n), view(self.bytes, v)))
+            .spans()
+            .map(|(n, v)| (view(self.bytes, &n), view(self.bytes, &v)))
+    }
+
+    /// Retain the populated index in one compact allocation. The wire remains
+    /// borrowed. Unlike [`BufferedHead::detach_index`], even short nonempty
+    /// heads allocate and each field read unpacks four offsets.
+    pub fn pack_index(self) -> PackedHead<'a> {
+        let fields = self.fields.spans().map(PackedIndex::pack).collect();
+        self.with_fields(PackedIndex(fields))
     }
 }
 fn view<'a>(b: &'a [u8], r: &Span) -> &'a [u8] {
@@ -528,6 +582,45 @@ mod tests {
             let error = (0..=wire.len()).find_map(|end| parser.parse(&wire[..end]).err());
             assert_eq!(error, Some(expected));
         }
+    }
+
+    #[test]
+    fn packed_index_preserves_exact_offsets() {
+        // Cover every 14-bit endpoint and cross each byte boundary of the packed word.
+        for n in 1..MAX_BYTES as u16 {
+            let field = (n - 1..n - 1, n..n);
+            let index = PackedIndex(Box::new([PackedIndex::pack(field.clone())]));
+            assert_eq!(index.spans().next().unwrap(), field);
+        }
+        let mut wire =
+            b"HTTP/1.0 206 A\xff\r\nX:\r\nX: \t\xff \t\r\nConnection: Keep-Alive\r\nLong: "
+                .to_vec();
+        wire.resize(MAX_BYTES - 4, b'a');
+        wire.extend_from_slice(b"\r\n\r\nbody");
+        let expected = Parser::new(Kind::Response).parse(&wire).unwrap().unwrap();
+        let mut parser = BufferedParser::new(Kind::Response);
+        for end in (0..MAX_BYTES).step_by(32) {
+            assert_eq!(parser.parse(&wire[..end]), Ok(None));
+        }
+        let packed = parser.parse(&wire).unwrap().unwrap().pack_index();
+        assert!(parser.parse(b"HTTP/1.1 200 OK\r\n\r\n").unwrap().is_some());
+        assert_eq!(packed.fields.0.len(), 4);
+        assert_eq!(packed.wire().len(), MAX_BYTES);
+        assert_eq!(packed.wire().as_ptr(), wire.as_ptr());
+        assert_eq!(packed.minor(), expected.minor());
+        assert_eq!(packed.line(), expected.line());
+        assert!(packed.keep_alive());
+        assert!(packed.fields.spans().eq(expected.fields.spans()));
+        assert!(packed.fields().eq(expected.fields()));
+        assert_eq!(packed, expected.pack_index());
+        let empty = parser
+            .parse(b"HTTP/1.1 200 OK\r\n\r\n")
+            .unwrap()
+            .unwrap()
+            .pack_index();
+        assert_eq!(empty.fields().len(), 0);
+        #[cfg(feature = "http")]
+        assert_eq!(http::Response::try_from(&empty).unwrap().status(), 200);
     }
 
     #[test]

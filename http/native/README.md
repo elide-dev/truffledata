@@ -57,9 +57,16 @@ assert_eq!(next.fields().len(), 0);
 assert_eq!(saved.wire(), bytes);
 ```
 
-Use `detach_index()` only to retain a head across parser reuse. It copies
-the populated spans, leaving the wire bytes borrowed. Individual byte
+To keep a head across parser reuse, choose an index layout based on how
+you read it. Both choices continue to borrow the wire. Individual byte
 slices obtained from `line()` and `fields()` can outlive either parser.
+
+* `head.detach_index()` copies the populated spans into the usual `Head`.
+  Up to four fields fit inline.
+* `head.pack_index()` keeps seven bytes per field in a `PackedHead`. Use it
+  for many live heads when memory matters more than repeated field reads.
+  It allocates for every nonempty index and unpacks offsets on access.
+  The owning parser's `Head` can also be packed.
 
 The default `http` feature provides the `Message` trait for borrowed heads,
 `http::Request<T>` and `http::Response<T>`. Calling

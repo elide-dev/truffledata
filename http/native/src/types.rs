@@ -1,7 +1,7 @@
-use super::{Field, Head, Line};
+use super::{FieldIndex, Head, Line};
 use http::{Request, Response, Version};
 
-impl<F: AsRef<[Field]>> Head<'_, F> {
+impl<F: FieldIndex> Head<'_, F> {
     pub fn version(&self) -> Version {
         if self.minor == 0 {
             Version::HTTP_10
@@ -18,7 +18,7 @@ pub enum ConversionError {
     WrongKind,
     Invalid(http::Error),
 }
-impl<F: AsRef<[Field]>> TryFrom<&Head<'_, F>> for Request<()> {
+impl<F: FieldIndex> TryFrom<&Head<'_, F>> for Request<()> {
     type Error = ConversionError;
     fn try_from(head: &Head<'_, F>) -> Result<Self, Self::Error> {
         let Line::Request { method, target } = head.line() else {
@@ -34,7 +34,7 @@ impl<F: AsRef<[Field]>> TryFrom<&Head<'_, F>> for Request<()> {
         builder.body(()).map_err(ConversionError::Invalid)
     }
 }
-impl<F: AsRef<[Field]>> TryFrom<&Head<'_, F>> for Response<()> {
+impl<F: FieldIndex> TryFrom<&Head<'_, F>> for Response<()> {
     type Error = ConversionError;
     fn try_from(head: &Head<'_, F>) -> Result<Self, Self::Error> {
         let Line::Response { status, .. } = head.line() else {
@@ -55,7 +55,7 @@ pub trait Message {
     fn version(&self) -> Version;
     fn fields(&self) -> impl Iterator<Item = (&[u8], &[u8])>;
 }
-impl<F: AsRef<[Field]>> Message for Head<'_, F> {
+impl<F: FieldIndex> Message for Head<'_, F> {
     fn line(&self) -> Line<'_> {
         Head::line(self)
     }

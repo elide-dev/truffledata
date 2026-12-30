@@ -44,7 +44,7 @@ fn replay(b: &[u8], step: usize, mut parse: impl FnMut(&[u8]) -> Option<Summary>
 #[inline(always)]
 fn consume<const CHECK: bool>(
     b: &[u8],
-    h: &truffledata_http::Head<'_, impl AsRef<[(Range<u16>, Range<u16>)]>>,
+    h: &truffledata_http::Head<'_, impl truffledata_http::FieldIndex>,
 ) -> Summary {
     // Both transport baselines classify the method before handing off a head.
     if let Line::Request { method, .. } = h.line() {

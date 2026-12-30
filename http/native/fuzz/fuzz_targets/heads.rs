@@ -44,6 +44,15 @@ fuzz_target!(|b: &[u8]| {
         loop {
             let actual = p.parse(&b[..end]);
             let borrowed = buffered.parse(&b[..end]);
+            if let Ok(Some(h)) = &actual {
+                let packed = Parser::new(kind)
+                    .parse(&b[..end])
+                    .unwrap()
+                    .unwrap()
+                    .pack_index();
+                assert_eq!(packed.line(), h.line());
+                assert!(packed.fields().eq(h.fields()));
+            }
             assert_eq!(borrowed.map(|h| h.map(|head| head.detach_index())), actual);
             if end == b.len() || !matches!(actual, Ok(None)) {
                 match (actual, reference) {
