@@ -1,0 +1,86 @@
+{
+  "revision": "0129afadff2a3e12075d59ec9a7d6ac2de97c700",
+  "sha256": {
+    "benchmarks/http/inputs/cookie-32": "5867403c21d8d31842f8460e00f1ad59b6022a8a2f2d5524a31124e0d5b89bd5",
+    "benchmarks/http/inputs/cookie-4145": "5867403c21d8d31842f8460e00f1ad59b6022a8a2f2d5524a31124e0d5b89bd5",
+    "benchmarks/http/inputs/cookie-8": "5867403c21d8d31842f8460e00f1ad59b6022a8a2f2d5524a31124e0d5b89bd5",
+    "benchmarks/http/inputs/get-32": "88934e6a764ffaaba81cd135da561c93a69c4d48d1ef45077a2a1846cd0cc22b",
+    "benchmarks/http/inputs/get-60": "88934e6a764ffaaba81cd135da561c93a69c4d48d1ef45077a2a1846cd0cc22b",
+    "benchmarks/http/inputs/get-8": "88934e6a764ffaaba81cd135da561c93a69c4d48d1ef45077a2a1846cd0cc22b",
+    "benchmarks/http/inputs/headers-1817": "33b91cc3c00b117ab895b42d5d86505eda56e5c3f260f1c4340121674c0a3efe",
+    "benchmarks/http/inputs/headers-32": "33b91cc3c00b117ab895b42d5d86505eda56e5c3f260f1c4340121674c0a3efe",
+    "benchmarks/http/inputs/headers-8": "33b91cc3c00b117ab895b42d5d86505eda56e5c3f260f1c4340121674c0a3efe",
+    "benchmarks/http/inputs/large-1821": "7d322552312f1a8594012ab5ef11daa4b3b67c1dd67ce1bd92fece5628892052",
+    "benchmarks/http/inputs/large-32": "7d322552312f1a8594012ab5ef11daa4b3b67c1dd67ce1bd92fece5628892052",
+    "benchmarks/http/inputs/large-8": "7d322552312f1a8594012ab5ef11daa4b3b67c1dd67ce1bd92fece5628892052",
+    "benchmarks/http/inputs/post-212": "8575a259a0d5797f73d91711d59ab0f385dc391ce4cdf80532b6b5d51934ab8b",
+    "benchmarks/http/inputs/post-32": "8575a259a0d5797f73d91711d59ab0f385dc391ce4cdf80532b6b5d51934ab8b",
+    "benchmarks/http/inputs/post-8": "8575a259a0d5797f73d91711d59ab0f385dc391ce4cdf80532b6b5d51934ab8b",
+    "benchmarks/http/inputs/response-106": "a7738d54ea9f170ea756aec7953e07b07c73b00f0efc1ba591c416a0d88103c9",
+    "benchmarks/http/inputs/response-32": "a7738d54ea9f170ea756aec7953e07b07c73b00f0efc1ba591c416a0d88103c9",
+    "benchmarks/http/inputs/response-8": "a7738d54ea9f170ea756aec7953e07b07c73b00f0efc1ba591c416a0d88103c9",
+    "images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "images/head-probe-4": "4c79ca5791c549afd1245dae1aae8ca7c0411f342a10f0097493c4e51324d025",
+    "images/http-4": "5cdd68ed037367f84dcecd80a80784d7ddc138beb43ea7a08a2111c1b1218887",
+    "tools/bench/darwin_work.py": "7846e45a8fc57ddd2d0434c2f26b2df9012fc3524db0437aa8c8aec8a216b079",
+    "tools/bench/fixed_work.py": "0f925e87e94536e6e2781dc001826cdbe9a1f63ccf504cf33969cbcb8c3957f5"
+  },
+  "hostname": "macos-arm64",
+  "kernel": "27.3.0",
+  "macos": "27.3.1",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra\nhw.memsize: 103079215104\nhw.ncpu: 30\nhw.perflevel0.name: Super\nhw.perflevel1.name: Performance\n",
+  "affinity": null,
+  "counters": "proc_pid_rusage v6, task including system, wait4 peak",
+  "forks": 4,
+  "smoke": false,
+  "skipped": [],
+  "cases": [
+    {
+      "suite": "http",
+      "name": "large-1821",
+      "args": [],
+      "iterations": 100000,
+      "checksum": 0,
+      "candidates": [
+        "batch"
+      ],
+      "rivals": [
+        "httparse"
+      ]
+    },
+    {
+      "suite": "http",
+      "name": "large-32",
+      "args": [],
+      "iterations": 20000,
+      "checksum": 0,
+      "candidates": [
+        "batch"
+      ],
+      "rivals": [
+        "httparse"
+      ]
+    },
+    {
+      "suite": "http",
+      "name": "large-8",
+      "args": [],
+      "iterations": 20000,
+      "checksum": 0,
+      "candidates": [
+        "batch"
+      ],
+      "rivals": [
+        "httparse"
+      ]
+    }
+  ],
+  "started": 1798588990.417614,
+  "load": [
+    1.4638671875,
+    1.8544921875,
+    2.14501953125
+  ],
+  "original_samples_sha256": "16a932421339ff52790ebc925b3a9b1933f43be82c0ade00b0d7f6e4ca89f74b",
+  "samples_sha256": "1e8f268751effe119b59c1f49aab8472db45b0bf83763c778ab8ebbaf2baf31e"
+}

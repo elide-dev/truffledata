@@ -6,6 +6,10 @@ The signed [0.31.0 source archive](https://github.com/elide-dev/myna/releases/do
 matches the measured source tree across all 762 files and their executable bits.
 Its SHA-256 is `3b55030c35cf8d57ddbb3acb1a489cd9ebd3beb77929e222b04eeec5d0152802`.
 
+The [current README cards](../close-248-20261229/) follow the
+[static plan update](../json-248-20261229/). The tables below preserve
+the original comparison.
+
 This was one short confirmation run per host. It measures the updated stack
 against the controls below. A [separate version check](version-check/)
 compared Myna 0.31.0 with 0.30.0 and found no consistent speedup.
@@ -13,8 +17,8 @@ The HTTP parser uses its own Rust implementation and has no Myna dependency.
 
 | Host | Protobuf | JSON | HTTP/1 | Scored processes | Chart data |
 | --- | --- | --- | --- | ---: | --- |
-| Linux amd64 · Threadripper PRO 9965WX | [19 cases](linux-amd64/protobuf/scoreboard.tsv) | [3 cases](linux-amd64/json/scoreboard.tsv) | [3 cases](linux-amd64/http/scoreboard.tsv) | 320 | [Medians and ranges](../../../docs/images/myna-0.31.0/linux-amd64/measurements.tsv) |
-| macOS arm64 · M5 Ultra | [19 cases](macos-arm64/protobuf/scoreboard.tsv) | [3 cases](macos-arm64/json/scoreboard.tsv) | [3 cases](macos-arm64/http/scoreboard.tsv) | 316 | [Medians and ranges](../../../docs/images/myna-0.31.0/macos-arm64/measurements.tsv) |
+| Linux amd64 · Threadripper PRO 9965WX | [19 cases](linux-amd64/protobuf/scoreboard.tsv) | [3 cases](linux-amd64/json/scoreboard.tsv) | [3 cases](linux-amd64/http/scoreboard.tsv) | 320 | [Medians and ranges](https://github.com/elide-dev/truffledata/blob/3990ab812843040296099c74913555cad1abaa9b/docs/images/myna-0.31.0/linux-amd64/measurements.tsv) |
+| macOS arm64 · M5 Ultra | [19 cases](macos-arm64/protobuf/scoreboard.tsv) | [3 cases](macos-arm64/json/scoreboard.tsv) | [3 cases](macos-arm64/http/scoreboard.tsv) | 316 | [Medians and ranges](https://github.com/elide-dev/truffledata/blob/3990ab812843040296099c74913555cad1abaa9b/docs/images/myna-0.31.0/macos-arm64/measurements.tsv) |
 
 ## Reading the results
 
@@ -136,13 +140,13 @@ were collected separately. Diagnostic replays never enter the scores.
 
 ### Render the cards
 
-From the repository root, use a Python virtual environment with the same
-font tools as this capture. The renderer
+For the original nine-row layout, use the [renderer at the time of capture](https://github.com/elide-dev/truffledata/tree/3990ab812843040296099c74913555cad1abaa9b)
+and run these commands from that checkout in a Python virtual environment. The renderer
 validates the process order, work counts, checksums and counters, and
 recomputes every paired summary before rendering the light and dark SVGs.
 
 ```bash
 python3 -m pip install fonttools==4.68.0 brotli==1.2.1
 python3 tools/bench/plot_highlights.py benchmarks/results/myna-0.31.0 \
-  docs/images/myna-0.31.0 --measured 2026-12-29 --label 'Myna 0.31.0'
+  build/original-myna-cards --measured 2026-12-29 --label 'Myna 0.31.0'
 ```

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from fixed_work import summarize
-from plot_highlights import CASES, Capture, badge, validate
+from plot_highlights import CASES, Capture, badge, cards, validate
 
 
 class HighlightTest(unittest.TestCase):
@@ -33,6 +33,19 @@ class HighlightTest(unittest.TestCase):
             rounds.append(row)
         self.summary = {case.name: summarize(case, rounds)}
         self.samples = [record for row in rounds for record in row.values()]
+
+    def test_retained_readers_stay_in_separate_rows(self):
+        from unittest.mock import Mock
+        pb, http, js = (Mock() for _ in range(3))
+        for c in (pb, http, js):
+            c.panels.side_effect = lambda group, title, engine, *_: [(group, engine)] * 3
+        host = self.reader + '-host'
+        js.summary = {'json-generic-peak': {host: {}, self.reader: {}}}
+        list(cards(pb, http, js))
+        self.assertEqual([(call.args[0], call.args[2]) for call in js.panels.call_args_list[:3]], [
+            ('json-generic-ingest', self.reader), ('json-generic-peak', host),
+            ('json-generic-peak', self.reader)])
+        self.assertEqual(pb.panels.call_args_list[0].args[0], 'text-ascii-4096-resident')
 
     def test_one_control_and_paired_ratios(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -1,0 +1,332 @@
+{
+  "revision": "0129afadff2a3e12075d59ec9a7d6ac2de97c700",
+  "sha256": {
+    "images/truffledata-consumer": "08acb311eec74d734d459e2886e005a0c1919319c7ff94ab5d8c9ce3bb7512ca",
+    "tools/bench/fixed_work.py": "0f925e87e94536e6e2781dc001826cdbe9a1f63ccf504cf33969cbcb8c3957f5"
+  },
+  "cpu": 12,
+  "kernel": "7.0.0-56-generic",
+  "hostname": "linux-amd64",
+  "cpuinfo": "processor\t: 12\nvendor_id\t: AuthenticAMD\ncpu family\t: 26\nmodel\t\t: 8\nmodel name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores\nstepping\t: 1\nmicrocode\t: 0xb008121\ncpu MHz\t\t: 5038.444\ncache size\t: 1024 KB\nphysical id\t: 0\nsiblings\t: 48\ncore id\t\t: 16\ncpu cores\t: 24\napicid\t\t: 32\ninitial apicid\t: 32\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 16\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good amd_lbr_v2 nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpuid_fault cpb cat_l3 cdp_l3 hw_pstate ssbd mba perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk avx_vnni avx512_bf16 clzero irperf xsaveerptr rdpru wbnoinvd amd_ppin cppc arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif x2avic v_spec_ctrl vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq la57 rdpid bus_lock_detect movdiri movdir64b overflow_recov succor smca fsrm avx512_vp2intersect flush_l1d debug_swap amd_lbr_pmc_freeze\nbugs\t\t: sysret_ss_attrs spectre_v1 spectre_v2 spec_store_bypass srso spectre_v2_user tsa vmscape tlbi\nbogomips\t: 8386.98\nTLB size\t: 192 4K pages\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 52 bits physical, 57 bits virtual\npower management: ts ttp tm hwpstate cpb eff_freq_ro [13] [14]",
+  "siblings": "12,36",
+  "governor": "performance",
+  "perf": "perf version 7.0.14",
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "protobuf",
+      "name": "full-plan-open",
+      "args": [
+        "full",
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 285,
+      "candidates": [
+        "generated-static"
+      ],
+      "rivals": [
+        "generated-owned"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-decode",
+      "args": [
+        "full",
+        "decode"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-static"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-heap",
+      "args": [
+        "full",
+        "heap"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-interpret",
+      "args": [
+        "full",
+        "interpret"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock",
+        "stock-interop"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-peak",
+      "args": [
+        "full",
+        "peak"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock",
+        "stock-interop"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "sparse-resident",
+      "args": [
+        "sparse",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 3860,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "sparse-heap",
+      "args": [
+        "sparse",
+        "heap"
+      ],
+      "iterations": 8192,
+      "checksum": 3860,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "holdout-resident",
+      "args": [
+        "holdout",
+        "resident"
+      ],
+      "iterations": 2048,
+      "checksum": 129642,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "holdout-sparse-resident",
+      "args": [
+        "holdout-sparse",
+        "resident"
+      ],
+      "iterations": 2048,
+      "checksum": 10371,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-decode",
+      "args": [
+        "large",
+        "decode"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "slab"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-resident",
+      "args": [
+        "large",
+        "resident"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-16-resident",
+      "args": [
+        "text-ascii-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2815,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-256-resident",
+      "args": [
+        "text-ascii-256",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 10495,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-4096-resident",
+      "args": [
+        "text-ascii-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 133375,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-16-resident",
+      "args": [
+        "text-utf8-16",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 2559,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-256-resident",
+      "args": [
+        "text-utf8-256",
+        "resident"
+      ],
+      "iterations": 4096,
+      "checksum": 6399,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-4096-resident",
+      "args": [
+        "text-utf8-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-varied-4096-resident",
+      "args": [
+        "text-varied-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "stock"
+      ]
+    }
+  ],
+  "started": 1798588844.170356,
+  "load": [
+    0.15380859375,
+    0.24072265625,
+    0.3466796875
+  ],
+  "original_samples_sha256": "da4852614f97714592d8dbeb007a7b70820433bf4d811f695e8cac2476998570",
+  "samples_sha256": "e4b8de07cd8d0b797a3e9f3dc45bb3e5015f11850b5707220903b8e714d331bd"
+}

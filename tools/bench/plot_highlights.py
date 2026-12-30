@@ -1,6 +1,6 @@
 r"""Render paired Native Image comparisons from the fixed-work harnesses.
 
-  python3 tools/bench/plot_highlights.py benchmarks/results/myna-0.31.0 \
+  python3 tools/bench/plot_highlights.py benchmarks/results/close-248-20261229 \
     docs/images/myna-0.31.0 --measured 2026-12-29 --label 'Myna 0.31.0'
 
 Each platform has separate protobuf, json and http captures. Validate the full
@@ -136,9 +136,10 @@ def cards(pb, http, js):
         'protobuf', 'Protobuf', 'Decoding 4 KiB of UTF-8',
         'Read a google.protobuf.Type message from resident input and consume the result through typed getters. '
         'Both implementations make one host call per message.',
+        pb.panels('text-ascii-4096-resident', 'ASCII', 'generated-host', 'TruffleData', 'message') +
         pb.panels('text-utf8-4096-resident', 'Repeated text', 'generated-host', 'TruffleData', 'message') +
         pb.panels('text-varied-4096-resident', 'Varied text', 'generated-host', 'TruffleData', 'message'),
-        ['The first input repeats an eight-byte block. Varied Unicode exercises the general decoder. '
+        ['Repeated text uses an eight-byte block. Varied Unicode exercises the general decoder. '
          'The generated reader uses a schema-specific contract.', FOOTER], columns=3)
     yield http, Card(
         'http', 'HTTP/1', 'The cost of parsing a fragmented response',
@@ -149,14 +150,17 @@ def cards(pb, http, js):
         http.panels('large-8', '8-byte chunks', 'batch', 'TruffleData', 'response head'),
         ['TruffleData resumes parsing. The httparse driver starts again on each longer prefix. '
          'Both receive the same bytes in the same sequence.', FOOTER], columns=3)
+    host = 'simdjson-generic-projected-host'
+    rows = js.panels('json-generic-ingest', 'Ingest and read', 'simdjson-generic-projected', 'TD projection', 'document')
+    if host in js.summary['json-generic-peak']:
+        rows += js.panels('json-generic-peak', 'Retained · host', host, 'TD host', 'document')
+    rows += js.panels('json-generic-peak', 'Retained · guest', 'simdjson-generic-projected', 'TD guest', 'document')
     yield js, Card(
         'json', 'JSON', 'JSON projection at ingest and on repeated reads',
         'Compare a typed projection with the fastest measured external reader by median time for each workload. '
-        'Each row uses the same rival for all three metrics.',
-        js.panels('json-generic-ingest', 'Ingest and read', 'simdjson-generic-projected', 'TD projection', 'document') +
-        js.panels('json-generic-peak', 'Retained reads', 'simdjson-generic-projected', 'TD projection', 'document'),
-        ['Ingest includes parsing. Retained reads use a compiled loop over previously prepared documents. '
-         'The typed reader resolves field locations once from a schema.', FOOTER], columns=3)
+        'Each row uses the same rival for all three metrics.', rows,
+        ['Ingest includes parsing. Retained reads use the same documents and fields. '
+         'The host reads once per document. The guest specializes field reads in compiled code.', FOOTER], columns=3)
     yield pb, Card(
         'planning', 'TruffleData plans', 'Moving plan construction to build time',
         'Open a TruffleData plan, then decode and read one record. Compare a generated plan with '

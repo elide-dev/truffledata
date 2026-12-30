@@ -1,0 +1,113 @@
+--- a/http/native/src/lib.rs
++++ b/http/native/src/lib.rs
+@@ -161,56 +161,63 @@
+             self.base = n;
+             self.state = State::default();
+         }
+-        let mut slots = [MaybeUninit::uninit(); MAX_FIELDS + 1];
+-        let block = parse_headers_with_state(
+-            &b[self.base..],
+-            &mut slots,
+-            &mut self.field,
+-            &mut self.state,
+-        )
+-        .map_err(|_| Error::Syntax)?;
+-        let count = self.fields.len() + block.headers.len();
+-        if count > MAX_FIELDS || block.status == HeadersStatus::Full {
+-            return Err(Error::Limit);
+-        }
+-        if count > self.fields.capacity() {
+-            // A complete head needs exactly this many spans. If more input is
+-            // coming, spill once to the parser limit (800 bytes) instead of
+-            // repeatedly moving completed spans as each fragment arrives.
+-            self.fields
+-                .grow(if block.status == HeadersStatus::Complete {
+-                    count
+-                } else {
+-                    MAX_FIELDS
+-                });
+-        }
+-        for h in block.headers {
+-            let name_len = h.name.end - h.name.start;
+-            let name = span(self.base, h.name);
+-            let value = if h.value.start == h.value.end {
+-                name.end + 1..name.end + 1
+-            } else {
+-                span(self.base, h.value)
+-            };
+-            if !b[..name.start as usize].ends_with(b"\r\n") {
+-                return Err(Error::Syntax);
+-            }
+-            // Check the original length before slicing the name. Only HTTP/1.0
+-            // needs an explicit keep-alive token, and close always wins.
+-            if name_len == b"connection".len() && view(b, &name).eq_ignore_ascii_case(b"connection")
+-            {
+-                for token in view(b, &value).split(|&x| x == b',') {
+-                    let token = token.trim_ascii();
+-                    self.close |= token.eq_ignore_ascii_case(b"close");
+-                    self.keep |= self.minor == 0 && token.eq_ignore_ascii_case(b"keep-alive");
++        // Keep transient header storage within 1 KiB on 64-bit platforms.
++        // A full scratch buffer is a checkpoint, not a field-limit violation.
++        let mut slots = [MaybeUninit::uninit(); 32];
++        loop {
++            let block = parse_headers_with_state(
++                &b[self.base..],
++                &mut slots,
++                &mut self.field,
++                &mut self.state,
++            )
++            .map_err(|_| Error::Syntax)?;
++            let count = self.fields.len() + block.headers.len();
++            if count > MAX_FIELDS {
++                return Err(Error::Limit);
++            }
++            if count > self.fields.capacity() {
++                // A complete head needs exactly this many spans. If more input is
++                // coming, spill once to the parser limit (800 bytes) instead of
++                // repeatedly moving completed spans as each fragment arrives.
++                self.fields
++                    .grow(if block.status == HeadersStatus::Complete {
++                        count
++                    } else {
++                        MAX_FIELDS
++                    });
++            }
++            for h in block.headers {
++                let name_len = h.name.end - h.name.start;
++                let name = span(self.base, h.name);
++                let value = if h.value.start == h.value.end {
++                    name.end + 1..name.end + 1
++                } else {
++                    span(self.base, h.value)
++                };
++                if !b[..name.start as usize].ends_with(b"\r\n") {
++                    return Err(Error::Syntax);
+                 }
++                // Check the original length before slicing the name. Only HTTP/1.0
++                // needs an explicit keep-alive token, and close always wins.
++                if name_len == b"connection".len()
++                    && view(b, &name).eq_ignore_ascii_case(b"connection")
++                {
++                    for token in view(b, &value).split(|&x| x == b',') {
++                        let token = token.trim_ascii();
++                        self.close |= token.eq_ignore_ascii_case(b"close");
++                        self.keep |= self.minor == 0 && token.eq_ignore_ascii_case(b"keep-alive");
++                    }
++                }
++                self.fields.push((name, value));
+             }
+-            self.fields.push((name, value));
++            self.base += block.consumed;
++            match block.status {
++                HeadersStatus::Partial => return partial(b),
++                HeadersStatus::Complete => break,
++                HeadersStatus::Full => continue,
++            }
+         }
+-        self.base += block.consumed;
+-        if block.status != HeadersStatus::Complete {
+-            return partial(b);
+-        }
+         let bytes = &b[..self.base];
+         if !bytes.ends_with(b"\r\n\r\n") {
+             return Err(Error::Syntax);
