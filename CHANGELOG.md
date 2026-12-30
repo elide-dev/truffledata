@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.2.0](https://github.com/elide-dev/truffledata/compare/v1.1.0...v1.2.0) (2026-12-30)
+
+
+### Features
+
+* **kotlinx:** support Elide JSON models and generate typed plans with KSP ([e648d9e](https://github.com/elide-dev/truffledata/commit/e648d9ec123eef925b9103764842c0d23b469dd8))
+
+
+### Bug Fixes
+
+* **json:** preserve virtual thread binds and retain only packed key bytes in the image ([2f1fba3](https://github.com/elide-dev/truffledata/commit/2f1fba38fea0f3f6cb6f1229eccc9607992a3b46))
+
+
+### Performance Improvements
+
+* **http:** bound header storage and avoid repeat spills on growing prefixes ([f0c287d](https://github.com/elide-dev/truffledata/commit/f0c287d85e2907a85662209ba0db261cc18c615b))
+* **http:** lend the field index and skip work on incomplete lines ([118857a](https://github.com/elide-dev/truffledata/commit/118857a5e7c53470e30e6636543158b28b037728))
+* **http:** pack retained field indexes into seven bytes per field ([22abf7c](https://github.com/elide-dev/truffledata/commit/22abf7cc0fc6712f8f52ba2618f660d414a04774))
+* **json:** bind small image-built schema plans with one pin and a stack template ([bf8cd9e](https://github.com/elide-dev/truffledata/commit/bf8cd9e8dcc9a18002485895791f3626ef55d2f0))
+* **json:** distinguish shared initial bytes in the typed key dispatch table ([92c572b](https://github.com/elide-dev/truffledata/commit/92c572b76abe34989c7d3fe46d5353087474808a))
+* **json:** prepack static plans and speed up small-record key lookup ([#248](https://github.com/elide-dev/truffledata/issues/248)) ([70ad8d7](https://github.com/elide-dev/truffledata/commit/70ad8d7b9765a69fde2dccc1d1f699586ab497ff))
+* **json:** prepare typed metadata and keep projection during warmup in host code ([62d066e](https://github.com/elide-dev/truffledata/commit/62d066ed1a7172ba3a5674e1e9d1edd7ba94156d))
+* **json:** relocate short keys with the descriptors to remove the last bind pin ([b6c5de2](https://github.com/elide-dev/truffledata/commit/b6c5de2ae99726dd4cbf4419cc3f1ff7ae133222))
+* **json:** retain the single key pin for faster repeated ingestion ([8b5488f](https://github.com/elide-dev/truffledata/commit/8b5488f0e0786c2ec5c575a75a688a8d63f54949))
+* **json:** skip hash node allocation for records with up to 16 fields ([57606f8](https://github.com/elide-dev/truffledata/commit/57606f8fdd4575a2065d8f47c747b01f7b78c146))
+* **protobuf:** skip the redundant ASCII scan on AArch64 ([d16e63b](https://github.com/elide-dev/truffledata/commit/d16e63b02aef718052f9bec15a37d18d4742ab2e))
+* reduce JSON, protobuf and HTTP costs and refresh benchmark cards ([#249](https://github.com/elide-dev/truffledata/issues/249)) ([f1c5046](https://github.com/elide-dev/truffledata/commit/f1c50466d7ce09f65bbb1a3f9b5288cc07011954))
+
 ## [1.1.0](https://github.com/elide-dev/truffledata/compare/v1.0.0...v1.1.0) (2026-12-29)
 
 
