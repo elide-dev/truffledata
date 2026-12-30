@@ -78,7 +78,11 @@ from the current main tip. The workflow never creates, moves or deletes a tag.
 It checks an already published release's
 asset inventory and leaves it untouched.
 
-1. CI runs the staging gates with Linux and macOS BuildBuddy workers. The shared
+1. CI runs the staging gates with Linux and macOS BuildBuddy workers. The
+   [metadata consumer](../tools/release/metadata_consumer.py) resolves the staged
+   BOM, API, runtime and documentation variants directly. It uses Bazel-pinned
+   external dependencies and the release JDK to compile and run the JVM examples
+   with the staged native libraries. The shared
    signer signs the qualified Maven files and GitHub downloads in one run.
 2. The main-only `release` environment supplies `MAVEN_R2_ACCOUNT_ID`,
    `MAVEN_R2_ACCESS_KEY_ID` and `MAVEN_R2_SECRET_ACCESS_KEY` for the

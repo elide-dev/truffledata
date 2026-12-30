@@ -3,6 +3,7 @@ and the shared library loaded with dlopen (tools/release/native_consumer.c)."""
 
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
+load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 def _lto_witness_impl(ctx):
@@ -152,3 +153,15 @@ def native_consumers(name, archive, shared, fingerprint, probe = None, tags = ["
             ] + ([shared] if shared else []),
             tags = tags,
         )
+
+def _metadata_deps_impl(ctx):
+    return [DefaultInfo(files = depset(transitive = [
+        dep[JavaInfo].transitive_runtime_jars
+        for dep in ctx.attr.deps
+    ]))]
+
+metadata_deps = rule(
+    implementation = _metadata_deps_impl,
+    attrs = {"deps": attr.label_list(providers = [JavaInfo])},
+    doc = "External runtime jars for javac and java against the staged module graph.",
+)
