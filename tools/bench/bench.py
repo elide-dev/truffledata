@@ -97,40 +97,76 @@ def memory_config(binary, cases):
     ]}
 
 
-def prepare():
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    (OUTPUT / "prepared.json").unlink(missing_ok=True)
-    source_digest = inputs()
-    labels = ["//benchmarks:simulation", "//benchmarks:native_debug", "//benchmarks:plans_native"]
-    run(["bazel", "build", *labels])
-    result = run(["bazel", "cquery", "set(" + " ".join(labels) + ")", "--output=files"],
-                 capture_output=True, text=True)
-    for name in result.stdout.splitlines():
-        source = ROOT / name
-        shutil.copy2(source, OUTPUT / source.name)
-    binary = OUTPUT / "truffledata-simulation"
-    if not binary.is_file():
-        raise ValueError("Bazel did not produce simulation binary")
-    binary.chmod(0o755)
-    (OUTPUT / "plan_measurement").chmod(0o755)
-    if inputs() != source_digest:
-        raise ValueError("Inputs changed during native build; prepare again")
-    manifest = {"sources_sha256": source_digest, "binary_sha256": digest(binary),
+def prepared_manifest(target):
+    manifest = {"sources_sha256": inputs(),
                 "plan_binary_sha256": digest(OUTPUT / "plan_measurement"),
                 "cases_sha256": digest(ROOT / "benchmarks/cases.json"),
                 "commit": run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
-                "platform": "linux-amd64", "mode": "native-aot", "build_system": "bazel"}
+                "platform": target, "mode": "native-aot", "build_system": "bazel"}
+    if target == "linux-amd64":
+        manifest["binary_sha256"] = digest(OUTPUT / "truffledata-simulation")
+    return manifest
+
+
+def enable_measurements(target):
+    (OUTPUT / "plan_measurement").chmod(0o755)
+    if target == "linux-amd64":
+        binary = OUTPUT / "truffledata-simulation"
+        binary.chmod(0o755)
+        # Artifact downloads lose executable bits and the build host's absolute path.
+        cases = json.loads((ROOT / "benchmarks/cases.json").read_text())
+        config = memory_config(binary, cases)
+        (OUTPUT / "plan-memory.yml").write_text(json.dumps(config, indent=2) + "\n")
+
+
+def prepare(plans_only=False):
+    if plans_only and (platform.system(), platform.machine()) != ("Darwin", "arm64"):
+        raise ValueError("Plan-only preparation requires macOS arm64")
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    (OUTPUT / "prepared.json").unlink(missing_ok=True)
+    source_digest = inputs()
+    if plans_only:
+        target = "macos-arm64"
+        labels = ["//benchmarks:plans_native"]
+        flags = ["--config=local", "--strategy=Javac=sandboxed", "--strategy=JavacTurbine=sandboxed"]
+    else:
+        target = "linux-amd64"
+        labels = ["//benchmarks:simulation", "//benchmarks:native_debug", "//benchmarks:plans_native"]
+        flags = []
+    run(["bazel", "build", *flags, *labels])
+    result = run(["bazel", "cquery", *flags, "set(" + " ".join(labels) + ")", "--output=files"],
+                 capture_output=True, text=True)
+    sources = [ROOT / name for name in result.stdout.splitlines()]
+    required = {"plan_measurement"} if plans_only else {"truffledata-simulation", "plan_measurement"}
+    if not required.issubset(source.name for source in sources):
+        raise ValueError("Bazel did not produce all requested benchmark binaries")
+    for source in sources:
+        shutil.copy2(source, OUTPUT / source.name)
+    manifest = prepared_manifest(target)
+    if manifest["sources_sha256"] != source_digest:
+        raise ValueError("Inputs changed during native build; prepare again")
+    enable_measurements(target)
     (OUTPUT / "prepared.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
-    # Preserve the existing config path for the process-level memory lane.
-    cases = json.loads((ROOT / "benchmarks/cases.json").read_text())
-    config = memory_config(binary, cases)
-    (OUTPUT / "plan-memory.yml").write_text(json.dumps(config, indent=2) + "\n")
+
+def require_linux():
+    if platform.system() != "Linux" or platform.machine() not in ("x86_64", "amd64"):
+        raise ValueError("Simulation image requires Linux x86_64")
+
+
+def restore():
+    """Validate the downloaded Linux artifacts against this checkout before enabling them."""
+    require_linux()
+    manifest = json.loads((OUTPUT / "prepared.json").read_text())
+    expected = prepared_manifest("linux-amd64")
+    for key, value in expected.items():
+        if manifest.get(key) != value:
+            raise ValueError(f"Restored benchmark mismatch: {key}")
+    enable_measurements("linux-amd64")
 
 
 def execute(smoke):
-    if platform.system() != "Linux" or platform.machine() not in ("x86_64", "amd64"):
-        raise ValueError("Simulation image requires Linux x86_64")
+    require_linux()
     binary = OUTPUT / "truffledata-simulation"
     manifest = json.loads((OUTPUT / "prepared.json").read_text())
     if inputs() != manifest["sources_sha256"] or digest(binary) != manifest["binary_sha256"] or digest(ROOT / "benchmarks/cases.json") != manifest["cases_sha256"]:
@@ -166,11 +202,17 @@ def execute(smoke):
     (OUTPUT / "results.json").write_text(json.dumps(summaries, indent=2) + "\n")
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["prepare", "smoke", "run"])
-    args = parser.parse_args()
-    if args.action == "prepare":
-        prepare()
+    parser.add_argument("action", choices=["prepare", "prepare-plans", "restore", "smoke", "run"])
+    args = parser.parse_args(argv)
+    if args.action in ("prepare", "prepare-plans"):
+        prepare(plans_only=args.action == "prepare-plans")
+    elif args.action == "restore":
+        restore()
     else:
         execute(args.action == "smoke")
+
+
+if __name__ == "__main__":
+    main()
