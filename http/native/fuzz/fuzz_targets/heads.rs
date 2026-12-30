@@ -51,6 +51,10 @@ fuzz_target!(|b: &[u8]| {
                     .unwrap()
                     .pack_index();
                 assert_eq!(packed.line(), h.line());
+                for ((n, v), (raw_n, raw_v)) in packed.fields().zip(h.fields()) {
+                    assert_eq!(n.as_ptr_range(), raw_n.as_ptr_range());
+                    assert_eq!(v.as_ptr_range(), raw_v.as_ptr_range());
+                }
                 assert!(packed.fields().eq(h.fields()));
             }
             assert_eq!(borrowed.map(|h| h.map(|head| head.detach_index())), actual);
