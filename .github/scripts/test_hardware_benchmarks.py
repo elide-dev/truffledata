@@ -13,6 +13,7 @@ class BenchmarkHostsTest(unittest.TestCase):
         self.assertIn("jit_gate.py", hosted)
         self.assertNotIn("CodSpeedHQ/action", hosted)
         self.assertNotIn("bench.py run", hosted)
+        self.assertIn("vars.TRUFFLEDATA_PAUSE_HWBENCH != 'true' && (", hardware)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", hardware)
         self.assertIn('["OWNER","MEMBER","COLLABORATOR"]', hardware)
         self.assertIn("github.event.pull_request.author_association", hardware)

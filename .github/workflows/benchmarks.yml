@@ -73,8 +73,9 @@ jobs:
           retention-days: 2
 
   measure:
+    # A runner outage may pause timing without skipping the simulation or JIT gates.
     # Never execute fork code or its artifacts on persistent hardware.
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    if: vars.TRUFFLEDATA_PAUSE_HWBENCH != 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
     needs: simulation
     strategy:
       fail-fast: false
