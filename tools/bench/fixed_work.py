@@ -123,7 +123,7 @@ def matrix():
                                   ("response", 106, 500000), ("large", 1821, 100000)):
         for step in (length, 32, 8):
             n = replays if step == length else min(replays, 20000 if length > 1000 else 200000)
-            yield Case("http", f"{name}-{step}", (), n, 0, ("batch",),
+            yield Case("http", f"{name}-{step}", (), n, 0, ("batch", "buffered"),
                        ("httparse",) if name in ("response", "large") else requests)
     yield Case("http", "data-9", (), 8000000, (16 << 32) | (1 << 31) | 3, ("frame",), ("peek", "h2"))
 

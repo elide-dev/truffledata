@@ -13,8 +13,18 @@ pub unsafe extern "C" fn bench(i: i32, ptr: *const u8, length: i32, step: i32) -
     if i == 10 {
         return frame(b);
     }
+    if i == 11 {
+        batch::buffered::<false, false>(b, step as usize);
+        return 0;
+    }
     if i >= 8 {
-        bb([batch::reference, batch::run::<true, false>][i as usize - 8](b, step as usize));
+        let parser = match i {
+            8 => batch::reference,
+            9 => batch::run::<true, false>,
+            12 => batch::buffered::<true, false>,
+            _ => unreachable!(),
+        };
+        bb(parser(b, step as usize));
         return 0;
     }
     let parser = [
