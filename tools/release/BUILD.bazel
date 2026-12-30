@@ -914,6 +914,62 @@ sh_test(
     ] if module == "jdbc-postgresql" else []),
 ) for module in MODULES]
 
+# Compile the consumer with upstream K2, independently of the Elide compiler
+# used by the in-tree suites. Use complete publication jars, including metadata.
+_K2_CP = [
+    ":core_binary",
+    ":json_binary",
+    ":json-jvm_binary",
+    ":kotlinx_binary",
+    ":tape_binary",
+    "@adapter_json//file",
+    "@cbor_test_core//file",
+    "@cbor_test_std//file",
+]
+
+_SERIALIZATION_PLUGIN = "@kotlin_cli//:lib/kotlin-serialization-compiler-plugin.jar"
+
+genrule(
+    name = "kotlinx_consumer_jar",
+    testonly = True,
+    srcs = _K2_CP + [
+        "KotlinxConsumer.kt",
+        "//adapters/tests:consumer_sources",
+    ],
+    outs = ["kotlinx-consumer.jar"],
+    cmd = " ".join([
+        "$(location @kotlin_cli//:kotlinc)",
+        "-no-stdlib -no-reflect -jvm-target 21",
+        "-Xplugin=$(location %s)" % _SERIALIZATION_PLUGIN,
+        "-classpath " + ":".join(["$(location %s)" % dep for dep in _K2_CP]),
+        "-d $@ $(location KotlinxConsumer.kt) $(locations //adapters/tests:consumer_sources)",
+    ]),
+    tools = [
+        _SERIALIZATION_PLUGIN,
+        "@kotlin_cli//:kotlinc",
+    ],
+)
+
+java_import(
+    name = "kotlinx_consumer",
+    testonly = True,
+    jars = [":kotlinx_consumer_jar"],
+)
+
+java_test(
+    name = "kotlinx_k2_test",
+    args = ["$(rootpath //json/native:json_shared.so)"],
+    data = ["//json/native:json_shared.so"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    main_class = "KotlinxConsumer",
+    use_testrunner = False,
+    runtime_deps = [
+        ":json-jvm_import",
+        ":kotlinx_consumer",
+        ":kotlinx_import",
+    ],
+)
+
 java_test(
     name = "consumer_test",
     srcs = ["Consumer.java"],

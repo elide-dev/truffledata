@@ -53,7 +53,7 @@ Each format can learn one output layout from a successful write. It keeps at mos
 
 ### Generate a typed JSON reader with KSP
 
-Build the experimental processor with `bazel build //adapters/ksp`. Add the resulting `bazel-bin/adapters/ksp/ksp.jar` to the KSP processor path alongside the usual Kotlin serialization compiler plugin. For example, in a Gradle JVM project with KSP and Kotlin serialization enabled, use `ksp(files("path/to/ksp.jar"))`. Keep the processor off the application runtime classpath. The processor is a repository build target. It has no separate Maven publication.
+Build the experimental processor with `bazel build //adapters/ksp`. Add the resulting `bazel-bin/adapters/ksp/ksp.jar` to the KSP processor path alongside the usual Kotlin serialization compiler plugin. The [Bazel example](../adapters/tests/BUILD.bazel) runs KSP directly and compiles the generated Kotlin sources alongside the annotated models. Keep the processor off the application runtime classpath. The processor is a repository build target. It has no separate Maven publication.
 
 For the `Item` above, KSP generates `ItemJsonPlan.PLAN` and an internal worker in the model package. Include generated resources so Native Image sees the initialization metadata. The immutable [static plan](STATIC_PLANS.md#json-schema) lives in the image heap. Bind once per worker thread and close on that thread. Each decode closes the typed row after the Kotlin serializer constructs the model.
 
@@ -122,4 +122,4 @@ Native paths reuse TruffleData's generated Myna bindings, ABI verification and e
 
 ## Checks
 
-Run `bazel test //adapters/tests:jvm //adapters/tests:generated //adapters/tests:typed //adapters/tests:native_test` for both runtime paths. The [native target](../adapters/tests/BUILD.bazel) shows static linkage and feature selection. The [runtime benchmark harness](../benchmarks/adapters/README.md) includes a smoke mode with stock library comparisons. The [generated Kotlin consumer](../adapters/tests/Generated.kt) can also be compiled with the Kotlin serialization compiler plugin and the adapter's runtime classpath and run as `GeneratedKt`.
+Run `bazel test //adapters/tests:jvm //adapters/tests:generated //adapters/tests:typed //adapters/tests:native_test` for both runtime paths. The [native target](../adapters/tests/BUILD.bazel) shows static linkage and feature selection. The [runtime benchmark harness](../benchmarks/adapters/README.md) includes a smoke mode with stock library comparisons. Run `bazel test //tools/release:kotlinx_k2_test` for the [packaged Kotlin consumer](../tools/release/KotlinxConsumer.kt). It invokes JetBrains K2 2.5.0 and the matching serialization plugin directly, compiles the [compatibility suite](../adapters/tests/Generated.kt) and a KSP-generated reader against the publication JARs, and exercises both wire directions with the JVM native backend.

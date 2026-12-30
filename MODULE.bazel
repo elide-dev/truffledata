@@ -337,6 +337,15 @@ http_archive(
     urls = ["https://codeload.github.com/kdl-org/kdl4j/tar.gz/refs/tags/v1.1.0"],
 )
 
+# Stock JetBrains K2 for the independent kotlinx publication consumer.
+http_archive(
+    name = "kotlin_cli",
+    build_file = "//bazel:kotlin_compiler.BUILD",
+    sha256 = "eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27",
+    strip_prefix = "kotlinc",
+    urls = ["https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip"],
+)
+
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 
 # Kotlin runtime and serialization core for //adapters:kotlinx and CBOR interoperability tests.
