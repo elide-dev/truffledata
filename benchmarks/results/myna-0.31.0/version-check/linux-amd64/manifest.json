@@ -1,0 +1,167 @@
+{
+  "revision": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe",
+  "before": "5d49f20946452b692e304dd1ecfac75985abec0e",
+  "sha256": {
+    "/home/sam/workspace/td-myna031.ACBm9hbO/myna_pair.py": "cde76195f9a91af24b89eca83f4c925e78405040ab5128fe0c5586f913e18f27",
+    "/home/sam/workspace/td-myna031.ACBm9hbO/tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "/home/sam/workspace/td-myna031.ACBm9hbO/before/json-comparison-v3": "2823d344f2fd00d608cc1102a68ed4e5b89eb8c3e20887e56fd021281c766f81",
+    "/home/sam/workspace/td-myna031.ACBm9hbO/before/truffledata-consumer": "4be045abfd38cba01ee60ff136a0688b537040f588eaff1cc19f91fe183642e2",
+    "/home/sam/workspace/td-myna031.ACBm9hbO/images/json-comparison-v3": "b631e15dc26bb19ca3159656bec720a120e7ab3c942cc2138a486aadbcb902a9",
+    "/home/sam/workspace/td-myna031.ACBm9hbO/images/truffledata-consumer": "a909aa97654f681d0128a80049c873547cc3f68b3e4715b5ffbe943a3ee5dba8"
+  },
+  "hostname": "unclemax",
+  "kernel": "7.0.0-56-generic",
+  "cpuinfo": "model name\t: AMD Ryzen Threadripper PRO 9965WX 24-Cores",
+  "cpu": 12,
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-plan-open",
+      "args": [
+        "full",
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 285,
+      "candidates": [
+        "generated-static"
+      ],
+      "rivals": [
+        "generated-static-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-decode",
+      "args": [
+        "large",
+        "decode"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "slab"
+      ],
+      "rivals": [
+        "slab-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-4096-resident",
+      "args": [
+        "text-ascii-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 133375,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-4096-resident",
+      "args": [
+        "text-utf8-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-varied-4096-resident",
+      "args": [
+        "text-varied-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    }
+  ],
+  "started": 1798584770.9701679,
+  "load": [
+    0.0,
+    0.0322265625,
+    0.59521484375
+  ]
+}

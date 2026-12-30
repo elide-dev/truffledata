@@ -1,0 +1,170 @@
+{
+  "revision": "ee3687c9363600cb3457d06d4da6a08fd6ed00fe",
+  "before": "5d49f20946452b692e304dd1ecfac75985abec0e",
+  "sha256": {
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/myna_pair.py": "cde76195f9a91af24b89eca83f4c925e78405040ab5128fe0c5586f913e18f27",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/tools/bench/fixed_work.py": "1cf19e190f5ae4822fcd96445aa2311a99f3c7a894d840f4c4b202cf731079e7",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/tools/bench/darwin_work.py": "7846e45a8fc57ddd2d0434c2f26b2df9012fc3524db0437aa8c8aec8a216b079",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/before/json-comparison-macos": "da6fd3abe607ce9a8e2fc8a7ce999aae1d415d8be9d1f9c24734d18cd894a60e",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/before/truffledata-consumer-macos": "2a2954e0050c0f93d6ef06fbc0a16bff8ba110342e9d9fd5a04e499fbf512ddd",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/before/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/images/json-comparison-macos": "dbf8f4196fc88c22a8df7f764dcb5b37944250edea683cee76348e39a1527e52",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/images/truffledata-consumer-macos": "31aa34fcd9e8a61bc18d4aeaf18fcfc928c0476aa06daae259616a72002c7911",
+    "/Users/elide/benchmarks/td-myna031.rW0WlXqC/images/darwin_counters": "a0dc10af9d4701dc25bfe70cbb04f9eb94420ed8780cb3b21fc4dc0c6bce144c"
+  },
+  "hostname": "macrohobbes.pvt.ph.elide.cloud",
+  "kernel": "27.3.0",
+  "cpuinfo": "machdep.cpu.brand_string: Apple M5 Ultra",
+  "cpu": null,
+  "forks": 4,
+  "smoke": false,
+  "cases": [
+    {
+      "suite": "json",
+      "name": "json-generic-ingest",
+      "args": [
+        "ingest"
+      ],
+      "iterations": 4096,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-peak",
+      "args": [
+        "peak"
+      ],
+      "iterations": 16384,
+      "checksum": 38219,
+      "candidates": [
+        "simdjson-generic-projected"
+      ],
+      "rivals": [
+        "simdjson-generic-projected-before"
+      ]
+    },
+    {
+      "suite": "json",
+      "name": "json-generic-plan-open",
+      "args": [
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 1007,
+      "candidates": [
+        "simdjson-generic-static"
+      ],
+      "rivals": [
+        "simdjson-generic-static-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-plan-open",
+      "args": [
+        "full",
+        "plan-open"
+      ],
+      "iterations": 8192,
+      "checksum": 285,
+      "candidates": [
+        "generated-static"
+      ],
+      "rivals": [
+        "generated-static-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "full-resident",
+      "args": [
+        "full",
+        "resident"
+      ],
+      "iterations": 8192,
+      "checksum": 18494,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "large-decode",
+      "args": [
+        "large",
+        "decode"
+      ],
+      "iterations": 32,
+      "checksum": 1717025862,
+      "candidates": [
+        "slab"
+      ],
+      "rivals": [
+        "slab-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-ascii-4096-resident",
+      "args": [
+        "text-ascii-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 133375,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-utf8-4096-resident",
+      "args": [
+        "text-utf8-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    },
+    {
+      "suite": "protobuf",
+      "name": "text-varied-4096-resident",
+      "args": [
+        "text-varied-4096",
+        "resident"
+      ],
+      "iterations": 1024,
+      "checksum": 67839,
+      "candidates": [
+        "generated-host"
+      ],
+      "rivals": [
+        "generated-host-before"
+      ]
+    }
+  ],
+  "started": 1798584865.488488,
+  "load": [
+    1.49072265625,
+    1.21923828125,
+    1.85205078125
+  ]
+}

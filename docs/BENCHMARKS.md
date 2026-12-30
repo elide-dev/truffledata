@@ -251,7 +251,7 @@ python3 tools/bench/fixed_work.py --cpu 12 --revision "$(git rev-parse HEAD)" \
 
 Use the actual build revision and identify any uncommitted overlay. Use
 `--suite json`, `--suite protobuf`, `--suite http` or repeat `--case` for a
-subset. On Linux, `--protobuf-confirmation` selects the same readers as the
+subset. On Linux and macOS, `--suite protobuf --protobuf-confirmation` selects the same readers as the
 [ARM64 confirmation](../benchmarks/results/arm64-protobuf-close-20261229/steady/manifest.json).
 It uses the static plan for opening and ordinary decode, the owning slab
 for large decode and the generated host reader for consumption. It keeps
