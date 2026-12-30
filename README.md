@@ -1,19 +1,33 @@
-![TruffleData — Schema-aware data access for GraalVM Truffle](docs/images/truffledata-banner.svg)
+<p align="center">
+  <img src="docs/images/truffledata-banner.png" width="100%" alt="TruffleData, schema-aware data access: an ikat cloth on a wooden loom above a bay at blue hour">
+</p>
 
-[![CI](https://github.com/elide-dev/truffledata/actions/workflows/ci.yml/badge.svg)](https://github.com/elide-dev/truffledata/actions/workflows/ci.yml)
-[![Codecov](https://codecov.io/gh/elide-dev/truffledata/graph/badge.svg)](https://app.codecov.io/gh/elide-dev/truffledata)
-[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json%3Frepository%3Delide-dev/truffledata)](https://codspeed.io/elide-dev/truffledata)
-[![Release](https://img.shields.io/github/v/release/elide-dev/truffledata)](https://github.com/elide-dev/truffledata/releases)
-[![Java 25](https://img.shields.io/badge/Java-25-blue)](https://www.graalvm.org/)
+<h1 align="center">TruffleData</h1>
 
-**Bring data contracts into compiled guest code.** TruffleData gives Java and Elide
-embedders schema-aware access to database results, protobuf messages, objects, and
-sequences through GraalVM Truffle. Known types, presence, nullity, numeric widths,
-and length constraints inform validation and specialized access.
+<p align="center">
+  <strong>Schema-aware data access for GraalVM Truffle.</strong><br>
+  Database results, protobuf messages, objects and sequences for Java and Elide embedders.
+</p>
 
-[Get started](#choose-an-artifact) · [Performance](#performance) ·
-[Contracts and samples](docs/CONTRACTS.md) · [Architecture](#architecture) ·
-[Build and verify](#build-and-verify) · [Reference](#reference-shelf)
+<p align="center">
+  <a href="https://github.com/elide-dev/truffledata/actions/workflows/ci.yml"><img src="https://github.com/elide-dev/truffledata/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://app.codecov.io/gh/elide-dev/truffledata"><img src="https://codecov.io/gh/elide-dev/truffledata/graph/badge.svg" alt="Codecov"></a>
+  <a href="https://codspeed.io/elide-dev/truffledata"><img src="https://img.shields.io/endpoint?url=https://codspeed.io/badge.json%3Frepository%3Delide-dev/truffledata" alt="CodSpeed"></a>
+  <a href="https://github.com/elide-dev/truffledata/releases"><img src="https://img.shields.io/github/v/release/elide-dev/truffledata" alt="Release"></a>
+  <a href="https://www.graalvm.org/"><img src="https://img.shields.io/badge/Java-25-blue" alt="Java 25"></a>
+</p>
+
+<p align="center">
+  <a href="#choose-an-artifact">Get started</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="docs/CONTRACTS.md">Contracts and samples</a> ·
+  <a href="#build-and-verify">Build and verify</a> ·
+  <a href="#reference-shelf">Reference</a>
+</p>
+
+TruffleData brings data contracts into compiled guest code. Known types, presence,
+nullity, numeric widths and length constraints inform validation and specialized access.
 
 ```java
 Schema result = Schema.of(Field.requiredLong("a"));
@@ -30,79 +44,10 @@ The database plans and executes the query. TruffleData checks incoming rows
 against the schema, and Truffle specializes reads in guest code.
 See [JDBC setup](#embedding-jdbc) and [JavaScript and Python examples](#guest-access).
 
-## Architecture
-
-```mermaid
-flowchart LR
-    JDBC["JDBC results"] --> Adapt["Adapters + contracts"]
-    Proto["Protobuf messages / binary / text"] --> Adapt
-    Json["JSON text (simdjson)"] --> Adapt
-    Toml["TOML 1.1 (toml_edit)"] --> Adapt
-    Csv["CSV text (strict RFC 4180)"] --> Adapt
-    Arrow["Arrow IPC (experimental)"] --> Adapt
-    Cbor["CBOR records (experimental)"] --> Adapt
-    Bebop["Bebop binary (experimental)"] --> Adapt
-    Objects["Objects + sequences"] --> Adapt
-    Schema["Build-time or runtime schema"] --> Adapt
-    Adapt --> Owned["Immutable batches, document snapshots and static rows"]
-    Adapt --> Borrowed["Scoped Arrow, Buffa and JSON views"]
-    Adapt --> Dynamic["Live dynamic records"]
-    Owned --> Access["Interop / DataLibrary / generated getters"]
-    Borrowed --> Access
-    Dynamic --> Access
-    Access --> Guest["Truffle guest execution"]
-    Guest -. "Partial evaluation" .-> Code["Compiled specialized reads"]
-```
-
-Owned rows retain validated facts. Live objects validate mutable values, and borrowed
-views enforce ownership, thread confinement, and lifetime. Java null stays at annotated
-ingestion boundaries; present null and missing fields have distinct representations.
-
-TruffleData runs on the JVM and GraalVM Native Image. Development builds use
-**Myna 0.32.0** for native bindings. The ABI fingerprints changed, so update
-the Java bindings and native libraries together. The optional Myna/Buffa backend supports
-JVM FFM and static SVM linkage, with Java fallback. The JSON and YAML backends support
-the same linkage through native parsers; YAML also offers a pure-Java kernel.
-CSV runs on both runtimes in pure Java, with an optional native structural-index
-kernel. Native attachments ship prebuilt for three platforms:
-
-| Platform | Static archive | Shared library | LTO |
-| --- | --- | --- | --- |
-| Linux x86-64 (`linux-x86_64`) | `.a`, fat objects | `.so` | ThinLTO with clang/lld from the same archive |
-| Linux AArch64 (`linux-aarch64`) | `.a`, fat objects | `.so` | ThinLTO with clang/lld from the same archive |
-| macOS AArch64 (`macos-aarch64`) | `.a`, machine code | `.dylib` (`@rpath`) | ThinLTO with ld64.lld from `-bitcode.a` |
-
-See [representation and compilation guarantees](docs/TRUFFLE.md),
-[ownership and native setup](docs/BUFFA.md), the [JSON backend](docs/JSON.md),
-[YAML backend](docs/YAML.md), [CSV backend](docs/CSV.md), and [TOML backend](docs/TOML.md).
-
-The [TOML 1.1 adapter](docs/TOML.md) parses with Rust’s `toml_edit`
-and exposes immutable Truffle tables and arrays, source locations and typed date/time
-values. It also writes TOML from Java maps.
-
-The experimental [Arrow IPC adapter](docs/ARROW.md) reads and writes one
-uncompressed record batch per stream. A Rust codec validates the stream.
-Truffle guests can read rows by name or ordinal, and Java callers can read
-typed columns directly. [Native Image comparison with Arrow Java](benchmarks/results/arrow-prefix-20261228/README.md)
-
-Maven and Gradle consumers can use the experimental rkyv and Cap’n Proto reader jars. rkyv
-exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
-Cap’n Proto uses generated schema readers over bounded segments. Build-time plan holders
-are available for both formats, Protobuf, JSON, YAML, CSV and Bebop. The experimental
-KDL 2 reader (`truffledata-kdl`) projects repeated nodes into owned rows using runtime or build-time plans. [Static plans and usage](docs/STATIC_PLANS.md)
-
-> [!WARNING]
-> **Bebop support is experimental.** `truffledata-bebop` encodes and decodes
-> [Bebop](https://github.com/6over3/bebop-next) values in the 2026 indexed wire layout, with a
-> strict profile that accepts one encoding per value and in-place reads for guests. It tracks an
-> upstream alpha (`2026.0.0-alpha.6`), its strict profile is not frozen, and its API, wire
-> identities and fixtures can change in any release. The static-plan benchmark measures the Java validator. Read the
-> [Bebop backend](docs/BEBOP.md) before depending on it.
-
 ## Choose an artifact
 
 Use **Java 25** and **Elide GraalVM `25.7.0-elide.16`** with the TruffleData
-1.0.0 BOM. The BOM aligns versions across modules. Add the adapters your
+1.2.0 BOM. The BOM aligns versions across modules. Add the adapters your
 application needs. For example, the [JDBC sample](#embedding-jdbc) uses these
 Gradle dependencies plus your database driver.
 
@@ -113,13 +58,13 @@ repositories {
     maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.16")
 }
 dependencies {
-    implementation(platform("dev.elide:truffledata-bom:1.0.0"))
+    implementation(platform("dev.elide:truffledata-bom:1.2.0"))
     implementation("dev.elide:truffledata-core")
     implementation("dev.elide:truffledata-jdbc")
 }
 ```
 
-[Release 1.0.0](https://github.com/elide-dev/truffledata/releases/tag/v1.0.0) includes
+[Release 1.2.0](https://github.com/elide-dev/truffledata/releases/tag/v1.2.0) includes
 source/Javadoc JARs, consumer POMs, Gradle metadata, signatures, checksums, and
 Arrow, Buffa, gRPC, HTTP, JSON, YAML, CSV, rkyv and TOML native attachments. See
 [publishing and consumption](docs/PUBLISHING.md) for Maven, Bazel and native linking.
@@ -143,30 +88,30 @@ Driver-specific JDBC artifacts pull in their upstream drivers transitively.
 | `truffledata-protobuf` | Protobuf host compatibility, runtime schema compilation and contract generation |
 | `truffledata-protobuf-buffa` | Native slab decoding, projections and reusable borrowed sessions |
 | `truffledata-protobuf-buffa-bindings` | Myna bindings, pulled in by the Buffa adapter |
-| `truffledata-protobuf-buffa-cells` | Opt-in: Buffa slab decoding through Myna Truffle cells (`-Dtruffledata.buffa.cells=true`) |
+| `truffledata-protobuf-buffa-cells` | Opt-in Buffa slab decoding through Myna Truffle cells (`-Dtruffledata.buffa.cells=true`) |
 | `truffledata-cells` | Myna's Truffle cells runtime, pulled in by the opt-in `*-cells` routes |
 | `truffledata-tape` | Shared values, sinks, snapshots and typed records for JSON, YAML and TOML, with the Myna value ABI |
-| `truffledata-tape-jvm` | JVM FFM tape reader, pulled in by the JSON JVM backend; keep it off native-image classpaths |
+| `truffledata-tape-jvm` | JVM FFM tape reader, pulled in by the JSON JVM backend. Keep it off native-image classpaths |
 | `truffledata-kotlinx` | Experimental [Kotlin serialization JSON format](docs/ADAPTERS.md#kotlin) for generated serializers |
 | `truffledata-jackson` | Experimental [Jackson 2 parser factory](docs/ADAPTERS.md#jackson-2) for strings and UTF-8 bytes |
 | `truffledata-snakeyaml` | Experimental [SnakeYAML-style load and dump](docs/ADAPTERS.md#snakeyaml-style-plain-data) for YAML 1.2 plain data |
 | `truffledata-json` | [Java JSON codec](docs/JSON.md#streaming-json-and-protojson), native simdjson sessions, messages, streams, typed plans and the static SVM backend |
-| `truffledata-json-jvm` | JVM FFM backend for JSON; keep it off native-image classpaths |
+| `truffledata-json-jvm` | JVM FFM backend for JSON. Keep it off native-image classpaths |
 | `truffledata-json-bindings` | Myna JSON bindings, pulled in by the JSON adapter |
-| `truffledata-json-cells` | Opt-in: the JSON document decode through Myna Truffle cells (`-Dtruffledata.json.cells=true`) |
+| `truffledata-json-cells` | Opt-in JSON document decode through Myna Truffle cells (`-Dtruffledata.json.cells=true`) |
 | `truffledata-yaml` | YAML sessions, documents, streams, metadata and typed plans (no native code) |
-| `truffledata-yaml-native` | Static SVM YAML backend; add it to native images that link the YAML archive |
-| `truffledata-yaml-jvm` | YAML JVM FFM backend; keep it off native-image classpaths |
+| `truffledata-yaml-native` | Static SVM YAML backend. Add it to native images that link the YAML archive |
+| `truffledata-yaml-jvm` | YAML JVM FFM backend. Keep it off native-image classpaths |
 | `truffledata-yaml-bindings` | Generated native YAML bindings |
 | `truffledata-yaml-java` | Pure-Java YAML kernel (no native library) behind the same sessions |
 | `truffledata-yaml-snakeyaml` | SnakeYAML Engine event source for the Java YAML kernel |
-| `truffledata-yaml-cells` | Opt-in: the native YAML decode path through Myna Truffle cells (`-Dtruffledata.yaml.cells=true`) |
-| `truffledata-csv` | Strict streaming CSV into immutable string and primitive column batches, typed plans and one-pass export; pure Java |
+| `truffledata-yaml-cells` | Opt-in native YAML decode path through Myna Truffle cells (`-Dtruffledata.yaml.cells=true`) |
+| `truffledata-csv` | Strict streaming CSV into immutable string and primitive column batches, typed plans and one-pass export, in pure Java |
 | `truffledata-csv-native` | Optional native CSV kernel and static SVM backend |
-| `truffledata-csv-jvm` | CSV JVM FFM provider; keep it off native-image classpaths |
-| `truffledata-csv-cells` | Opt-in: the native CSV kernel through Myna Truffle cells (`-Dtruffledata.csv.cells=true`) |
+| `truffledata-csv-jvm` | CSV JVM FFM provider. Keep it off native-image classpaths |
+| `truffledata-csv-cells` | Opt-in native CSV kernel through Myna Truffle cells (`-Dtruffledata.csv.cells=true`) |
 | `truffledata-csv-bindings` | Generated native CSV bindings |
-| `truffledata-bebop` | **Experimental.** Bebop encoding and decoding (general and strict profiles), `bebopc` descriptor loading, in-place rows, arrays and column views; pure Java |
+| `truffledata-bebop` | **Experimental.** Bebop encoding and decoding (general and strict profiles), `bebopc` descriptor loading, in-place rows, arrays and column views, in pure Java |
 | `truffledata-cbor` | **Experimental.** [CBOR](docs/CBOR.md) encoding, decoding and schema-bound records for JVM and Native Image |
 | `truffledata-arrow` | **Experimental.** [Arrow IPC](docs/ARROW.md) stream reader and writer, borrowed batches, typed columns and prebuilt natives |
 | `truffledata-arrow-bindings` | Generated Myna bindings pulled in by the Arrow adapter |
@@ -228,7 +173,7 @@ change for every seam, so upgrade the BOM, bindings and native attachments toget
 on `25.5.5-elide.33` and the native toolchain on 2026.11.7. See the [0.17.0 notes](docs/RELEASE_0_17_0.md).
 
 Release **0.16.0** moves the JVM and Native Image builds and the BOM to Elide GraalVM
-`25.5.5-elide.33`; update the GraalVM repository URL with the BOM. The native libraries stay on
+`25.5.5-elide.33`. Update the GraalVM repository URL with the BOM. The native libraries stay on
 Elide toolchain 2026.11.7 and Myna 0.20.0. See the [0.16.0 notes](docs/RELEASE_0_16_0.md).
 
 Release **0.15.0** updates the native libraries to Elide toolchain 2026.11.7 and the bindings
@@ -236,27 +181,27 @@ to Myna 0.20.0. Buffa and the experimental Bebop validator compile Myna’s impl
 checks against the generated Rust records. The shared cells runtime accepts host `BigInteger`
 arguments for integer coercion. See the [0.15.0 notes](docs/RELEASE_0_15_0.md).
 
-Release **0.14.0** moves the bindings to Myna 0.19.0: each seam now declares its status codes, flags,
+Release **0.14.0** moves the bindings to Myna 0.19.0. Each seam now declares its status codes, flags,
 limits and code tables once, as generated constants shared by C++, Rust and Java, with typed struct and
 handle pointers and counted views. It also adds trufflecheck's Truffle and Native Image rules to the
 build and fixes a borrowed-payload use-after-free on the JVM and six other bugs. See the
 [0.14.0 notes](docs/RELEASE_0_14_0.md).
 
-Release **0.13.1** is a fixes-only release: YAML (a rapidyaml undefined-behaviour fuzz finding, handler
+Release **0.13.1** is a fixes-only release covering YAML (a rapidyaml undefined-behaviour fuzz finding, handler
 exceptions, keep-chomped scalars), CSV mapped rows, JDBC `BIT` columns and an unbalanced tape `end()`.
 See the [0.13.1 notes](docs/RELEASE_0_13_1.md).
 
-Release **0.13.0** adds experimental [Bebop](docs/BEBOP.md) support as `truffledata-bebop`:
+Release **0.13.0** adds experimental [Bebop](docs/BEBOP.md) support as `truffledata-bebop`, with
 encoding and decoding in the 2026 indexed wire layout, a strict profile, a `bebopc` descriptor
 loader and in-place reads. The other libraries and their natives are built from the same sources
 as 0.12.0. See the [0.13.0 notes](docs/RELEASE_0_13_0.md).
 
 Release **0.12.0** moves to Myna 0.18.0 and adopts its ownership model (borrows, resources,
 status-reporting creates, held borrows) in the opt-in Myna Truffle cells of Buffa, JSON, YAML and
-CSV; default routes are unchanged. Native attachments and bindings must be upgraded together (new
-ABI fingerprints). See the [0.12.0 notes](docs/RELEASE_0_12_0.md).
+CSV. Default routes are unchanged. The ABI fingerprints changed, so upgrade native attachments
+and bindings together. See the [0.12.0 notes](docs/RELEASE_0_12_0.md).
 
-Release **0.11.0** lands the SVM performance tranche: protobuf full slab decode
+Release **0.11.0** lands the SVM performance tranche, with protobuf full slab decode
 in about 0.52× stock protobuf-java's time, faster CSV typed/string readback, opt-in lazy `CsvText`
 cells, faster JSON snapshot ingest, an opt-in Buffa Myna-cells artifact, and
 correctness fixes across CSV, tape, Buffa, JSON and YAML. Maven Central remains
@@ -267,7 +212,7 @@ Release **0.10.0** added native YAML APIs, compact JSON readers and streaming,
 protobuf slab ownership and projections, allocation-free unknown-field queries,
 CSV input windows/channel mapping, and native CSV SDKs with musl builds. Artifacts
 are dual MIT/Apache-2.0 licensed and published on Elide Maven and GitHub. Maven
-Central publication is deferred after an organization quota rejection; see [#28](https://github.com/elide-dev/truffledata/issues/28).
+Central publication is deferred after an organization quota rejection, tracked in [#28](https://github.com/elide-dev/truffledata/issues/28).
 See the [0.10.0 notes](docs/RELEASE_0_10_0.md).
 
 Release **0.9.0** added prebuilt natives for Linux x86-64, Linux AArch64 and macOS
@@ -285,8 +230,8 @@ access, with stronger compilation, lifetime and coverage checks. Native **ABI 8*
 requires matching bindings and native libraries. The new
 [shared-consumer measurements](benchmarks/results/shared-consumer/README.md)
 show lower Java allocation for native views, but full native ingestion remains
-1.86× stock latency in that fixture. Native memory is accounted for separately;
-these results do not establish an overall performance win.
+1.86× stock latency in that fixture. Native memory is accounted for separately.
+These results do not establish an overall performance win.
 
 </details>
 
@@ -392,11 +337,11 @@ optional index packing cut peak RSS by 8.9% versus our owning parser.
 **Earlier Native Image results on an Apple M5 Max.** These December 2026
 measurements predate the Myna 0.31.0 update.
 
-- [Arrow IPC, December 28](benchmarks/results/arrow-prefix-20261228/README.md) —
+- [Arrow IPC, December 28](benchmarks/results/arrow-prefix-20261228/README.md).
   A full scan of 65,536 long-text rows was **7.02× faster** and used
   **29.7% less peak RSS** than Arrow Java 20 with default settings. Three of
   the 36 cases favored Arrow Java on time.
-- [YAML, December 29](benchmarks/results/adapters-20261229-optimized/README.md) —
+- [YAML, December 29](benchmarks/results/adapters-20261229-optimized/README.md).
   Loading eight recipe documents in one stream was **4.40× faster** than
   SnakeYAML Engine 3.2 after warmup. This comparison measured elapsed time only.
 
@@ -502,6 +447,75 @@ ingestion and serialization were slower.
 [0.27.0 protobuf and JSON comparisons](benchmarks/results/perf-0.27.0/README.md) ·
 [0.12.0 benchmark cards](docs/COMPARISON_BENCHMARKS.md#release-0120-benchmark-cards)
 
+## Architecture
+
+```mermaid
+flowchart LR
+    JDBC["JDBC results"] --> Adapt["Adapters + contracts"]
+    Proto["Protobuf messages / binary / text"] --> Adapt
+    Json["JSON text (simdjson)"] --> Adapt
+    Toml["TOML 1.1 (toml_edit)"] --> Adapt
+    Csv["CSV text (strict RFC 4180)"] --> Adapt
+    Arrow["Arrow IPC (experimental)"] --> Adapt
+    Cbor["CBOR records (experimental)"] --> Adapt
+    Bebop["Bebop binary (experimental)"] --> Adapt
+    Objects["Objects + sequences"] --> Adapt
+    Schema["Build-time or runtime schema"] --> Adapt
+    Adapt --> Owned["Immutable batches, document snapshots and static rows"]
+    Adapt --> Borrowed["Scoped Arrow, Buffa and JSON views"]
+    Adapt --> Dynamic["Live dynamic records"]
+    Owned --> Access["Interop / DataLibrary / generated getters"]
+    Borrowed --> Access
+    Dynamic --> Access
+    Access --> Guest["Truffle guest execution"]
+    Guest -. "Partial evaluation" .-> Code["Compiled specialized reads"]
+```
+
+Owned rows retain validated facts. Live objects validate mutable values, and borrowed
+views enforce ownership, thread confinement, and lifetime. Java null stays at annotated
+ingestion boundaries. Present null and missing fields have distinct representations.
+
+TruffleData runs on the JVM and GraalVM Native Image. Development builds use
+**Myna 0.32.0** for native bindings. The ABI fingerprints changed, so update
+the Java bindings and native libraries together. The optional Myna/Buffa backend supports
+JVM FFM and static SVM linkage, with Java fallback. The JSON and YAML backends support
+the same linkage through native parsers, and YAML also offers a pure-Java kernel.
+CSV runs on both runtimes in pure Java, with an optional native structural-index
+kernel. Native attachments ship prebuilt for three platforms.
+
+| Platform | Static archive | Shared library | LTO |
+| --- | --- | --- | --- |
+| Linux x86-64 (`linux-x86_64`) | `.a`, fat objects | `.so` | ThinLTO with clang/lld from the same archive |
+| Linux AArch64 (`linux-aarch64`) | `.a`, fat objects | `.so` | ThinLTO with clang/lld from the same archive |
+| macOS AArch64 (`macos-aarch64`) | `.a`, machine code | `.dylib` (`@rpath`) | ThinLTO with ld64.lld from `-bitcode.a` |
+
+See [representation and compilation guarantees](docs/TRUFFLE.md),
+[ownership and native setup](docs/BUFFA.md), the [JSON backend](docs/JSON.md),
+[YAML backend](docs/YAML.md), [CSV backend](docs/CSV.md), and [TOML backend](docs/TOML.md).
+
+The [TOML 1.1 adapter](docs/TOML.md) parses with Rust’s `toml_edit`
+and exposes immutable Truffle tables and arrays, source locations and typed date/time
+values. It also writes TOML from Java maps.
+
+The experimental [Arrow IPC adapter](docs/ARROW.md) reads and writes one
+uncompressed record batch per stream. A Rust codec validates the stream.
+Truffle guests can read rows by name or ordinal, and Java callers can read
+typed columns directly. [Native Image comparison with Arrow Java](benchmarks/results/arrow-prefix-20261228/README.md)
+
+Maven and Gradle consumers can use the experimental rkyv and Cap’n Proto reader jars. rkyv
+exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
+Cap’n Proto uses generated schema readers over bounded segments. Build-time plan holders
+are available for both formats, Protobuf, JSON, YAML, CSV and Bebop. The experimental
+KDL 2 reader (`truffledata-kdl`) projects repeated nodes into owned rows using runtime or build-time plans. [Static plans and usage](docs/STATIC_PLANS.md)
+
+> [!WARNING]
+> **Bebop support is experimental.** `truffledata-bebop` encodes and decodes
+> [Bebop](https://github.com/6over3/bebop-next) values in the 2026 indexed wire layout, with a
+> strict profile that accepts one encoding per value and in-place reads for guests. It tracks an
+> upstream alpha (`2026.0.0-alpha.6`), its strict profile is not frozen, and its API, wire
+> identities and fixtures can change in any release. The static-plan benchmark measures the Java validator. Read the
+> [Bebop backend](docs/BEBOP.md) before depending on it.
+
 ## Protobuf and generated access
 
 [RPC contracts](docs/RPC.md) bind protobuf services once from descriptors or
@@ -524,7 +538,7 @@ an owned request to a JavaScript guest after releasing the input.
 
 Provide schemas at build time with the Bazel/protoc contract generator, or compile
 descriptors at runtime. Sources accept `MessageOrBuilder`, binary protobuf, ProtoJSON,
-and protobuf text format; schemaless wire inspection is also available.
+and protobuf text format. Schemaless wire inspection is also available.
 
 Generated `Access_` classes bind to a `ProtoPlan` and expose primitive getters, presence
 checks, and array/bytes lengths for both owned and borrowed rows. Keep the accessor in
@@ -548,13 +562,13 @@ try (JdbcCursor cursor = JdbcSource.execute(
 
 The supplied connection remains owned by the caller. The cursor owns its prepared statement and result set. SQL parameters use JDBC binding. A null contract requests conservative JDBC metadata inference. Explicit contracts bind by ordinal, so aliases and duplicate database labels are supported without reparsing SQL. Duplicate labels require ordinal access.
 
-The extended overload accepts a `Decoder` and `StatementConfigurer`. These are the driver-cooperation points for Elide: configure fetch behavior, implement exact conversions, or supply a result-specific schema. PostgreSQL cursor fetching and MySQL streaming have driver/transaction requirements; the adapter never changes transaction policy on a borrowed connection. Local batching does not bound a driver's internal buffering.
+The extended overload accepts a `Decoder` and `StatementConfigurer`. Elide uses these driver-cooperation points to configure fetch behavior, implement exact conversions or supply a result-specific schema. PostgreSQL cursor fetching and MySQL streaming have driver and transaction requirements. The adapter never changes transaction policy on a borrowed connection. Local batching does not bound a driver's internal buffering.
 
-Ingestion validates every contract. There is no unchecked “trusted” escape hatch. A null, missing field, unsupported value, or incompatible numeric conversion fails rather than manufacturing a default. Cursors are single-pass and thread-confined; batch and iterator consumption cannot be mixed. Closing a cursor releases pending rows, but already returned rows remain usable.
+Ingestion validates every contract. There is no unchecked “trusted” escape hatch. A null, missing field, unsupported value, or incompatible numeric conversion fails rather than manufacturing a default. Cursors are single-pass and thread-confined. Batch and iterator consumption cannot be mixed. Closing a cursor releases pending rows, but already returned rows remain usable.
 
 ## Guest access
 
-Elide can put a row or cursor into a guest binding without enabling Java host access. Rows implement member and ordinal access; JDBC cursors implement iterable/iterator messages and an explicit `close()` operation.
+Elide can put a row or cursor into a guest binding without enabling Java host access. Rows implement member and ordinal access. JDBC cursors implement iterable/iterator messages and an explicit `close()` operation.
 
 ```js
 for (const row of rows) {
@@ -569,22 +583,22 @@ for row in rows:
     consume(row.a)
 ```
 
-The internal `DataLibrary` is for cooperating implementations. `ReadLongNode` provides a primitive read with a bounded schema/ordinal cache. It belongs beneath an adopted Truffle root or parent node; it is not a host-side replacement for the public interop API.
+The internal `DataLibrary` is for cooperating implementations. `ReadLongNode` provides a primitive read with a bounded schema/ordinal cache. It belongs beneath an adopted Truffle root or parent node and is not a host-side replacement for the public interop API.
 
 ## Representations and semantics
 
 | Representation | Ownership and specialization |
 | --- | --- |
-| `Batch` | Immutable snapshots; primitive INT64 columns, independent null/missing state |
-| `StaticLayout` | Language-owned immutable records; final narrow integer, floating point and boolean properties |
-| `DynamicRecord` | Live `DynamicObject` view; cached shape-aware access and validation of mutable values |
+| `Batch` | Immutable snapshots with primitive INT64 columns and independent null/missing state |
+| `StaticLayout` | Language-owned immutable records with final narrow integer, floating point and boolean properties |
+| `DynamicRecord` | Live `DynamicObject` view with cached shape-aware access and validation of mutable values |
 | `ProtoPlan` / `ProtoRow` | Lossless protobuf contracts, separate presence, compact scalars and generated access |
-| Buffa `TypedRow` | Scoped borrowed typed views; inline small integer records and borrowed bytes |
-| `JsonMessage` / `TapeSnapshot` | Scoped native JSON index or its immutable heap copy; ordered members, exact number tokens |
-| `CsvBatch` / `CsvRow` | Immutable, unconfined CSV batches over retained input; string spans unescaped on read, primitive INT64/FLOAT64/BOOLEAN columns |
+| Buffa `TypedRow` | Scoped borrowed typed views with inline small integer records and borrowed bytes |
+| `JsonMessage` / `TapeSnapshot` | Scoped native JSON index or its immutable heap copy, with ordered members and exact number tokens |
+| `CsvBatch` / `CsvRow` | Immutable, unconfined CSV batches over retained input, with string spans unescaped on read and primitive INT64/FLOAT64/BOOLEAN columns |
 | `DataArray` | Sequences without a column schema |
 
-`DataNull` is the interop null object; `Missing` is an internal presence marker.
+`DataNull` is the interop null object, and `Missing` is an internal presence marker.
 Missing fields raise the appropriate interop access error. `ExactNumber` preserves
 unsigned 64-bit integers and exact decimal values without silently rounding.
 
@@ -604,10 +618,10 @@ bazel test //...
 bazel test //tests:compiled --nocache_test_results
 ```
 
-Gazelle generates source membership; dependency boundaries remain explicit. See
+Gazelle generates source membership, and dependency boundaries remain explicit. See
 [Bazel setup](docs/BAZEL.md) for configuration, local execution and target generation.
 
-Reusable CI workflows use pinned actions and runner hardening. They check:
+Reusable CI workflows use pinned actions and runner hardening. They check these areas.
 
 - JSpecify/NullAway nullness, compiler warnings and positive/negative compiler probes.
 - Contracts, presence, numeric precision, lifetimes, budgets, shape mutation and cache fallback.
