@@ -59,7 +59,7 @@ views enforce ownership, thread confinement, and lifetime. Java null stays at an
 ingestion boundaries; present null and missing fields have distinct representations.
 
 TruffleData runs on the JVM and GraalVM Native Image. Development builds use
-**Myna 0.31.0** for native bindings. The ABI fingerprints changed, so update
+**Myna 0.32.0** for native bindings. The ABI fingerprints changed, so update
 the Java bindings and native libraries together. The optional Myna/Buffa backend supports
 JVM FFM and static SVM linkage, with Java fallback. The JSON and YAML backends support
 the same linkage through native parsers; YAML also offers a pure-Java kernel.

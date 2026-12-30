@@ -14,7 +14,7 @@ macro_rules! assert_implementations {
     };
     ($($seam:ident)::+) => {
         const _: () = {
-            let (records, checks) = ($($seam)::+::ABI_FINGERPRINT.as_bytes(), "4b58ca76b632f5b14cbb1aa3f347d06fd4d8e509c286d672ccca4d4d9e6bc872".as_bytes());
+            let (records, checks) = ($($seam)::+::ABI_FINGERPRINT.as_bytes(), "5b13700bb6cbf000fa383ddfa4937c97c0afce8ba59f7c47765ba37a316abb4c".as_bytes());
             assert!(records.len() == checks.len(), "records and checks come from different ABIs");
             let mut i = 0;
             while i < records.len() {
