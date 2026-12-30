@@ -294,7 +294,8 @@ these results do not establish an overall performance win.
 
 The December 29 **GraalVM Native Image** runs used TruffleData with Myna
 0.31.0. Each speedup compares the same workload on the same machine across
-four paired runs. Wall time and instructions cover the measured loop.
+12 paired runs for HTTP and four for JSON and protobuf.
+Wall time and instructions cover the measured loop.
 Peak RSS includes process startup and warmup.
 
 | Workload | Compared with | Linux amd64 | macOS arm64 |
@@ -308,13 +309,14 @@ Peak RSS includes process startup and warmup.
 | JSON · parse and read a typed projection | fastjson2 tree | 1.47× | 1.27× |
 | JSON · retained reads with a host call | Jackson tree | 4.30× | 3.33× |
 | JSON · retained reads in compiled guest code | Jackson tree | **11.68×** | **11.31×** |
-| HTTP/1 · intact response head | httparse | 1.22× | 2.34× |
-| HTTP/1 · same head in 32-byte chunks | httparse | 14.38× | 36.84× |
-| HTTP/1 · same head in 8-byte chunks | httparse | **27.44×** | **65.26×** |
+| HTTP/1 · intact response head | httparse | 1.22× | 2.54× |
+| HTTP/1 · same head in 32-byte chunks | httparse | 14.17× | 37.34× |
+| HTTP/1 · same head in 8-byte chunks | httparse | **28.58×** | **70.74×** |
 
 [Linux amd64 results](docs/images/myna-0.31.0/linux-amd64/measurements.tsv) ·
 [macOS arm64 results](docs/images/myna-0.31.0/macos-arm64/measurements.tsv) ·
-[Raw measurements, profiles and methodology](benchmarks/results/close-248-20261229/)
+[JSON and protobuf evidence](benchmarks/results/close-248-20261229/) ·
+[HTTP evidence](benchmarks/results/http-buffered-20261229/)
 
 **[Protobuf](#protobuf-and-generated-access).** TruffleData led on time,
 instructions and peak RSS by paired median in all 19 cases on both hosts,
@@ -349,12 +351,13 @@ three metrics in every pair.
   <img alt="JSON ingest and retained host and guest projections compared with the fastest measured external reader on Linux amd64" src="docs/images/myna-0.31.0/linux-amd64/json-light.svg">
 </picture>
 
-**[HTTP/1](http/).** TruffleData resumes parsing as bytes arrive. The httparse
-driver starts again on each longer prefix. The benchmark covers the
-response head only and excludes network I/O and body transfer. Linux
-peak RSS was within 0.2% by paired median for all three inputs. The
-[12-pair repeat](benchmarks/results/close-248-20261229/#http-memory)
-also found little difference.
+**[HTTP/1](http/).** TruffleData resumes parsing and borrows its field
+index. The httparse driver reparses each prefix and returns an owned index.
+Both exclude network I/O and body transfer. TruffleData led on all three
+paired medians for all three inputs on both hosts. A Linux [24-pair repeat](benchmarks/results/http-buffered-20261229/#one-head-per-replay)
+confirmed the time and instruction leads and found peak RSS effectively
+tied. With [4,096 fragmented heads held at once](benchmarks/results/http-buffered-20261229/#holding-4096-independent-response-heads),
+optional index packing cut peak RSS by 8.9% versus our owning parser.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/myna-0.31.0/macos-arm64/http-dark.svg">

@@ -1,7 +1,9 @@
 # Native Image comparisons after the static JSON plan update
 
-The [README cards](../../../README.md#performance) use a single revision
-across JSON, protobuf and HTTP on both platforms. The captures ran on
+This capture used a single revision across JSON, protobuf and HTTP on
+both platforms. The [README](../../../README.md#performance) keeps the
+JSON and protobuf results and uses a [later HTTP comparison](../http-buffered-20261229/).
+The captures below ran on
 December 29, 2026 Pacific time with Myna 0.31.0. The HTTP parser is Rust
 and has no Myna dependency.
 
