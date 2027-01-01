@@ -1,6 +1,83 @@
-# Static plans for borrowed data
+# Static plans for data codecs
 
 `static_plan_library` generates a Java holder with one typed `public static final PLAN` field. Its jar registers a generated Native Image Feature that initializes the holder and its schema types at image build time. The image builder constructs reachable plans once. The same jar initializes the holder on first use on the JVM. Create library bindings, mappings, buffers and readers at run time. The native consumer test uses the repository’s Truffle image setting, `--initialize-at-build-time=dev.elide.truffledata`. Application plan holders can live in their own package.
+
+## JVM and V8 serialization
+
+Both experimental codecs can prepare metadata once for decoding and encoding.
+Their plans return owned values. Share the plan across threads and keep mutable
+graphs local to each caller. Each call starts a new traversal with its own
+reference table and enforces the plan's byte, item and depth limits.
+
+Give `static_plan_library` the fully qualified name of a Java metadata class.
+Its static initializer runs during image construction, so keep it limited to
+trusted, deterministic data. These are the public static final fields to supply.
+
+| Format | Hints | Limits | Example |
+| --- | --- | --- | --- |
+| `jvm` | `List<JvmSerialization.Descriptor> DESCRIPTORS` | `JvmSerialization.Budget BUDGET` | [JvmContract.java](../benchmarks/plans/JvmContract.java) |
+| `v8` | `List<String> KEYS` | `V8.Budget BUDGET` | [V8Contract.java](../benchmarks/plans/V8Contract.java) |
+
+For example, given Java libraries `:jvm_contract` and `:v8_contract` that
+depend on `//jvm` and `//v8` respectively, generate both holders as follows.
+
+```starlark
+load("//bazel:static_plan.bzl", "static_plan_library")
+
+static_plan_library(
+    name = "rows",
+    java_package = "example.plans",
+    class_name = "Rows",
+    format = "jvm",
+    schema = "example.JvmContract",
+    deps = [":jvm_contract"],
+)
+
+static_plan_library(
+    name = "objects",
+    java_package = "example.plans",
+    class_name = "ObjectsV8",
+    format = "v8",
+    schema = "example.V8Contract",
+    deps = [":v8_contract"],
+)
+```
+
+Depend on the generated libraries and use the same plan in both directions.
+
+```java
+var row = Rows.PLAN.decode(javaBytes);
+byte[] stream = Rows.PLAN.encode(row);
+var object = ObjectsV8.PLAN.decode(nodeBytes);
+byte[] clone = ObjectsV8.PLAN.encode(object);
+```
+
+* [Java Object Serialization](JVM_SERIALIZATION.md) accepts one descriptor
+  per class name. The decoder checks the full descriptor bytes, including
+  serial version UID, field signatures, superclasses and handle references.
+  For fast writes, reuse a descriptor from the contract or a graph read with
+  the same plan. Equal descriptors can have different signature identities.
+  Other layouts and incompatible reference tables use ordinary traversal.
+  Class names remain strings. The codec loads no stream classes and runs no
+  deserialization hooks. Pass an optional observer to `decode(bytes, embedder)`
+  for notifications after validation. By default there are no callbacks.
+  To reuse temporary storage, call [`Rows.PLAN.newSession()`](JVM_SERIALIZATION.md#reusing-scratch-space)
+  on each worker at run time.
+* [V8](V8.md) takes distinct property names in their common wire order.
+  With `KEYS = List.of("id", "name", "active", "self")`, an object with only
+  the first three keys benefits too. Each object or array can match its own
+  prefix. The codec handles remaining properties in input order and accepts
+  the same alternative wire representations as the ordinary reader.
+
+Hints never restrict accepted classes or keys. Apply any application-level
+schema checks separately. Without a generated holder, compile the same plans
+in Java with `JvmSerialization.Plan.compile(DESCRIPTORS, BUDGET)` or
+`V8.Plan.compile(KEYS, BUDGET)` and retain them for reuse.
+
+See the [generated holder test](../benchmarks/plans/SerializationContractsTest.java)
+as well as the Native Image measurements for
+[Java object streams](../benchmarks/results/serialization-kryo-20270101/README.md)
+and [V8](../benchmarks/results/serialization-plans-20270101/README.md).
 
 ## Reader jars
 
@@ -279,7 +356,17 @@ For experimental Bebop, use `format = "bebop"`, set `message_name` to the named 
 
 ## Correctness and fuzzing
 
-The static-plan acceptance tests run the same 512 deterministic cases on the JVM and in Native Image. Each case checks rkyv element reads, guest interop, snapshots and reductions against source values, then checks rejection of an oversized vector. Cap’n Proto tests use the upstream writer, vary segmentation, byte order and buffer position, compare the complete payload and ID, and require rejection after truncation or extension. Separate cases cover the 512-segment boundary, wrong-thread and closed mapped-file access, and the Myna leaf threshold.
+For Java and V8 serialization, check the [generated plans and deterministic
+round trips](FUZZING.md#jvm-and-v8-serialization) with Bazel. Run the
+[benchmark smoke check](../benchmarks/serialization/README.md#reproduce)
+to verify the Native Image initialization report and all comparison fixtures.
+
+```sh
+bazelisk test --config=local //benchmarks/plans:serialization_contracts_test //jvm/tests:jvm //v8/tests:jvm
+python3 benchmarks/serialization/run.py --smoke
+```
+
+The rkyv and Cap’n Proto acceptance tests run the same 512 deterministic cases on the JVM and in Native Image. Each case checks rkyv element reads, guest interop, snapshots and reductions against source values, then checks rejection of an oversized vector. Cap’n Proto tests use the upstream writer, vary segmentation, byte order and buffer position, compare the complete payload and ID, and require rejection after truncation or extension. Separate cases cover the 512-segment boundary, wrong-thread and closed mapped-file access, and the Myna leaf threshold.
 
 ```sh
 bazelisk test --config=local //rkyv/native:test //tests/staticplans:archive_fixture_test \

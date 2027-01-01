@@ -1,0 +1,19 @@
+load("//bazel:java.bzl", "data_java_library")
+
+data_java_library(
+    name = "jvm",
+    srcs = glob(["src/main/java/**/*.java"]),
+    visibility = ["//visibility:public"],
+    deps = [
+        "//core",
+    ],
+)
+
+filegroup(
+    name = "sources",
+    srcs = glob(["src/main/java/**/*.java"]),
+    visibility = [
+        "//tests:__pkg__",
+        "//tools/release:__pkg__",
+    ],
+)

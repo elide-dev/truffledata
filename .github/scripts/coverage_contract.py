@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 CORE_ACCESS_CLASSES = {
-    'AbstractRow', 'DataArray', 'ExactNumber', 'Missing', 'OwnedArray', 'PayloadBudget',
+    'AbstractRow', 'DataArray', 'DataGraph', 'ExactNumber', 'Missing', 'OwnedArray', 'PayloadBudget',
 }
 
 TRUFFLE_ACCESS_CLASSES = {
@@ -24,6 +24,7 @@ ACCESS_SOURCES = (
         for name in ('TapeExportNode', 'TruffleSink', 'TypedAccess', 'TypedGuest')
     }
     | {
+    'truffle/src/main/java/dev/elide/truffledata/truffle/TruffleGraph.java',
     'protobuf-runtime/src/main/java/dev/elide/truffledata/protobuf/ProtoRow.java',
     'protobuf-runtime/src/main/java/dev/elide/truffledata/protobuf/SlabRow.java',
     'protobuf-runtime/src/main/java/dev/elide/truffledata/protobuf/SlabMessage.java',

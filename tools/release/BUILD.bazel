@@ -36,6 +36,8 @@ COMMON = [
 TRUFFLE_FREE_MODULES = [
     "core",
     "cbor",
+    "jvm",
+    "v8",
     "tape",
     "tape-jvm",
     "json",
@@ -111,6 +113,8 @@ MODULES = [
     # (//bebop/native, //bebop/kernel) is not published.
     "bebop",
     "cbor",
+    "jvm",
+    "v8",
     "capnp",
     "kdl",
     "rkyv",
@@ -1030,8 +1034,10 @@ java_library(
         ":capnp_import",
         ":cbor_import",
         ":core_import",
+        ":jvm_import",
         ":kdl_import",
         ":rkyv_import",
+        ":v8_import",
         "//benchmarks/fixtures:capnp_schema",
         "@maven//:org_capnproto_runtime",
         "@maven//:org_graalvm_sdk_nativeimage",

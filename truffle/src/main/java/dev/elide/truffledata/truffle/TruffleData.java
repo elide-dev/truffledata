@@ -85,6 +85,7 @@ public final class TruffleData {
     if (value instanceof OwnedArray owned) return new GuestViews.GuestOwnedArray(owned);
     if (value instanceof BorrowedArray borrowed) return new GuestViews.GuestBorrowedArray(borrowed);
     if (value instanceof Utf8Text text) return new GuestViews.GuestUtf8Text(text);
+    if (value instanceof DataGraph graph) return TruffleGraph.guest(graph);
     if (value instanceof ExactNumber exact) return new GuestViews.GuestExactNumber(exact);
     return value;
   }
@@ -98,6 +99,7 @@ public final class TruffleData {
     if (value instanceof GuestViews.GuestOwnedArray owned) return owned.unwrap();
     if (value instanceof GuestViews.GuestBorrowedArray borrowed) return borrowed.unwrap();
     if (value instanceof GuestViews.GuestUtf8Text text) return text.unwrap();
+    if (value instanceof TruffleGraph.Value graph) return graph.node;
     if (value instanceof GuestViews.GuestExactNumber exact) return exact.unwrap();
     if (value instanceof TapeTruffleExports.GuestTapeValue tape)
       return TapeTruffleExports.unwrap(tape);

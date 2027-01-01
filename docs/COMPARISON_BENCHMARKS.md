@@ -1,5 +1,16 @@
 # SVM comparison benchmarks
 
+## Experimental JVM and V8 serialization
+
+The [serialization harness](../benchmarks/serialization/README.md) measures Java object streams
+alongside SmallRye Serial and the JDK. It reports the registered Kryo and Apache Fory formats
+separately, including wire sizes. See the [memory comparison](../benchmarks/results/serialization-memory-20270101/README.md)
+for peak RSS in isolated and shared executables, allocation and latency. The [Java peer results](../benchmarks/results/serialization-kryo-20270101/README.md)
+cover the optimized string roots and flat graphs. The [initial build-time plan results](../benchmarks/results/serialization-plans-20270101/README.md)
+pair generated plans with the ordinary codecs on Native Image and the JVM. Both that run and
+the [earlier baseline](../benchmarks/results/serialization-20270101/README.md) include allocations
+and separate Node V8 timings.
+
 ## README comparison cards with build-time plans
 
 The current JSON, Protobuf, CSV and YAML cards include generated plan rows in the original comparison panels. Each suite uses the same fixture, operation and ownership rules for its runtime and build-time plan rows. The November 30 capture runs the plotted shards on one pinned Linux amd64 CPU. [Raw reports and regeneration](../benchmarks/results/bench-plans-20261130/README.md) · [Values and ranges](images/bench-plans-20261130/cards.md)

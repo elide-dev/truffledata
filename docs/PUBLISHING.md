@@ -1,11 +1,11 @@
 # Maven publishing
 
-The current build packages forty-six libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
+The current build packages forty-eight libraries and a dependency-management BOM, with source jars and POMs. The protobuf runtime can be consumed without protobuf-java. Version 0.7.0 shipped the first nine libraries; 0.8.0 adds the two shared tape artifacts, the three JSON artifacts and the four CSV artifacts, all in the BOM. Version 0.10.0 adds the three YAML artifacts, Javadoc jars, Gradle metadata and signed publication. Version 0.13.0 adds the experimental `truffledata-bebop`. Version 0.11.0 adds the opt-in Myna Truffle cells routes `truffledata-protobuf-buffa-cells`, `truffledata-json-cells`, `truffledata-yaml-cells` and `truffledata-csv-cells`, and `truffledata-cells`, the Myna cells runtime they share.
 
 | Coordinate | Contents |
 | --- | --- |
-| `dev.elide:truffledata-core:<version>` | Schemas, batches, records and sequences |
-| `dev.elide:truffledata-truffle:<version>` | Truffle exports and guest interop for records, tapes and protobuf |
+| `dev.elide:truffledata-core:<version>` | Schemas, batches, records, sequences and [graph snapshots](SERIALIZATION.md) |
+| `dev.elide:truffledata-truffle:<version>` | Truffle exports and guest interop for records, graphs, tapes and protobuf |
 | `dev.elide:truffledata-jdbc:<version>` | JDBC adapter; depends on core |
 | `dev.elide:truffledata-jdbc-sqlite:<version>` | Xerial SQLite integration; depends on JDBC, core and sqlite-jdbc |
 | `dev.elide:truffledata-jdbc-mysql:<version>` | Connector/J integration; depends on JDBC, core and mysql-connector-j |
@@ -37,6 +37,8 @@ The current build packages forty-six libraries and a dependency-management BOM, 
 | `dev.elide:truffledata-csv-cells:<version>` | Opt-in: the native CSV kernel's calls through Myna Truffle cells (`-Dtruffledata.csv.cells=true`), with the generated cells and `CsvCellsFeature` (registered by the jar); depends on truffledata-cells, truffledata-csv, truffledata-csv-bindings and truffledata-csv-native. Not needed with the flag off |
 | `dev.elide:truffledata-bebop:<version>` | **Experimental.** Bebop encoding and decoding in the 2026 indexed wire layout, with general and strict profiles, a `bebopc` descriptor-set loader and in-place rows, arrays and column views; pure Java for JVM and SVM, no native attachments; depends on core. The optional native validator is not published. See [the Bebop backend](BEBOP.md) |
 | `dev.elide:truffledata-cbor:<version>` | Experimental [CBOR codec and record adapter](CBOR.md), pure Java with core |
+| `dev.elide:truffledata-jvm:<version>` | Experimental [JVM serialization codec](JVM_SERIALIZATION.md), pure Java with core |
+| `dev.elide:truffledata-v8:<version>` | Experimental [V8 serialization codec](V8.md), pure Java with core |
 | `dev.elide:truffledata-http:<version>` | Experimental [HTTP parser](../http/), static and shared libraries, and C header |
 | `dev.elide:truffledata-grpc:<version>` | Experimental [grpc-java adapter](GRPC.md), native frame classifiers and C header |
 | `dev.elide:truffledata-grpc-bindings:<version>` | Generated gRPC envelope bindings for JVM FFM and static Native Image |
@@ -360,7 +362,7 @@ library. `//tools/release:arrow_consumer` checks the publication jars on the
 JVM. `//tools/release:arrow_native_test` links the same program to the published
 archive. Both exercise all five supported column types and batch lifetime.
 
-The publisher includes forty-six Java libraries and the BOM, plus Arrow,
+The publisher includes forty-eight Java libraries and the BOM, plus Arrow,
 Buffa, gRPC, HTTP, JSON, YAML, CSV, rkyv and TOML native attachments. The [grpc-java](GRPC.md) and
 [HTTP](../http/) distributions include matching signed Rust crates on GitHub.
 

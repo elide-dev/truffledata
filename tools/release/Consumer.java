@@ -7,6 +7,8 @@ import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.jdbc.JdbcSource;
 import dev.elide.truffledata.protobuf.ProtobufAdapter;
 import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleGraph;
+import java.util.HashMap;
 import java.util.List;
 
 /** Compiles and runs against publication jars, exercising generated interop exports. */
@@ -17,6 +19,10 @@ public final class Consumer {
     var interop = InteropLibrary.getUncached();
     if (!interop.readMember(TruffleData.guest(row), "a").equals(42L))
       throw new AssertionError("core interop");
+    var object = new HashMap<String, Object>();
+    object.put("self", object);
+    var graph = TruffleGraph.guest(object);
+    if (interop.readMember(graph, "self") != graph) throw new AssertionError("graph interop");
     var proto = new ProtobufAdapter(StringValue.getDescriptor(), Limits.DEFAULT, 8);
     if (!interop
         .readMember(TruffleData.guest(proto.snapshot(StringValue.of("hello"))), "value")
