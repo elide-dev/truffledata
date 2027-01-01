@@ -45,6 +45,11 @@ lengths use `Cbor.encode(value, true, Cbor.Budget.DEFAULT)`. Both forms read
 back through the same decoder. Definite lengths alone do not imply canonical
 ordering.
 
+For an untagged tree with string map keys, use
+`TruffleData.guest(DataGraph.snapshot(Cbor.decode(bytes)))` for read-only
+[guest access](SERIALIZATION.md). This preserves byte strings as unsigned
+sequences. The graph adapter does not interpret CBOR shared-reference tags.
+
 | Wire value | Java value |
 | --- | --- |
 | Integer | `Long`, or `BigInteger` outside signed 64-bit range. The encoder also accepts boxed byte, short and int. |

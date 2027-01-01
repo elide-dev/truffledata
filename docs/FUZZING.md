@@ -63,6 +63,27 @@ start with two control bytes; CSV starts with five. Slab files start with schema
 mode bytes. Preserve these bytes when minimizing. The same files run in ordinary replay tests.
 Do not publish a suspected exploitable reproducer before security triage.
 
+## JVM and V8 serialization
+
+Neither codec has a continuous coverage-guided fuzzing campaign. Each JUnit suite
+uses a fixed seed to generate 512 valid graphs. The [JVM tests](JVM_SERIALIZATION.md#interoperability-tests)
+compare locally generated fixtures with JDK object streams. The [V8 tests](V8.md#interoperability-tests)
+check Java round trips alongside fixed Node fixtures. Both suites compare the
+[planned and ordinary codecs](STATIC_PLANS.md#jvm-and-v8-serialization).
+
+```sh
+bazel test //jvm/tests:jvm //v8/tests:jvm //benchmarks/plans:serialization_contracts_test
+```
+
+For a live comparison with Node, run the optional oracle from the repository root
+with JDK 25 and Node 24 or 26. It checks 512 graphs with both `v8.serialize`
+and `v8.Serializer` for 1,024 cases.
+
+```sh
+bazel build //core //v8
+node v8/tests/node-oracle.mjs
+```
+
 ## Arrow IPC
 
 Ordinary Cargo and Bazel tests replay [PyArrow 27.0.0 stream seeds](../arrow/native/fuzz/seeds)

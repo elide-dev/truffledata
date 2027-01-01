@@ -56,7 +56,7 @@ jobs:
       - name: JVM coverage
         id: coverage
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
-        run: bazel coverage //arrow/tests:jvm //arrow/tests:oracle //cbor/tests:jvm //bebop/tests:jvm //benchmarks/plans:contracts_test //tests:test //samples/grpc:test //protobuf-runtime:test //protobuf-buffa/tests:jvm //protobuf-buffa/tests:jvm_non_strict //protobuf-buffa/tests:jvm_no_native_access //json/tests:jvm //tests/jsonplans:test //yaml/tests:jvm //yaml/cells/tests:jvm //tape/tests:jvm //csv/tests:jvm //toml/tests:jvm --config=codecov
+        run: bazel coverage //arrow/tests:jvm //arrow/tests:oracle //cbor/tests:jvm //jvm/tests:jvm //v8/tests:jvm //core/tests:graph //truffle/tests:graph //bebop/tests:jvm //benchmarks/plans:contracts_test //benchmarks/plans:serialization_contracts_test //tests:test //samples/grpc:test //protobuf-runtime:test //protobuf-buffa/tests:jvm //protobuf-buffa/tests:jvm_non_strict //protobuf-buffa/tests:jvm_no_native_access //json/tests:jvm //tests/jsonplans:test //yaml/tests:jvm //yaml/cells/tests:jvm //tape/tests:jvm //csv/tests:jvm //toml/tests:jvm --config=codecov
       - name: Validate LCOV
         id: lcov
         if: ${{ !cancelled() && steps.coverage.outcome == 'success' }}

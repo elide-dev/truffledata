@@ -42,7 +42,7 @@ def resolve(repository, version, usage):
         raise ValueError('Incorrect staged BOM constraints for ' + usage)
 
     jars = {}
-    pending = ['truffledata-' + m for m in (*CONSUMERS, 'core', 'kdl', 'cbor', 'capnp')]
+    pending = ['truffledata-' + m for m in (*CONSUMERS, 'core', 'kdl', 'cbor', 'capnp', 'jvm', 'v8')]
     while pending:
         name = pending.pop()
         if name in jars:

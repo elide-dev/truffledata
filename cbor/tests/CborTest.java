@@ -45,6 +45,16 @@ class CborTest {
   }
 
   @Test
+  void genericTreeUsesTheSharedGraphBridge() throws Exception {
+    var wire = Cbor.encode(Map.of("samples", List.of(hex("ff"), DataNull.INSTANCE)));
+    var graph = DataGraph.snapshot(Cbor.decode(wire));
+    var interop = InteropLibrary.getUncached();
+    Object samples = interop.readMember(TruffleData.guest(graph), "samples");
+    assertEquals(255, interop.readArrayElement(interop.readArrayElement(samples, 0), 0));
+    assertTrue(interop.isNull(interop.readArrayElement(samples, 1)));
+  }
+
+  @Test
   void numbers() {
     for (long n :
         new long[] {0, 23, 24, 255, 256, 65535, 65536, 0xffffffffL, 0x100000000L, Long.MAX_VALUE}) {

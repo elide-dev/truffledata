@@ -2,12 +2,14 @@ import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Schema;
 import dev.elide.truffledata.capnp.CapnpPlan;
 import dev.elide.truffledata.cbor.CborPlan;
+import dev.elide.truffledata.jvm.JvmSerialization;
 import dev.elide.truffledata.kdl.KdlDocument;
 import dev.elide.truffledata.kdl.KdlPlan;
 import dev.elide.truffledata.rkyv.FfmRkyv;
 import dev.elide.truffledata.rkyv.RkyvPlan;
 import dev.elide.truffledata.rkyv.RkyvVector;
 import dev.elide.truffledata.rkyv.SvmRkyv;
+import dev.elide.truffledata.v8.V8;
 import example.staticplans.SampleSchema;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -24,7 +26,7 @@ import org.capnproto.Serialize;
 import org.graalvm.nativeimage.ImageInfo;
 
 /**
- * Reads CBOR, KDL, Cap’n Proto and rkyv using only an application schema, the reader jars and a native
+ * Exercises the published codecs using only an application schema, the reader jars and a native
  * attachment.
  */
 public final class ReaderConsumer {
@@ -32,6 +34,23 @@ public final class ReaderConsumer {
     var cbor = new CborPlan(Schema.of(Field.requiredLong("id")));
     var decoded = cbor.decode(cbor.encode(new Object[] {42L}));
     if (decoded.getLong(0) != 42) throw new AssertionError("CBOR record");
+    // The receiving application has no class with this name, even on Native Image.
+    var type =
+        new JvmSerialization.Descriptor(
+            "example.Unavailable",
+            1L,
+            JvmSerialization.Kind.SERIALIZABLE,
+            List.of(new JvmSerialization.Field("self", "Lexample/Unavailable;")),
+            null);
+    var instance = new JvmSerialization.Instance(type);
+    instance.fields().get(type.name()).put("self", instance);
+    var copy = (JvmSerialization.Instance) JvmSerialization.decode(JvmSerialization.encode(instance));
+    if (copy.fields().get(type.name()).get("self") != copy)
+      throw new AssertionError("JVM serialization cycle");
+    var array = new V8.DenseArray();
+    array.add(array);
+    var clone = (V8.DenseArray) V8.decode(V8.encode(array));
+    if (clone.getFirst() != clone) throw new AssertionError("V8 serialization cycle");
 
     var port =
         KdlPlan.compile(Schema.of(Field.requiredLong("port")), List.of("cluster", "service"), 0);
@@ -72,6 +91,6 @@ public final class ReaderConsumer {
         throw new AssertionError("rkyv reader returned the wrong vector");
       }
     }
-    System.out.println("KDL, Cap’n Proto and rkyv reader jars passed");
+    System.out.println("CBOR, JVM serialization, V8, KDL, Cap’n Proto and rkyv reader jars passed");
   }
 }

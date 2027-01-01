@@ -1,0 +1,19 @@
+load("@rules_java//java:defs.bzl", "java_test")
+
+java_test(
+    name = "graph",
+    size = "small",
+    srcs = ["DataGraphTest.java"],
+    args = [
+        "--class",
+        "dev.elide.truffledata.DataGraphTest",
+    ],
+    jvm_flags = ["-ea"],
+    main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+    use_testrunner = False,
+    runtime_deps = ["//bazel/junit:runner"],
+    deps = [
+        "//core",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)

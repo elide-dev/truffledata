@@ -50,6 +50,7 @@ class PolicyTest {
             Map.entry("TruffleData.java", 2),
             Map.entry("TruffleProto.java", 4),
             Map.entry("TruffleRow.java", 4),
+            Map.entry("TruffleGraph.java", 5),
             Map.entry("TruffleSink.java", 10),
             Map.entry("TruffleTape.java", 7),
             Map.entry("TruffleValues.java", 6),
@@ -86,6 +87,8 @@ class PolicyTest {
                 35,
                 "TruffleRow.java",
                 8,
+                "TruffleGraph.java",
+                10,
                 "TypedGuest.java",
                 15));
     Set<String> accessSurfaces = exportedMessages.keySet();
@@ -104,9 +107,11 @@ class PolicyTest {
           "json",
           "arrow",
           "cbor",
+          "jvm",
           "kdl",
           "tape",
           "toml",
+          "v8",
           "yaml",
           "csv"
         }) {

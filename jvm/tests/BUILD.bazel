@@ -1,0 +1,23 @@
+load("@rules_java//java:defs.bzl", "java_test")
+
+java_test(
+    name = "jvm",
+    size = "small",
+    srcs = ["JvmSerializationTest.java"],
+    args = [
+        "--class",
+        "dev.elide.truffledata.jvm.JvmSerializationTest",
+    ],
+    jvm_flags = [
+        "-ea",
+        "-Dtruffledata.strict=true",
+    ],
+    main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+    use_testrunner = False,
+    runtime_deps = ["//bazel/junit:runner"],
+    deps = [
+        "//core",
+        "//jvm",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)

@@ -1,0 +1,23 @@
+load("@rules_java//java:defs.bzl", "java_test")
+
+java_test(
+    name = "jvm",
+    size = "small",
+    srcs = ["V8Test.java"],
+    args = [
+        "--class",
+        "dev.elide.truffledata.v8.V8Test",
+    ],
+    jvm_flags = [
+        "-ea",
+        "-Dtruffledata.strict=true",
+    ],
+    main_class = "dev.elide.bazel.junit.BazelJUnitRunner",
+    use_testrunner = False,
+    runtime_deps = ["//bazel/junit:runner"],
+    deps = [
+        "//core",
+        "//v8",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)

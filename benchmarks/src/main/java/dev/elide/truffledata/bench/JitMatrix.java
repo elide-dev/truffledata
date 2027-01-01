@@ -16,6 +16,7 @@ import dev.elide.truffledata.protobuf.ProtoPlan;
 import dev.elide.truffledata.protobuf.ProtoRow;
 import dev.elide.truffledata.protobuf.ProtobufAdapter;
 import dev.elide.truffledata.truffle.TruffleData;
+import dev.elide.truffledata.truffle.TruffleGraph;
 import dev.elide.truffledata.truffle.TruffleProto;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -64,6 +65,8 @@ public final class JitMatrix {
     MEMBER_READABLE,
     HAS_MEMBERS,
     HAS_ARRAY,
+    IDENTICAL,
+    IDENTITY_HASH,
     NULL,
     DISPLAY,
     NUMBER,
@@ -637,6 +640,28 @@ public final class JitMatrix {
     add(cases, "cursor/close", Op.CLOSE, cursor, 0, "close", DataNull.INSTANCE);
     add(cases, "cursor/closed-next", Op.NEXT, cursor, 0, "", Failure.STOP);
     add(cases, "cursor/unknown-invoke", Op.CLOSE, cursor, 0, "unknown", Failure.UNKNOWN);
+    Object graph = TruffleGraph.guest(Map.of("id", 42L));
+    Object sequence = TruffleGraph.guest(List.of(42L));
+    DataGraph.Source sparse =
+        sink -> {
+          sink.sparse(1L << 32);
+          sink.member("5", 42L);
+        };
+    Object sparseView = TruffleGraph.guest(sparse);
+    add(cases, "graph/has-members", Op.HAS_MEMBERS, graph, 0, "", true);
+    add(cases, "graph/members", Op.MEMBERS, graph, 0, "", 1L);
+    add(cases, "graph/readable", Op.MEMBER_READABLE, graph, 0, "id", true);
+    add(cases, "graph/member", Op.MEMBER, graph, 0, "id", 42L);
+    add(cases, "graph/unknown", Op.MEMBER, graph, 0, "absent", Failure.UNKNOWN);
+    add(cases, "graph/identity", Op.IDENTICAL, graph, 0, "", true);
+    add(cases, "graph/hash", Op.IDENTITY_HASH, graph, 0, "", System.identityHashCode(graph));
+    add(cases, "graph/has-array", Op.HAS_ARRAY, sequence, 0, "", true);
+    add(cases, "graph/size", Op.SIZE, sequence, 0, "", 1L);
+    add(cases, "graph/index", Op.READABLE, sequence, 0, "", true);
+    add(cases, "graph/element", Op.ORDINAL, sequence, 0, "", 42L);
+    add(cases, "graph/sparse", Op.ORDINAL, sparseView, 5, "", 42L);
+    add(cases, "graph/hole", Op.READABLE, sparseView, 4, "", false);
+    add(cases, "graph/invalid", Op.ORDINAL, sequence, -1, "", Failure.INDEX);
     return cases;
   }
 
@@ -732,6 +757,8 @@ public final class JitMatrix {
               case MEMBER_READABLE ->
                   interop.isMemberReadable(TruffleData.guest(receiver), member);
               case HAS_MEMBERS -> interop.hasMembers(TruffleData.guest(receiver));
+              case IDENTICAL -> interop.isIdentical(receiver, receiver, nested);
+              case IDENTITY_HASH -> interop.identityHashCode(receiver);
               case HAS_ARRAY -> interop.hasArrayElements(TruffleData.guest(receiver));
               case NULL -> interop.isNull(TruffleData.guest(receiver));
               case DISPLAY -> interop.toDisplayString(TruffleData.guest(receiver), false);

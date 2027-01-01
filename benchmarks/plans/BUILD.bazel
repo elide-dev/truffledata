@@ -19,6 +19,15 @@ java_library(
     ],
 )
 
+[java_library(
+    name = fmt + "_contract",
+    srcs = [fmt.capitalize() + "Contract.java"],
+    deps = ["//" + fmt],
+) for fmt in [
+    "jvm",
+    "v8",
+]]
+
 [static_plan_library(
     name = fmt,
     class_name = fmt.capitalize() + "Record",
@@ -30,6 +39,18 @@ java_library(
 ) for fmt, schema, root, deps in [
     ("json", "record.schema.json", "", []),
     ("yaml", "record.schema.json", "", []),
+    (
+        "jvm",
+        _PKG + ".JvmContract",
+        "",
+        [":jvm_contract"],
+    ),
+    (
+        "v8",
+        _PKG + ".V8Contract",
+        "",
+        [":v8_contract"],
+    ),
     (
         "csv",
         _PKG + ".CsvContract",
@@ -103,5 +124,21 @@ java_test(
         "//csv",
         "//tape",
         "//yaml",
+    ],
+)
+
+java_test(
+    name = "serialization_contracts_test",
+    size = "small",
+    srcs = ["SerializationContractsTest.java"],
+    main_class = "dev.elide.truffledata.bench.plans.SerializationContractsTest",
+    use_testrunner = False,
+    deps = [
+        ":jvm",
+        ":jvm_contract",
+        ":v8",
+        ":v8_contract",
+        "//jvm",
+        "//v8",
     ],
 )

@@ -43,7 +43,7 @@ MYNA_TRUFFLE_METADATA = 'META-INF/native-image/dev.elide.myna/myna-truffle/'
 CELLS_FREE = tuple(m for m in MODULES if m not in CELLS_ROUTES and m not in ('cells', 'bom'))
 TRUFFLE_FREE = frozenset((
     'jackson', 'kotlinx', 'snakeyaml',
-    'core', 'cbor', 'tape', 'tape-jvm', 'json', 'json-bindings', 'json-jvm',
+    'core', 'cbor', 'jvm', 'v8', 'tape', 'tape-jvm', 'json', 'json-bindings', 'json-jvm',
     'protobuf-runtime', 'protobuf-buffa-bindings',
     'yaml', 'yaml-bindings', 'yaml-native', 'yaml-jvm', 'yaml-java', 'yaml-snakeyaml',
     'csv', 'csv-bindings', 'csv-native', 'csv-jvm',
@@ -210,10 +210,17 @@ class PublicationTest(unittest.TestCase):
                     with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                         names = jar.namelist()
                         self.assertTrue(any(n.endswith('.class') for n in names))
+                        if module in ('core', 'truffle'):
+                            self.assertFalse(any(n.startswith(('dev/elide/truffledata/jvm/', 'dev/elide/truffledata/v8/'))
+                                                 for n in names))
+                        if module == 'core':
+                            self.assertIn('dev/elide/truffledata/DataGraph.class', names)
                         if module == 'truffle':
                             self.assertTrue(any(n.endswith('ReadLongNodeGen.class') for n in names))
                             self.assertTrue(any(n.endswith('GuestTapeValueGen.class') for n in names))
                             self.assertIn('dev/elide/truffledata/truffle/TruffleData.class', names)
+                            self.assertIn('dev/elide/truffledata/truffle/TruffleGraph.class', names)
+                            self.assertIn('dev/elide/truffledata/truffle/ValueGen.class', names)
                         self.assertEqual(
                             root.find('m:repositories', NAMESPACE) is not None,
                             any(d.startswith('org.graalvm.') for d in expected),

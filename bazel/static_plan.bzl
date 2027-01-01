@@ -103,6 +103,25 @@ def static_plan_library(name, java_package, class_name, format, schema, deps = [
         value = layout + ".create()"
         image_classes += [layout + ".class", typ + ".class"]
         libraries = [Label("//core"), Label("//" + format)]
+    elif format in ["jvm", "v8"]:
+        codec = "dev.elide.truffledata." + ("jvm.JvmSerialization" if format == "jvm" else "v8.V8")
+        typ = codec + ".Plan"
+        hints = "DESCRIPTORS" if format == "jvm" else "KEYS"
+        value = "%s.compile(%s.%s, %s.BUDGET)" % (typ, schema, hints, schema)
+
+        # Initialize only the supplied metadata and codec types. Class names in
+        # Java serialization descriptors remain strings, even in a native image.
+        image_classes += [
+            schema + ".class",
+            typ + ".class",
+            codec + ".class",
+            codec + ".Budget.class",
+            "dev.elide.truffledata.Limits.class",
+        ]
+        if format == "jvm":
+            image_classes += [codec + "." + t + ".class" for t in ["Descriptor", "Field", "Kind"]]
+        image_types.append(codec + ("$Layout" if format == "jvm" else "$Key"))
+        libraries = [Label("//core"), Label("//" + format)]
     elif format == "kdl":
         typ = "dev.elide.truffledata.kdl.KdlPlan"
         value = typ + ".compile(" + schema + ".SCHEMA, " + schema + ".NODE_PATH, " + schema + ".ARGUMENT_COUNT)"
@@ -119,7 +138,12 @@ def static_plan_library(name, java_package, class_name, format, schema, deps = [
         pkg = "dev.elide.truffledata.bebop."
         typ = pkg + "BebopCodec"
         value = "%s.compile(%s.SCHEMA, new %sBebopType.Ref(%s), %s.PROFILE, %s.LIMITS)" % (
-            typ, schema, pkg, json.encode(message_name), schema, schema,
+            typ,
+            schema,
+            pkg,
+            json.encode(message_name),
+            schema,
+            schema,
         )
         image_classes += [schema + ".class", typ + ".class"]
         libraries = [Label("//bebop")]

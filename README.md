@@ -76,8 +76,8 @@ Driver-specific JDBC artifacts pull in their upstream drivers transitively.
 
 | Artifact | Purpose |
 | --- | --- |
-| `truffledata-core` | Schemas, batches, records and sequences |
-| `truffledata-truffle` | Guest interop, Truffle exports and language integration for records, tapes and protobuf |
+| `truffledata-core` | Schemas, batches, records, sequences and [graph snapshots](docs/SERIALIZATION.md) |
+| `truffledata-truffle` | Guest interop, Truffle exports and language integration for records, graphs, tapes and protobuf |
 | `truffledata-jdbc` | Driver-independent JDBC ingestion and query contracts |
 | `truffledata-jdbc-sqlite` | Native SQLite integration |
 | `truffledata-jdbc-mysql` | MySQL Connector/J integration |
@@ -113,6 +113,8 @@ Driver-specific JDBC artifacts pull in their upstream drivers transitively.
 | `truffledata-csv-bindings` | Generated native CSV bindings |
 | `truffledata-bebop` | **Experimental.** Bebop encoding and decoding (general and strict profiles), `bebopc` descriptor loading, in-place rows, arrays and column views, in pure Java |
 | `truffledata-cbor` | **Experimental.** [CBOR](docs/CBOR.md) encoding, decoding and schema-bound records for JVM and Native Image |
+| `truffledata-jvm` | **Experimental, unreleased.** Read and write [Java Object Serialization](docs/JVM_SERIALIZATION.md) graphs without loading classes or running deserialization hooks |
+| `truffledata-v8` | **Experimental, unreleased.** Read and write [V8 serialized values](docs/V8.md), including Node.js `v8.serialize()` data |
 | `truffledata-arrow` | **Experimental.** [Arrow IPC](docs/ARROW.md) stream reader and writer, borrowed batches, typed columns and prebuilt natives |
 | `truffledata-arrow-bindings` | Generated Myna bindings pulled in by the Arrow adapter |
 | `truffledata-kdl` | **Experimental.** KDL 2 node paths, positional arguments and named properties projected into owned rows |
@@ -505,7 +507,9 @@ typed columns directly. [Native Image comparison with Arrow Java](benchmarks/res
 Maven and Gradle consumers can use the experimental rkyv and Cap’n Proto reader jars. rkyv
 exposes primitive vector roots and projected struct fields as borrowed Truffle arrays.
 Cap’n Proto uses generated schema readers over bounded segments. Build-time plan holders
-are available for both formats, Protobuf, JSON, YAML, CSV and Bebop. The experimental
+are available for both formats, Protobuf, JSON, YAML, CSV and Bebop. The new
+[JVM and V8 plans](docs/STATIC_PLANS.md#jvm-and-v8-serialization) prepare descriptor
+layouts and property keys for both encoding and decoding. The experimental
 KDL 2 reader (`truffledata-kdl`) projects repeated nodes into owned rows using runtime or build-time plans. [Static plans and usage](docs/STATIC_PLANS.md)
 
 > [!WARNING]
@@ -638,7 +642,7 @@ arbitrary downstream guest code or every deployment configuration. See [Truffle 
 | Reference | What it covers |
 | --- | --- |
 | [Contracts and samples](docs/CONTRACTS.md) | Schemas, nullity, protobuf presence, generated access and integration examples |
-| [Build-time plans](docs/STATIC_PLANS.md) | Generated plans, reader setup and examples for rkyv, Cap’n Proto and KDL |
+| [Build-time plans](docs/STATIC_PLANS.md) | Generated plans, reader setup and examples for JVM, V8, rkyv, Cap’n Proto and KDL |
 | [Myna/Buffa](docs/BUFFA.md) | Native parsing, borrowed views, ownership, JVM and SVM setup |
 | [JSON](docs/JSON.md) | simdjson backend, ownership, number policy, interop and embedder export |
 | [YAML](docs/YAML.md) | Native YAML parsing, metadata, typed plans, sessions, streams and a schema-exact emitter |
