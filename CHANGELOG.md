@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/elide-dev/truffledata/compare/v1.2.0...v1.3.0) (2027-01-02)
+
+
+### Features
+
+* add JVM and V8 serialization with shared graph access and build-time plans ([b44c03b](https://github.com/elide-dev/truffledata/commit/b44c03b19fcba6b64f78c3b575d61c090fbeefc4)), refs [#266](https://github.com/elide-dev/truffledata/issues/266)
+
 ## [1.2.0](https://github.com/elide-dev/truffledata/compare/v1.1.0...v1.2.0) (2026-12-30)
 
 
