@@ -7,7 +7,9 @@ The workspace follows Komodo's Bazel/BuildBuddy configuration, with an independe
 Run `bazel --version` through Bazelisk. The workspace pins Bazel 9.4.0 in
 `.bazelversion` and selects [Banda Preview 11](https://github.com/elide-dev/banda/releases/tag/v9.4.0-trufflestar.11)
 in `.bazeliskrc`. Expect `bazel 9.4.0-trufflestar.11`. Banda runs the Bazel server
-with TruffleStar. Java targets still use the pinned Java 25 toolchain.
+with TruffleStar. The workspace raises the server heap limit from 512 MiB to
+4 GiB for Rust toolchain analysis. Check it with `bazel info max-heap-size`.
+Java targets still use the pinned Java 25 toolchain.
 
 The [rules_elide JavaBuilder adapter](https://github.com/elide-dev/rules_elide/blob/091d8906e7869c6ebd4e8ebb7fa43405a929babf/elide/java/toolchain.bzl)
 routes supported compile actions to Elide 1.7.0-rc.4 and forwards the GraalVM system modules.

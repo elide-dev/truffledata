@@ -1,3 +1,6 @@
+# Banda Preview 11 defaults to 512 MiB, too small to load the Rust toolchains during analysis.
+startup --host_jvm_args=-Xmx4g
+
 common --java_runtime_version=graalvm_25
 common --tool_java_runtime_version=graalvm_25
 common --java_language_version=25
